@@ -1,0 +1,36 @@
+# Hosting on Render. Create it from the Render dashboard: New, Blueprint, then choose this repository.
+# Add eki.store and *.eki.store as custom domains afterwards. See docs/deployment.md.
+services:
+  - type: web
+    name: eki
+    runtime: node
+    region: frankfurt
+    plan: 0.5c-512mb
+    buildCommand: npm ci --include=dev && npm run build
+    preDeployCommand: npm run db:migrate
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: BASE_DOMAIN
+        value: eki.store
+      - key: DATABASE_URL
+        fromDatabase: { name: eki-db, property: connectionString }
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: EMAIL_FROM
+        value: EKI <hello@eki.store>
+      - key: RESEND_API_KEY
+        sync: false
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+databases:
+  - name: eki-db
+    region: frankfurt
+    plan: 0.5c-1g
+    postgresMajorVersion: "16"
+    ipAllowList: []

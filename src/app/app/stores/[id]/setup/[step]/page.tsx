@@ -1,0 +1,68 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { asStore } from "@/db/client";
+import { env } from "@/lib/env";
+import { listCategories, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
+import { finishProducts } from "@/modules/stores/actions";
+import { Submit } from "@/components/submit";
+import { ProductForm } from "../../products/form";
+import { ProductList } from "../../products/list";
+import { AddressForm, BusinessForm, CategoryForm, LookForm, PublishForm, TemplateForm } from "./forms";
+import { SetupFrame } from "./frame";
+
+export const metadata = { title: "Set up your shop" };
+export default async function Page({ params }: { params: Promise<{ id: string; step: string }> }) {
+  const { id, step: raw } = await params;
+  await requireStore(id, "store.edit");
+  const step = /^[1-7]$/.test(raw) ? Number(raw) : notFound();
+  const { current, categories, products } = await asStore(id, async (tx) => ({
+    current: await readStore(tx),
+    categories: step === 1 ? await listCategories(tx) : [],
+    products: step === 6 ? await listProducts(tx) : [],
+  }));
+  const { store, profile, slug, country } = current;
+  const done = Boolean(store.publishedAt);
+  if (done && step >= 6) redirect(`/stores/${id}`);
+  if (step > store.setupStep) redirect(`/stores/${id}/setup/${store.setupStep}`);
+  const cta = done ? "Save changes" : "Continue";
+  const frame = { step, storeId: id, done, color: profile.color };
+
+  switch (step) {
+    case 1:
+      return <SetupFrame {...frame} title="What do you sell?" lead="Customers will find you under this category."><CategoryForm id={id} categories={categories} chosen={store.category} cta={cta} /></SetupFrame>;
+    case 2:
+      return (
+        <SetupFrame {...frame} title="Tell customers who you are" lead="Your name and one way to reach you are enough to start.">
+          <BusinessForm id={id} cta={cta} regionLabel={country.regionLabel} dialCode={country.dialCode} initial={{ name: store.name, description: profile.description, phone: profile.phone, email: profile.email, address: profile.address, city: profile.city, region: profile.region }} />
+        </SetupFrame>
+      );
+    case 3:
+      return <SetupFrame {...frame} title="Claim your address" lead="Put it on your WhatsApp, your receipts and your shop sign."><AddressForm id={id} base={env.baseDomain.replace(/:\d+$/, "")} shopName={store.name} current={slug} open={done} cta={cta} /></SetupFrame>;
+    case 4:
+      return <SetupFrame {...frame} title="Choose a design" lead="Switch any time. Your products and details stay as they are."><TemplateForm id={id} chosen={store.template} color={profile.color} cta={cta} /></SetupFrame>;
+    case 5:
+      return <SetupFrame {...frame} title="Make it yours" lead="Upload your logo and we will suggest a colour from it."><LookForm id={id} initial={profile} logoId={profile.logoId} shopName={store.name} cta={cta} /></SetupFrame>;
+    case 6:
+      return (
+        <SetupFrame {...frame} title="Add your first products" lead="Add one now, or skip this and do it later.">
+          <ProductList storeId={id} products={products} country={country} />
+          <ProductForm storeId={id} currency={store.currency} />
+          <form action={finishProducts.bind(null, id)} className="mt-8 border-t-2 border-line pt-6">
+            <Submit className={products.length ? "btn" : "btn-quiet"} busy="One moment">{products.length ? "Continue" : "Skip for now"}</Submit>
+          </form>
+        </SetupFrame>
+      );
+    default: {
+      const missing = missingForPublish(current);
+      return (
+        <SetupFrame {...frame} title={missing.length ? "Almost ready" : "Ready to open"} lead={missing.length ? "Finish these first." : `${store.name} will be live at ${slug}.${env.baseDomain.replace(/:\d+$/, "")}. You can close it again at any time.`}>
+          {missing.length ? (
+            <ul className="space-y-3">{missing.map((m) => <li key={m.text}><Link className="link" href={`/stores/${id}/setup/${m.step}`}>{m.text}</Link></li>)}</ul>
+          ) : (
+            <div className="flex flex-wrap items-start gap-3"><PublishForm id={id} open label="Open my shop" /><a className="btn-quiet" href={`/stores/${id}/preview`} target="_blank">Preview it first</a></div>
+          )}
+        </SetupFrame>
+      );
+    }
+  }
+}
