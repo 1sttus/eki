@@ -51,6 +51,11 @@ export const storeProfiles = pgTable("store_profiles", {
   region: text().notNull(),
   color: text().notNull(),
   logoId: uuid("logo_id"),
+  coverId: uuid("cover_id"),
+  announcement: text().notNull().default(""),
+  delivery: text().notNull().default(""),
+  returns: text().notNull().default(""),
+  instagram: text().notNull().default(""),
   updatedAt: when("updated_at").notNull(),
 });
 
@@ -71,7 +76,7 @@ export const storeMembers = pgTable("store_members", {
 export const assets = pgTable("assets", {
   id: uuid().primaryKey(),
   storeId: uuid("store_id").notNull(),
-  kind: text().$type<"logo" | "product">().notNull(),
+  kind: text().$type<"logo" | "product" | "cover" | "cutout">().notNull(),
   mime: text().notNull(),
   width: integer().notNull(),
   height: integer().notNull(),
@@ -84,12 +89,26 @@ export const products = pgTable("products", {
   name: text().notNull(),
   description: text().notNull(),
   priceMinor: bigint("price_minor", { mode: "number" }).notNull(),
+  wasPriceMinor: bigint("was_price_minor", { mode: "number" }),
   currency: text().notNull(),
+  section: text().notNull().default(""),
+  featured: boolean().notNull().default(false),
   stock: integer(),
   imageId: uuid("image_id"),
   createdAt: when("created_at").notNull().defaultNow(),
   updatedAt: when("updated_at").notNull().defaultNow(),
   deletedAt: when("deleted_at"),
+});
+
+export const productPhotos = pgTable("product_photos", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  productId: uuid("product_id").notNull(),
+  assetId: uuid("asset_id").notNull(),
+  originalId: uuid("original_id"),
+  cutoutId: uuid("cutout_id"),
+  scene: text(),
+  sort: smallint().notNull().default(0),
 });
 
 export const platformAdmins = pgTable("platform_admins", { userId: uuid("user_id").primaryKey() });

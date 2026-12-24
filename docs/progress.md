@@ -4,8 +4,8 @@ A feature is marked done only when it works end to end and a test covers it.
 
 | Phase | State |
 | --- | --- |
-| 1. Foundation | Built and tested. Landing page live at eki.space. Sign-in waits for Clerk's live key |
-| 2. Storefront engine | Not started |
+| 1. Foundation | Live. Shop addresses wait for the wildcard certificate |
+| 2. Storefront engine | Built and tested |
 | 3. Business management and checkout | Not started |
 | 4. Subscriptions | Not started |
 | 5. Marketplace, part one | Not started |
@@ -29,18 +29,30 @@ Phases 1 to 5 make the first release.
 
 **Live and checked:** the app runs on Vercel in Frankfurt, reaches the Supabase database, and serves eki.space over HTTPS.
 
+## Phase 2: Storefront engine
+
+**Works and tested**
+- Shops with their own header, search, sections, sorting, product pages and footer, in six designs
+- Several photos for each product, old prices with the saving, stock warnings, and products shown first
+- A bag that sends one order message to the seller on WhatsApp, or by email when there is no phone number
+- Photo studio: cuts the product out of its background, evens out the light and sets it in one of six scenes. The seller's own photo is kept
+- Visual editor: design, colour, cover photo and words, with a live preview. Nothing changes for visitors until it is saved
+- Labelled sample goods in the preview of a shop with no products. Visitors never see them
+- Product details for search engines and link previews
+
 **Not tested**
+- The photo studio on a wide range of real product photos. Thin, see-through and shiny things are the hardest to cut out
 - An email landing in a real inbox. The tests use Clerk's test addresses, which send nothing
-- Signing up on the live site, which needs Clerk's live secret key in Vercel
 - Shop addresses on the live site, which need a wildcard certificate. See step 3 in deployment.md
 - Clerk's bot check and its lock after repeated tries
 - Behaviour under heavy traffic
 
 **Known limits**
-- Shops show products but cannot take orders. That is Phase 3
+- An order is a message to the seller. Nothing is recorded in EKI and no money is taken until checkout exists in Phase 3
+- Products have no sizes or colours to choose from yet. That is Phase 3
+- A shop page shows up to 200 products
+- The studio takes 60 new photos a day for each shop, and works on one photo at a time on each server
 - Staff roles are enforced, but there is no screen to invite staff. That is Phase 3
-- The visual editor and separate cover photos come in Phase 2. Glow opens on the first product photo until then
-- Order buttons open WhatsApp (or email) with the product and price written in. Nothing is recorded in EKI until checkout exists in Phase 3
 - Uploads are limited to 4 MB because Vercel refuses more than 4.5 MB. The browser shrinks larger photos first
 - Photos are stored in the database until object storage is set up
 - Clerk's test instance allows 100 accounts and shows a warning in the browser console. The live one does neither

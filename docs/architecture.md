@@ -24,6 +24,7 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 | `accounts` | The link to Clerk, EKI's record of each person, administrators' two-step sign-in |
 | `stores` | Shops, addresses, roles, setup steps, products |
 | `storefront` | What visitors see, and the six designs |
+| `studio` | Cuts a product out of its photo and sets it in a scene |
 | `media` | Photo checks, resizing and storage |
 | `administration` | Platform staff tools |
 
@@ -60,6 +61,12 @@ The app logs in as `eki_app`, which can read nothing until it takes one of these
 ## Money
 
 Whole numbers of the smallest unit (kobo) with a currency code. Currency, decimals and number format come from the `countries` table.
+
+## Photo studio
+
+`cutout.ts` runs Silueta, a small open model from the U-2-Net family (Apache 2.0), on our own server, so photos are not sent to anyone and a picture costs nothing. It takes a second or two and about 800 MB of memory, so only `/stores/[id]/studio/[photo]` loads it. `compose.ts` draws the scene behind the cut-out each time and never redraws the product. The cut-out and the seller's own photo are private: visitors can read only pictures on show.
+
+`npm run model` downloads the model and checks it. `npm run build` does this first.
 
 ## Photos
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, openShop, password, photo, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
+import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, password, photo, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
 
 test("two people open shops, stay apart, and an administrator can suspend one", async ({ page: ada, browser }) => {
   test.setTimeout(180_000);
@@ -49,7 +49,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(visitor.getByRole("heading", { name: "Jollof rice" })).toBeVisible();
 
   // Bayo tries every page of Ada's shop.
-  for (const path of ["", "/setup/1", "/setup/2", "/setup/3", "/setup/4", "/setup/5", "/products", "/preview", `/media/${photoPath!.split("/").pop()}`])
+  for (const path of ["", "/setup/1", "/setup/2", "/setup/3", "/setup/4", "/setup/5", "/products", "/design", "/preview", "/preview/shop", `/media/${photoPath!.split("/").pop()}`])
     expect((await bayo.goto(url("app", `/stores/${shopA}${path}`)))!.status(), path).toBe(404);
 
   // Bayo replays a real save with Ada's shop id put in place of his own.
@@ -80,19 +80,15 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await visitor.goto(url(`ada-${id}`));
   await expect(visitor).toHaveURL(url(`new-${id}`));
 
-  // Every design shows the same shop, and an order opens WhatsApp with the product and price written in.
-  for (const design of ["Glow", "Lounge", "Gallery", "Atelier"]) {
-    await ada.goto(url("app", `/stores/${shopA}/setup/4`));
-    await ada.getByText(design, { exact: true }).click();
+  // Every design shows the same shop.
+  for (const design of ["glow", "lounge", "gallery", "counter", "aisle"]) {
+    await ada.goto(url("app", `/stores/${shopA}/design`));
+    await ada.locator(`input[value="${design}"]`).check({ force: true });
     await ada.getByRole("button", { name: "Save changes" }).click();
-    await expect(ada.getByText("Saved")).toBeVisible();
+    await expect(ada.getByText("Saved. Your shop is updated.")).toBeVisible();
     await visitor.goto(url(`new-${id}`));
-    await expect(visitor.getByRole("heading", { name: "Ankara gown" })).toBeVisible();
+    await expect(visitor.getByRole("heading", { name: "Ankara gown" }).or(visitor.getByRole("link", { name: "Ankara gown" })).first()).toBeVisible();
     await expect(visitor.getByText("₦12,500").first()).toBeVisible();
-    if (design === "Atelier") continue;
-    const order = new URL((await visitor.getByRole("link", { name: "Order Ankara gown" }).getAttribute("href"))!);
-    expect(order.origin + order.pathname, design).toBe("https://wa.me/2348031234567");
-    expect(order.searchParams.get("text")).toBe("Hello Ada Fabrics, I would like to order: Ankara gown (₦12,500).");
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${design} scrolls sideways`).toBeLessThanOrEqual(0);
   }
 
@@ -146,6 +142,97 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   const page = await thief.newPage();
   await page.goto(url("admin", "/shops"));
   await expect(page).toHaveURL(/sign-in/);
+});
+
+test("a seller improves a photo, designs the shop, and a customer sends an order", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const id = unique();
+  const email = address("ife");
+  const problems: string[] = [];
+  page.on("console", (m) => m.type() === "error" && !m.location().url.includes(".protect.clerk.com/") && problems.push(m.text()));
+  page.on("pageerror", (e) => problems.push(e.message));
+  await signUp(page, "Ife", email);
+  await confirmEmail(page);
+  const shop = await openShop(page, { name: "Ife Skin", slug: `ife-${id}`, category: "Beauty and cosmetics", template: "Aisle", product: "Shea cream", price: "9000" });
+
+  // With goods of her own there are no samples. A second product has a mistake in it first.
+  await page.goto(url("app", `/stores/${shop}/products`));
+  await page.getByLabel("Product name").fill("Honey serum");
+  await page.getByLabel(/^Price/).fill("12000");
+  await page.getByLabel(/^Old price/).fill("10000");
+  await page.getByLabel(/^Section/).fill("Face");
+  await page.getByLabel(/^How many/).fill("2");
+  await page.getByLabel(/^Photo/).setInputFiles({ name: "jar.png", mimeType: "image/png", buffer: await jarPhoto() });
+  await page.getByRole("button", { name: "Add product" }).click();
+  await expect(page.getByText("The old price must be higher")).toBeVisible();
+  await page.getByLabel(/^Old price/).fill("16000");
+  await page.getByLabel(/^Photo/).setInputFiles({ name: "jar.png", mimeType: "image/png", buffer: await jarPhoto() });
+  await page.getByRole("button", { name: "Add product" }).click();
+
+  // The studio cuts the product out, shows it in a scene and keeps the choice.
+  await page.getByRole("link", { name: "Give its photo a studio look" }).click();
+  await expect(page.getByText("Choose a background")).toBeVisible({ timeout: 40_000 });
+  await page.locator('input[value="stone"]').check({ force: true });
+  const shown = page.getByRole("img", { name: "Honey serum, Stone" });
+  await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(720);
+  const studio = new URL((await shown.getAttribute("src"))!, page.url()).href;
+  await page.getByRole("button", { name: "Use this photo" }).click();
+  await expect(page.getByRole("heading", { name: "Photos" })).toBeVisible();
+  // It cannot be started from another site, and strangers cannot look in.
+  const { pathname, host } = new URL(studio);
+  expect((await page.request.post(`http://127.0.0.1:3100${pathname}`, { headers: { host, origin: "https://evil.example" } })).status()).toBe(403);
+  const visitor = await (await browser.newContext()).newPage();
+  expect((await visitor.goto(studio))!.status()).toBe(404);
+  // More photos: add one, put it first, then take it away.
+  await page.getByLabel("Add a photo").setInputFiles({ name: "b.png", mimeType: "image/png", buffer: await photo("#0B7043") });
+  await page.getByRole("button", { name: "Show photo 2 first" }).click();
+  await expect(page.getByRole("button", { name: "Show photo 2 first" })).toBeEnabled();
+  await page.getByRole("button", { name: "Remove photo 1" }).click();
+  await expect(page.getByRole("img", { name: "Honey serum, photo 2" })).toHaveCount(0);
+
+  // The preview follows the editor before anything is saved.
+  await page.goto(url("app", `/stores/${shop}/design`));
+  await page.locator('input[value="glow"]').check({ force: true });
+  await page.getByLabel("Headline").fill("Skin that drinks up the morning");
+  await page.getByLabel("Delivery").fill("Lagos in two days, ₦2,500.");
+  await page.getByLabel("Cover photo file").setInputFiles({ name: "c.png", mimeType: "image/png", buffer: await photo("#C2185B") });
+  await expect(page.getByAltText("Your cover")).toBeVisible();
+  await page.getByRole("button", { name: "See my shop" }).click();
+  const frame = page.frameLocator('iframe[title="Your shop"]');
+  await expect(frame.getByRole("heading", { name: "Skin that drinks up the morning" })).toBeVisible();
+  await visitor.goto(url(`ife-${id}`));
+  await expect(visitor.getByText("Skin that drinks up the morning")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved. Your shop is updated.")).toBeVisible();
+  expect(problems.filter((p) => !/status of 4\d\d/.test(p))).toEqual([]);
+
+  // A customer searches, opens the product, fills a bag and sends it.
+  await visitor.goto(url(`ife-${id}`));
+  await expect(visitor.getByRole("heading", { name: "Skin that drinks up the morning" })).toBeVisible();
+  await visitor.getByRole("link", { name: "Search" }).click();
+  await visitor.getByRole("searchbox").fill("HONEY");
+  await visitor.getByRole("searchbox").press("Enter");
+  await expect(visitor.getByText("1 product", { exact: true })).toBeVisible();
+  await visitor.getByRole("link", { name: "Honey serum" }).click();
+  await expect(visitor.getByText("25% off").first()).toBeVisible();
+  await expect(visitor.getByText("Only 2 left")).toBeVisible();
+  await expect(visitor.getByText("Lagos in two days").first()).toBeVisible();
+  const facts = JSON.parse((await visitor.locator('script[type="application/ld+json"]').textContent())!);
+  expect(facts.offers).toMatchObject({ price: "12000.00", priceCurrency: "NGN" });
+  await visitor.getByRole("button", { name: "One more", exact: true }).click();
+  await expect(visitor.getByRole("button", { name: "One more", exact: true })).toBeDisabled();
+  await visitor.getByRole("button", { name: /^Add to bag/ }).click();
+  await expect(visitor.getByRole("heading", { name: "Your bag (2)" })).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "One more Honey serum" })).toBeDisabled();
+  await visitor.getByLabel("Where should it go?").fill("12 Allen Avenue, Ikeja");
+  const order = new URL((await visitor.getByRole("link", { name: "Send order on WhatsApp" }).getAttribute("href"))!);
+  expect(order.origin + order.pathname).toBe("https://wa.me/2348031234567");
+  expect(order.searchParams.get("text")).toBe("Hello Ife Skin, I would like to order:\n2 x Honey serum (₦24,000)\nTotal: ₦24,000\nDeliver to: 12 Allen Avenue, Ikeja");
+  await visitor.reload();
+  await visitor.getByRole("button", { name: "Bag, 2 items" }).click();
+  await visitor.getByRole("button", { name: "Remove Honey serum" }).click();
+  await expect(visitor.getByText("Nothing in here yet.")).toBeVisible();
+  expect((await visitor.goto(url(`ife-${id}`, "/products/gone-00000000")))!.status()).toBe(404);
 });
 
 test("sign-in rules and password reset", async ({ page, browser }) => {

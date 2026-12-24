@@ -1,7 +1,8 @@
 import { and, asc, eq, getTableColumns, gt, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { asPublic } from "@/db/client";
-import { countries, products, storeDomains, storeProfiles, stores } from "@/db/schema";
+import { countries, productPhotos, products, storeDomains, storeProfiles, stores } from "@/db/schema";
+import { findProduct, type Product, type View } from "./parts";
 
 /** An open shop as visitors see it, or null. Closed, suspended and missing shops look the same. */
 export const getOpenShop = cache((slug: string) =>
@@ -27,3 +28,18 @@ export const getOpenShop = cache((slug: string) =>
   }),
 );
 export type OpenShop = NonNullable<Awaited<ReturnType<typeof getOpenShop>>>;
+
+export const publicPhotos = (storeId: string, productId: string) =>
+  asPublic((tx) => tx.select({ id: productPhotos.assetId }).from(productPhotos).where(and(eq(productPhotos.storeId, storeId), eq(productPhotos.productId, productId))).orderBy(asc(productPhotos.sort)))
+    .then((rows) => rows.map((r) => r.id));
+
+export type Query = Record<string, string | string[] | undefined>;
+const one = (value: string | string[] | undefined, max = 60) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
+/** Which page a path asks for. Null when there is no such page or product. */
+export async function readView(path: string[], query: Query, items: Product[], photos: (id: string) => Promise<string[]>): Promise<View | null> {
+  if (!path.length) return { kind: "home" };
+  if (path.length === 1 && path[0] === "shop") return { kind: "list", q: one(query.q), section: one(query.section), sort: one(query.sort) };
+  const product = path.length === 2 && path[0] === "products" ? findProduct(items, path[1]!) : undefined;
+  return product ? { kind: "product", product, photos: await photos(product.id) } : null;
+}

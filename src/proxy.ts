@@ -22,6 +22,8 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   const signIn = surface.kind === "app" || surface.kind === "admin";
   const clerk = signIn ? env.clerkOrigin : "";
   const nonce = btoa(crypto.randomUUID());
+  // Only a shop's preview may be framed, and only by the editor beside it on the same address.
+  const framed = surface.kind === "app" && /^\/stores\/[^/]+\/preview(\/|$)/.test(pathname);
   const dev = process.env.NODE_ENV === "development";
   const csp = [
     "default-src 'self'",
@@ -31,7 +33,7 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     ...(signIn
       ? [
           `connect-src 'self' ${clerk} https://*.protect.clerk.com:*`,
-          "frame-src https://challenges.cloudflare.com https://*.protect.clerk.com",
+          "frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com",
           "worker-src 'self' blob:",
         ]
       : []),
@@ -39,7 +41,7 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     "base-uri 'none'",
     // The landing page form opens sign-up on the app address, which may pass through Clerk to look for a session.
     `form-action 'self'${surface.kind === "marketplace" ? ` ${urlFor(base, "app", "")} ${env.clerkOrigin}` : ""}`,
-    "frame-ancestors 'none'",
+    `frame-ancestors ${framed ? "'self'" : "'none'"}`,
   ].join("; ");
   const headers = new Headers(request.headers);
   headers.set("Content-Security-Policy", csp);

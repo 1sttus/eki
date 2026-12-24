@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { asAdmin, asPerson, asPublic, asStore, asAuth, type Tx } from "@/db/client";
-import { assets, auditLog, products, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
+import { assets, auditLog, productPhotos, products, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
 import { createStore, listMyStores, memberRole, setSlug, slugIsFree } from "@/modules/stores/service";
 
 const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -12,6 +12,9 @@ let a: { person: string; store: string };
 let b: { person: string; store: string };
 const productB = crypto.randomUUID();
 const assetB = crypto.randomUUID();
+const photoB = crypto.randomUUID();
+/** The seller's own photo and the cut-out, kept behind a studio version. Neither is for visitors. */
+const behind = { original: crypto.randomUUID(), cutout: crypto.randomUUID() };
 
 const refused = async (work: Promise<unknown>, reason: RegExp) => {
   const error = await work.then(() => null, (e: Error) => e);
@@ -28,12 +31,15 @@ beforeAll(async () => {
   await asStore(b.store, async (tx) => {
     await tx.insert(assets).values({ id: assetB, storeId: b.store, kind: "product", mime: "image/webp", width: 1, height: 1, bytes: Buffer.from("x") });
     await tx.insert(products).values({ id: productB, storeId: b.store, name: "Secret stew", description: "", priceMinor: 100, currency: "NGN" });
+    for (const [id, kind] of [[behind.original, "product"], [behind.cutout, "cutout"]] as const)
+      await tx.insert(assets).values({ id, storeId: b.store, kind, mime: "image/webp", width: 1, height: 1, bytes: Buffer.from("y") });
+    await tx.insert(productPhotos).values({ id: photoB, storeId: b.store, productId: productB, assetId: assetB, originalId: behind.original, cutoutId: behind.cutout, scene: "tint" });
     await setSlug(tx, b.store, b.person, `bayo-${tag}`);
   });
 });
 afterAll(() => owner.end());
 
-const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, auditLog };
+const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog };
 
 describe("one shop against another", () => {
   test.each(Object.entries(tenantTables))("reads only its own %s", async (_, table) => {
@@ -143,6 +149,21 @@ describe("people, visitors and administrators", () => {
     await refused(asPublic((tx) => tx.select({ x: stores.createdBy }).from(stores)), /permission denied/);
     await refused(asPublic((tx) => tx.select().from(storeMembers)), /permission denied/);
     await refused(asPublic((tx) => tx.update(products).set({ priceMinor: 0 })), /permission denied/);
+  });
+  test("visitors get the pictures on show, and not the ones behind them", async () => {
+    const seen = await asPublic((tx) => tx.select({ id: assets.id }).from(assets).where(eq(assets.storeId, b.store)));
+    expect(seen.map((r) => r.id)).toEqual([assetB]);
+    await refused(asPublic((tx) => tx.select({ x: productPhotos.originalId }).from(productPhotos)), /permission denied/);
+    await asStore(b.store, (tx) => tx.update(products).set({ deletedAt: sql`now()` }).where(eq(products.id, productB)));
+    expect(await asPublic((tx) => tx.select({ id: assets.id }).from(assets).where(eq(assets.storeId, b.store)))).toEqual([]);
+    await asStore(b.store, (tx) => tx.update(products).set({ deletedAt: null }).where(eq(products.id, productB)));
+  });
+  test("one shop cannot attach another shop's picture or product", async () => {
+    const mine = crypto.randomUUID();
+    await asStore(a.store, (tx) => tx.insert(products).values({ id: mine, storeId: a.store, name: "Gown", description: "", priceMinor: 100, currency: "NGN" }));
+    await refused(asStore(a.store, (tx) => tx.insert(productPhotos).values({ id: crypto.randomUUID(), storeId: a.store, productId: mine, assetId: assetB })), /foreign key/);
+    await refused(asStore(a.store, (tx) => tx.update(storeProfiles).set({ coverId: assetB })), /foreign key/);
+    expect((await asStore(a.store, (tx) => tx.delete(productPhotos).where(eq(productPhotos.id, photoB)))).rowCount).toBe(0);
   });
   test("a suspended shop disappears and cannot lift its own suspension", async () => {
     await asAdmin((tx) => tx.update(stores).set({ suspendedAt: sql`now()`, suspendedReason: "test" }).where(eq(stores.id, b.store)));

@@ -1,22 +1,27 @@
 "use server";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { asStore, type Tx } from "@/db/client";
-import { assets, products, storeProfiles, stores } from "@/db/schema";
+import { assets, productPhotos, products, storeProfiles, stores } from "@/db/schema";
 import { parseMoney } from "@/lib/money";
 import { requirePerson } from "@/modules/accounts/session";
-import { ImageProblem, prepareImage, saveImage } from "@/modules/media/images";
+import { dropUnused, ImageProblem, prepareImage, readImage, saveImage } from "@/modules/media/images";
 import { isTemplate } from "@/modules/storefront/catalogue";
+import { addPhoto, listPhotos, MAX_PHOTOS, settlePhotos } from "./photos";
 import * as service from "./service";
 import { slugProblem } from "./slug";
+import { compose } from "@/modules/studio/compose";
+import { isScene } from "@/modules/studio/scenes";
 
 export interface FormState {
   error?: string;
   fields?: Record<string, string>;
   values?: Record<string, string>;
   ok?: string;
+  id?: string;
+  photoId?: string;
 }
 
 const text = (max: number, tooLong: string) => z.string().trim().max(max, tooLong);
@@ -169,6 +174,9 @@ const product = z.object({
   name: text(120, "Use 120 characters or fewer.").min(1, "Enter the product's name."),
   description: text(1000, "Use 1,000 characters or fewer.").default(""),
   price: z.string(),
+  was: z.string().default(""),
+  section: text(40, "Use 40 characters or fewer.").default("").transform((v) => v.replace(/\s+/g, " ")),
+  featured: z.literal("on").optional(),
   stock: z.string().trim().regex(/^\d{0,7}$/, "Enter a whole number, or leave it empty."),
 });
 
@@ -179,17 +187,23 @@ export async function saveProduct(storeId: string, productId: string | null, _: 
   const file = photo(form, "photo");
   const state = await attempt(form, async () => {
     const image = file && (await prepareImage(file, "product"));
-    return asStore(storeId, async (tx) => {
+    return asStore(storeId, async (tx): Promise<FormState> => {
       const { store, country } = await service.readStore(tx);
       const priceMinor = parseMoney(parsed.data.price, country.currencyDecimals);
       if (priceMinor === null) return { fields: { price: "Enter a price in numbers, like 4500." }, values: values(form) };
+      const wasPriceMinor = parsed.data.was.trim() ? parseMoney(parsed.data.was, country.currencyDecimals) : null;
+      if (parsed.data.was.trim() && (wasPriceMinor === null || wasPriceMinor <= priceMinor))
+        return { fields: { was: "The old price must be higher than the price now." }, values: values(form) };
       const row = {
         name: parsed.data.name,
         description: parsed.data.description,
         priceMinor,
+        wasPriceMinor,
+        section: parsed.data.section,
+        featured: parsed.data.featured === "on",
         stock: parsed.data.stock === "" ? null : Number(parsed.data.stock),
-        ...(image ? { imageId: await saveImage(tx, storeId, "product", image) } : {}),
       };
+      const id = productId ?? crypto.randomUUID();
       if (productId) {
         const changed = await tx
           .update(products)
@@ -198,10 +212,11 @@ export async function saveProduct(storeId: string, productId: string | null, _: 
           .returning({ id: products.id });
         if (!changed.length) throw new service.StoreProblem("That product no longer exists.");
       } else {
-        await tx.insert(products).values({ id: crypto.randomUUID(), storeId, currency: store.currency, ...row });
+        await tx.insert(products).values({ id, storeId, currency: store.currency, ...row });
       }
+      const photoId = image ? await addPhoto(tx, storeId, id, await saveImage(tx, storeId, "product", image)) : undefined;
       await service.record(tx, storeId, person.id, productId ? "product.updated" : "product.added", { name: row.name });
-      return { ok: productId ? "Saved" : `Added ${row.name}` };
+      return { ok: productId ? "Saved" : `Added ${row.name}.`, id, photoId };
     });
   });
   if (state.ok) revalidatePath("/", "layout");
@@ -212,9 +227,123 @@ export async function deleteProduct(storeId: string, productId: string) {
   const { person } = await service.requireStore(storeId, "products.edit");
   await asStore(storeId, async (tx) => {
     const [gone] = await tx.update(products).set({ deletedAt: sql`now()` }).where(eq(products.id, productId)).returning({ name: products.name });
-    if (gone) await service.record(tx, storeId, person.id, "product.deleted", { name: gone.name });
+    if (!gone) return;
+    const photos = await listPhotos(tx, productId);
+    await tx.delete(productPhotos).where(eq(productPhotos.productId, productId));
+    await tx.update(products).set({ imageId: null }).where(eq(products.id, productId));
+    await dropUnused(tx, photos.flatMap((p) => [p.assetId, p.originalId, p.cutoutId]));
+    await service.record(tx, storeId, person.id, "product.deleted", { name: gone.name });
   });
   revalidatePath("/", "layout");
+}
+
+export async function uploadPhoto(storeId: string, productId: string, form: FormData): Promise<FormState> {
+  const { person } = await service.requireStore(storeId, "products.edit");
+  const file = photo(form, "photo");
+  if (!file) return { error: "Choose a photo first." };
+  const state = await attempt(form, async () => {
+    const image = await prepareImage(file, "product");
+    return asStore(storeId, async (tx) => {
+      const [item] = await tx.select({ name: products.name }).from(products).where(and(eq(products.id, productId), isNull(products.deletedAt))).for("update");
+      if (!item) throw new service.StoreProblem("That product no longer exists.");
+      if ((await listPhotos(tx, productId)).length >= MAX_PHOTOS) throw new service.StoreProblem(`A product can have up to ${MAX_PHOTOS} photos.`);
+      const id = await addPhoto(tx, storeId, productId, await saveImage(tx, storeId, "product", image));
+      await service.record(tx, storeId, person.id, "photo.added", { name: item.name });
+      return { ok: "Photo added", id };
+    });
+  });
+  revalidatePath("/", "layout");
+  return state;
+}
+
+/** Puts a photo first, removes it, or goes back from a studio version to the seller's own photo. */
+export async function changePhoto(storeId: string, productId: string, photoId: string, change: "first" | "remove" | "original") {
+  await service.requireStore(storeId, "products.edit");
+  await asStore(storeId, async (tx) => {
+    const target = (await listPhotos(tx, productId)).find((p) => p.id === photoId);
+    if (!target) return;
+    const mine = eq(productPhotos.id, photoId);
+    if (change === "first") await tx.update(productPhotos).set({ sort: -1 }).where(mine);
+    if (change === "remove") await tx.delete(productPhotos).where(mine);
+    if (change === "original" && target.originalId) await tx.update(productPhotos).set({ assetId: target.originalId, originalId: null, scene: null }).where(mine);
+    await settlePhotos(tx, productId);
+    await dropUnused(tx, [target.assetId, target.originalId, target.cutoutId]);
+  });
+  revalidatePath("/", "layout");
+}
+
+/** Keeps a studio version of a photo. The seller's own photo stays, so they can always go back to it. */
+export async function applyScene(storeId: string, productId: string, photoId: string, scene: string): Promise<FormState> {
+  const { person } = await service.requireStore(storeId, "products.edit");
+  if (!isScene(scene)) return { error: "Choose a background." };
+  const found = await asStore(storeId, async (tx) => {
+    const target = (await listPhotos(tx, productId)).find((p) => p.id === photoId);
+    const cutout = target?.cutoutId ? await readImage(tx, target.cutoutId) : null;
+    return cutout && { cutout, color: (await service.readStore(tx)).profile.color };
+  });
+  if (!found) return { error: "That photo is no longer there. Go back and choose it again." };
+  const image = await compose(found.cutout.bytes, scene, found.color);
+  const state = await attempt(new FormData(), () => asStore(storeId, async (tx) => {
+    const target = (await listPhotos(tx, productId)).find((p) => p.id === photoId);
+    if (!target) throw new service.StoreProblem("That photo is no longer there. Go back and choose it again.");
+    const assetId = await saveImage(tx, storeId, "product", image);
+    await tx.update(productPhotos).set({ assetId, originalId: target.originalId ?? target.assetId, scene }).where(eq(productPhotos.id, photoId));
+    await settlePhotos(tx, productId);
+    await dropUnused(tx, [target.assetId]);
+    await service.record(tx, storeId, person.id, "photo.scene", { scene });
+    return { ok: "Saved" };
+  }));
+  revalidatePath("/", "layout");
+  return state;
+}
+
+const design = z.object({
+  template: z.string().refine(isTemplate, "Choose a design."),
+  color: look.shape.color,
+  headline: look.shape.headline,
+  description: business.shape.description,
+  announcement: text(90, "Use 90 characters or fewer."),
+  delivery: text(400, "Use 400 characters or fewer."),
+  returns: text(400, "Use 400 characters or fewer."),
+  instagram: z.string().trim().toLowerCase()
+    .transform((v) => v.replace(/^(https?:\/\/)?(www\.)?instagram\.com\//, "").replace(/^@/, "").replace(/[/?].*$/, ""))
+    .pipe(z.string().regex(/^[a-z0-9._]{0,30}$/, "Enter your Instagram name, like @adafabrics.")),
+  coverId: z.union([z.literal("").transform(() => null), z.uuid()]),
+});
+
+/** Saves everything in the editor at once. Nothing a visitor sees changes until this runs. */
+export async function saveDesign(storeId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { person } = await service.requireStore(storeId, "store.edit");
+  const parsed = design.safeParse(values(form));
+  if (!parsed.success) return { fields: fieldErrors(parsed.error), values: values(form) };
+  const { template, ...profile } = parsed.data;
+  const state = await attempt(form, () => asStore(storeId, async (tx) => {
+    if (profile.coverId) {
+      const [cover] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, profile.coverId), eq(assets.kind, "cover")));
+      if (!cover) throw new service.StoreProblem("That cover photo is no longer there. Upload it again.");
+    }
+    await tx.update(stores).set({ template, updatedAt: sql`now()` }).where(eq(stores.id, storeId));
+    await tx.update(storeProfiles).set({ ...profile, updatedAt: sql`now()` }).where(eq(storeProfiles.storeId, storeId));
+    // Covers that were tried and not kept.
+    await tx.delete(assets).where(and(eq(assets.kind, "cover"), profile.coverId ? ne(assets.id, profile.coverId) : undefined));
+    await service.record(tx, storeId, person.id, "design.updated", { template });
+    return { ok: "Saved" };
+  }));
+  revalidatePath("/", "layout");
+  return state;
+}
+
+export async function uploadCover(storeId: string, form: FormData): Promise<{ error?: string; id?: string }> {
+  await service.requireStore(storeId, "store.edit");
+  const file = photo(form, "cover");
+  if (!file) return { error: "Choose a photo first." };
+  try {
+    const image = await prepareImage(file, "cover");
+    return { id: await asStore(storeId, (tx) => saveImage(tx, storeId, "cover", image)) };
+  } catch (error) {
+    if (error instanceof ImageProblem) return { error: error.message };
+    throw error;
+  }
 }
 
 export async function finishProducts(storeId: string) {

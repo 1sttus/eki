@@ -47,7 +47,10 @@ export async function signInOnNewDevice(page: Page, email: string, secret = pass
 
 export const photo = (color: string) => sharp({ create: { width: 600, height: 700, channels: 3, background: color } }).png().toBuffer();
 
-/** Uses the button, as a person would. It works only once the page is ready. */
+/** A product on a table, for the photo studio to find. */
+export const jarPhoto = () =>
+  sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="#d8d2c4"/><rect x="260" y="330" width="280" height="420" rx="40" fill="#b3123c"/><rect x="290" y="260" width="220" height="90" rx="16" fill="#1d1d2b"/></svg>')).png().toBuffer();
+
 /** Bigger than any upload the host accepts, like a photo straight from a good phone camera. */
 export async function phonePhoto() {
   const [width, height] = [2600, 2000];
@@ -57,6 +60,7 @@ export async function phonePhoto() {
   return { name: "phone.jpg", mimeType: "image/jpeg", buffer };
 }
 
+/** Uses the button, as a person would. It works only once the page is ready. */
 export async function chooseLogo(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
   await expect(async () => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 1_000 }), page.getByRole("button", { name: /logo$/ }).click()]);

@@ -25,10 +25,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ["Products", products.length ? `${products.length} in your shop` : "None yet", `/stores/${id}/products`],
     ...(edit
       ? ([
+          ["Design your shop", `${templates.find((t) => t.key === store.template)?.name ?? store.template}. Colour, cover photo and words`, `/stores/${id}/design`],
           ["Business details", [profile.phone, profile.email].filter(Boolean).join(", ") || "No contact details yet", `/stores/${id}/setup/2`],
           ["Address", slug ? address!.replace(/^https?:\/\//, "") : "Not chosen yet", `/stores/${id}/setup/3`],
-          ["Design", templates.find((t) => t.key === store.template)?.name ?? store.template, `/stores/${id}/setup/4`],
-          ["Logo and colour", profile.logoId ? "Logo added" : "No logo yet", `/stores/${id}/setup/5`],
+          ["Logo", profile.logoId ? "Logo added" : "No logo yet", `/stores/${id}/setup/5`],
           ["Category", "What customers find you under", `/stores/${id}/setup/1`],
         ] as [string, string, string][])
       : []),

@@ -1,71 +1,126 @@
 import type { ReactNode } from "react";
-import { Tile, Weave } from "@/components/ui";
+import { Tile } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
+import { AddButton } from "./bag";
 
-export interface Product { id: string; name: string; description: string; priceMinor: number; currency: string; stock: number | null; imageId: string | null }
+export interface Product {
+  id: string; name: string; description: string; priceMinor: number; wasPriceMinor: number | null; currency: string;
+  stock: number | null; imageId: string | null; section: string; featured: boolean; createdAt: Date;
+}
 export interface ShopView {
+  id: string;
   name: string;
   template: string;
-  profile: { headline: string; description: string; phone: string; email: string; address: string; city: string; region: string; color: string; logoId: string | null };
+  profile: {
+    headline: string; description: string; phone: string; email: string; address: string; city: string; region: string; color: string;
+    logoId: string | null; coverId: string | null; announcement: string; delivery: string; returns: string; instagram: string;
+  };
   country: { currencyDecimals: number; locale: string; dialCode: string };
   products: Product[];
 }
-export interface Props { shop: ShopView; media: string }
+/** `base` goes before every link, so the same pages work on the shop's own address and in the owner's preview. */
+export interface Props { shop: ShopView; media: string; base: string }
+export type View = { kind: "home" } | { kind: "list"; q: string; section: string; sort: string } | { kind: "product"; product: Product; photos: string[] };
 
-export const price = (shop: ShopView, p: Product) => formatMoney(p.priceMinor, p.currency, shop.country.currencyDecimals, shop.country.locale);
-export const SoldOut = ({ p }: { p: Product }) => (p.stock === 0 ? <span className="font-semibold opacity-75">Sold out</span> : null);
+export const price = (shop: ShopView, minor: number, currency: string) => formatMoney(minor, currency, shop.country.currencyDecimals, shop.country.locale);
+export const src = (media: string, id: string) => (id.startsWith("/") ? id : media + id);
+const plain = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const productPath = (p: Pick<Product, "id" | "name">) => `/products/${plain(p.name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "item"}-${p.id.slice(0, 8)}`;
+export const findProduct = (products: Product[], path: string) => products.find((p) => p.id.slice(0, 8) === path.slice(-8));
+export const sectionPath = (section: string) => `/shop?section=${encodeURIComponent(section)}`;
+export const off = (p: Product) => (p.wasPriceMinor ? Math.round((1 - p.priceMinor / p.wasPriceMinor) * 100) : 0);
 
-export function Photo({ shop, media, p, className }: Props & { p: Product; className: string }) {
-  return p.imageId ? <img src={media + p.imageId} alt={p.name} loading="lazy" className={`${className} object-cover`} /> : <Weave color={shop.profile.color} className={className} />;
+/** Sections in the order the seller first used them. */
+export const sectionsOf = (products: Pick<Product, "section">[]) => [...new Set(products.map((p) => p.section).filter(Boolean))];
+
+export function pick(products: Product[], { q, section, sort }: { q: string; section: string; sort: string }) {
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const found = products.filter((p) => (!section || p.section === section) && words.every((w) => plain(`${p.name} ${p.section} ${p.description}`).includes(w)));
+  if (sort === "low") return found.sort((a, b) => a.priceMinor - b.priceMinor);
+  if (sort === "high") return found.sort((a, b) => b.priceMinor - a.priceMinor);
+  if (sort === "new") return found.sort((a, b) => +b.createdAt - +a.createdAt);
+  return found.sort((a, b) => Number(b.featured) - Number(a.featured));
 }
-export const Mark = ({ shop, media, className }: Props & { className: string }) =>
-  shop.profile.logoId ? <img src={media + shop.profile.logoId} alt="" className={`${className} object-contain ${shop.template === "atelier" ? "object-left" : ""}`} /> : null;
-export const Empty = () => <p className="py-10 text-lg text-soft">Products are on their way. Get in touch to ask what is available today.</p>;
 
 /** Links that reach the seller. Checkout arrives in a later phase, so an order is a message with the details filled in. */
 export function reach(shop: ShopView) {
   const tel = shop.profile.phone.replace(/[^\d+]/g, "");
   const chat = tel.startsWith("+") ? tel.slice(1) : tel.startsWith("0") ? shop.country.dialCode.slice(1) + tel.slice(1) : tel;
-  const { email } = shop.profile;
-  return {
-    chat: tel ? `https://wa.me/${chat}` : null,
-    call: tel ? `tel:${tel}` : null,
-    order: (p: Product) => {
-      const text = encodeURIComponent(`Hello ${shop.name}, I would like to order: ${p.name} (${price(shop, p)}).`);
-      if (tel) return `https://wa.me/${chat}?text=${text}`;
-      return email ? `mailto:${email}?subject=${encodeURIComponent(p.name)}&body=${text}` : "#contact";
-    },
-  };
+  return { chat: tel ? `https://wa.me/${chat}` : null, call: tel ? `tel:${tel}` : null, email: shop.profile.email || null };
 }
 
-/** The order link for one product, or a plain "Sold out". */
-export function Order({ shop, p, className, children = "Order" }: { shop: ShopView; p: Product; className: string; children?: ReactNode }) {
-  if (p.stock === 0) return <SoldOut p={p} />;
-  return <a href={reach(shop).order(p)} rel="noreferrer" aria-label={`Order ${p.name}`} className={className}>{children}</a>;
-}
+const paths = {
+  search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.3 15.3 20 20",
+  bag: "M5 8h14l1 12H4L5 8ZM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5",
+  truck: "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  back: "M4 10h11a5 5 0 0 1 0 10h-3M8 6l-4 4 4 4",
+  chat: "M4 20l1.3-4A8 8 0 1 1 8.3 19L4 20Z",
+};
+export const Icon = ({ name, className = "h-6 w-6" }: { name: keyof typeof paths; className?: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
+);
 
 /** A product's photo, or the shop's colour and the first letter of its name. */
 export function Picture({ shop, media, p, className, first }: Props & { p: Product; className: string; first?: boolean }) {
-  return p.imageId ? <img src={media + p.imageId} alt={p.name} loading={first ? "eager" : "lazy"} className={`${className} object-cover`} /> : <Tile color={shop.profile.color} name={p.name} className={className} />;
+  return p.imageId ? <img src={src(media, p.imageId)} alt={p.name} loading={first ? "eager" : "lazy"} className={`${className} object-cover`} /> : <Tile color={shop.profile.color} name={p.name} className={className} />;
+}
+export const Mark = ({ shop, media, className }: Props & { className: string }) =>
+  shop.profile.logoId ? <img src={src(media, shop.profile.logoId)} alt="" className={`${className} shrink-0 object-contain`} /> : null;
+
+export function Price({ shop, p, className = "" }: { shop: ShopView; p: Product; className?: string }) {
+  return (
+    <p className={`flex flex-wrap items-baseline gap-x-2 tabular-nums ${className}`}>
+      <span>{price(shop, p.priceMinor, p.currency)}</span>
+      {p.wasPriceMinor && <><span className="sr-only">was</span><s className="text-[0.8em] font-normal text-(--muted)">{price(shop, p.wasPriceMinor, p.currency)}</s></>}
+    </p>
+  );
 }
 
-export function Contact({ shop, dark = false }: { shop: ShopView; dark?: boolean }) {
-  const { phone, email, address, city, region } = shop.profile;
-  const place = [address, city, region].filter(Boolean).join(", ");
-  const { chat, call } = reach(shop);
-  const quiet = `btn-quiet ${dark ? "!border-white/50 !text-white hover:!bg-white/10" : ""}`;
+export function Flag({ p }: { p: Product }) {
+  const text = p.stock === 0 ? "Sold out" : p.wasPriceMinor ? `${off(p)}% off` : "";
+  return text ? <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[13px] font-semibold leading-none ${p.stock === 0 ? "bg-white text-black" : "bg-(--shop) text-(--shop-on)"}`}>{text}</span> : null;
+}
+
+/** One product in a grid. The whole card opens the product; the round button adds it to the bag. */
+export function Card(props: Props & { p: Product; ratio?: string; first?: boolean; big?: boolean }) {
+  const { shop, p, base, ratio = "aspect-[4/5]", first, big } = props;
   return (
-    <footer id="contact" className={dark ? "py-16" : "mt-16 flex-1 py-12"} style={dark ? undefined : { background: "var(--shop-tint)" }}>
-      <div className="mx-auto max-w-5xl px-5">
-        <h2 className="break-words text-3xl">Talk to {shop.name}</h2>
-        {place && <p className="mt-3">{place}</p>}
-        <div className="mt-5 flex flex-wrap gap-3">
-          {chat && <a className={dark ? "btn !bg-white !text-black hover:!bg-white/85" : "btn !bg-(--shop-strong)"} href={chat} rel="noreferrer">Message on WhatsApp</a>}
-          {call && <a className={quiet} href={call}>Call {phone}</a>}
-          {email && <a className={`${quiet} break-all`} href={`mailto:${email}`}>Email {email}</a>}
-        </div>
-        <p className={`mt-10 ${dark ? "text-white/60" : "text-soft"}`}>Made with EKI</p>
+    <article className="group relative flex h-full flex-col">
+      <div className={`relative overflow-hidden rounded-(--card-r) bg-(--tile) ${ratio}`}>
+        <Picture {...props} first={first} className="h-full w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+        <Flag p={p} />
+        {p.stock !== 0 && <AddButton id={p.id} name={p.name} className="absolute bottom-2.5 right-2.5 z-10 grid h-11 w-11 place-items-center rounded-full bg-(--ink) text-(--page) hover:bg-(--shop-strong) hover:text-white" />}
       </div>
-    </footer>
+      <div className="px-0.5 pt-3">
+        <h3 className={`line-clamp-2 break-words !font-medium !leading-snug !tracking-normal ${big ? "text-xl" : "text-[15px] sm:text-base"}`}>
+          <a href={base + productPath(p)} className="after:absolute after:inset-0 after:rounded-(--card-r)">{p.name}</a>
+        </h3>
+        <Price shop={shop} p={p} className={`mt-1 font-semibold ${big ? "text-xl" : ""}`} />
+      </div>
+    </article>
+  );
+}
+
+export const Grid = ({ items, cols = "grid-cols-2 md:grid-cols-3 lg:grid-cols-4", gap = "gap-x-3 gap-y-8 md:gap-x-5 md:gap-y-12", ...props }: Props & { items: Product[]; cols?: string; gap?: string; ratio?: string }) => (
+  <ul className={`grid ${cols} ${gap}`}>{items.map((p) => <li key={p.id}><Card {...props} p={p} /></li>)}</ul>
+);
+
+/** A row to swipe on a phone, a plain grid on a wide screen. */
+export const Shelf = ({ items, ...props }: Props & { items: Product[]; ratio?: string; big?: boolean }) => (
+  <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:-mx-6 md:scroll-px-6 md:gap-5 md:px-6 lg:mx-0 lg:px-0">
+    {items.map((p) => <li key={p.id} className="w-[62%] shrink-0 snap-start sm:w-[38%] lg:w-[calc((100%-3.75rem)/4)]"><Card {...props} p={p} /></li>)}
+  </ul>
+);
+
+export const wide = "mx-auto w-full max-w-7xl px-4 md:px-6";
+export function Block({ title, more, base, children, className = "" }: { title: string; more?: { href: string; text: string }; base: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`${wide} pt-14 md:pt-20 ${className}`}>
+      <div className="mb-5 flex items-end justify-between gap-4 md:mb-7">
+        <h2 className="break-words text-[clamp(1.6rem,4.5vw,2.5rem)]">{title}</h2>
+        {more && <a href={base + more.href} className="shrink-0 py-1 font-medium underline decoration-1 underline-offset-4 hover:decoration-2">{more.text}</a>}
+      </div>
+      {children}
+    </section>
   );
 }

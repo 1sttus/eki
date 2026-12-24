@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { asPublic, type Tx } from "@/db/client";
 import { assets } from "@/db/schema";
 import { dominantColor } from "@/lib/color";
@@ -7,17 +7,19 @@ import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG } from "@/lib/shrink";
 
 export class ImageProblem extends Error {}
 
-const MAX_PER_STORE = 500;
+const MAX_PER_STORE = 1000;
+export type ImageKind = "logo" | "product" | "cover" | "cutout";
+const longest = { logo: 400, product: 1400, cover: 2000 } as const;
 
 /** Re-encodes an upload from its pixels, which drops location data and anything hidden in the file. */
-export async function prepareImage(file: File, kind: "logo" | "product") {
+export async function prepareImage(file: File, kind: "logo" | "product" | "cover") {
   if (file.size > MAX_PHOTO_BYTES) throw new ImageProblem(PHOTO_TOO_BIG);
   const input = Buffer.from(await file.arrayBuffer());
   try {
     const image = sharp(input, { limitInputPixels: 50_000_000, failOn: "error" });
     const { format } = await image.metadata();
     if (!format || !["jpeg", "png", "webp"].includes(format)) throw new ImageProblem("Use a JPG, PNG or WebP photo.");
-    const size = kind === "logo" ? 400 : 1200;
+    const size = longest[kind];
     const { data, info } = await image
       .rotate()
       .resize(size, size, { fit: "inside", withoutEnlargement: true })
@@ -34,15 +36,24 @@ export async function prepareImage(file: File, kind: "logo" | "product") {
   }
 }
 
-type Prepared = Awaited<ReturnType<typeof prepareImage>>;
+type Prepared = Omit<Awaited<ReturnType<typeof prepareImage>>, "color">;
 
-export async function saveImage(tx: Tx, storeId: string, kind: "logo" | "product", image: Prepared) {
+export async function saveImage(tx: Tx, storeId: string, kind: ImageKind, image: Prepared) {
   const [total] = await tx.select({ n: count() }).from(assets);
   if ((total?.n ?? 0) >= MAX_PER_STORE) throw new ImageProblem("This shop has reached its photo limit. Delete some products first.");
   const id = crypto.randomUUID();
   const { bytes, mime, width, height } = image;
   await tx.insert(assets).values({ id, storeId, kind, bytes, mime, width, height });
   return id;
+}
+
+/** Deletes pictures nothing points to any more. Safe to call with ids that are still in use. */
+export async function dropUnused(tx: Tx, ids: (string | null | undefined)[]) {
+  const wanted = ids.filter((id): id is string => Boolean(id));
+  if (!wanted.length) return;
+  await tx.delete(assets).where(and(inArray(assets.id, wanted), sql`not exists (select 1 from product_photos f where ${assets.id} in (f.asset_id, f.original_id, f.cutout_id))
+    and not exists (select 1 from products p where p.image_id = ${assets.id})
+    and not exists (select 1 from store_profiles s where ${assets.id} in (s.logo_id, s.cover_id))`));
 }
 
 const columns = { bytes: assets.bytes, mime: assets.mime };

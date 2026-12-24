@@ -1,27 +1,118 @@
 import type { CSSProperties } from "react";
 import { shopColors } from "@/lib/color";
-import { Aisle, Atelier, Counter } from "./classics";
-import { Gallery } from "./gallery";
-import { Glow } from "./glow";
-import { Lounge } from "./lounge";
-import { Contact, type Props } from "./parts";
+import { BagButton, BagProvider } from "./bag";
+import { homes } from "./homes";
+import { Listing, ProductPage } from "./pages";
+import { Icon, Mark, reach, sectionPath, sectionsOf, src, wide, type Props, type View } from "./parts";
 
-const market = { display: "Gabarito Variable", text: "Familjen Grotesk Variable" };
-const designs: Record<string, { Layout: (props: Props) => React.JSX.Element; display: string; text: string; look?: string }> = {
-  glow: { Layout: Glow, display: "Archivo Variable", text: "Archivo Variable", look: "bg-white [&>footer>div]:max-w-6xl [&_h1]:[font-stretch:125%] [&_h2]:[font-stretch:115%]" },
-  lounge: { Layout: Lounge, display: "Gabarito Variable", text: "Lexend Variable" },
-  gallery: { Layout: Gallery, display: "Libre Caslon Condensed Variable", text: "Familjen Grotesk Variable", look: "bg-black text-white [&_:is(h1,h2)]:!font-normal" },
-  atelier: { Layout: Atelier, ...market },
-  counter: { Layout: Counter, ...market },
-  aisle: { Layout: Aisle, ...market },
+interface Design { display: string; text: string; page?: string; ink?: string; muted?: string; line?: string; tile?: string; radius: string; center?: boolean; search?: boolean; look?: string }
+const designs: Record<string, Design> = {
+  glow: { display: "Archivo Variable", text: "Archivo Variable", radius: "1.5rem", look: "[&_:is(h1,h2)]:[font-stretch:118%]" },
+  lounge: { display: "Gabarito Variable", text: "Lexend Variable", radius: "1.5rem", page: "var(--shop-tint)", tile: "#ffffff", line: "color-mix(in srgb, var(--shop-strong) 24%, var(--shop-tint))" },
+  gallery: { display: "Libre Caslon Condensed Variable", text: "Familjen Grotesk Variable", radius: "0px", page: "#000000", ink: "#ffffff", muted: "#b9b9b9", line: "#454545", tile: "#1b1b1b", look: "[&_:is(h1,h2)]:!font-normal" },
+  atelier: { display: "Hanken Grotesk Variable", text: "Hanken Grotesk Variable", radius: "0px", ink: "#000000", muted: "#5c5c5c", line: "#d9d9d9", tile: "#f0f0f0", center: true, look: "[&_h2]:!font-normal" },
+  counter: { display: "Gabarito Variable", text: "Familjen Grotesk Variable", radius: "1.4rem" },
+  aisle: { display: "Gabarito Variable", text: "Familjen Grotesk Variable", radius: "1rem", search: true },
 };
 
-export function Storefront(props: Props) {
-  const c = shopColors(props.shop.profile.color);
-  const { Layout, display, text, look = "" } = designs[props.shop.template] ?? designs.aisle!;
+function Header({ design, ...props }: Props & { design: Design }) {
+  const { shop, base } = props;
+  const names = sectionsOf(shop.products);
+  const link = "whitespace-nowrap py-2 font-medium decoration-2 underline-offset-8 hover:underline";
+  const icon = "grid h-11 w-11 place-items-center rounded-full hover:bg-(--tile)";
+  const nav = (
+    <ul className="flex gap-6">
+      <li><a href={`${base}/shop`} className={link}>Shop all</a></li>
+      {names.slice(0, 4).map((name) => <li key={name}><a href={base + sectionPath(name)} className={link}>{name}</a></li>)}
+    </ul>
+  );
+  return (
+    <>
+      {shop.profile.announcement && <p className="bg-(--shop) px-4 py-2 text-center text-[15px] font-medium leading-snug text-(--shop-on)">{shop.profile.announcement}</p>}
+      <header className="sticky top-0 z-20 bg-(--page)">
+        <div className={`flex h-16 items-center gap-3 px-4 md:px-6 ${design.center ? "md:grid md:grid-cols-[1fr_auto_1fr]" : ""}`}>
+          {design.center && <nav aria-label="Sections" className="max-md:hidden">{nav}</nav>}
+          <a href={base || "/"} className="flex min-w-0 items-center gap-2.5 max-md:flex-1">
+            <Mark {...props} className="h-10 w-10 rounded-[min(var(--card-r),0.6rem)]" />
+            <span className={`truncate font-display leading-none tracking-[-0.03em] ${design.center ? "text-3xl font-light" : "text-2xl font-bold"}`}>{shop.name}</span>
+          </a>
+          {!design.center && !design.search && <nav aria-label="Sections" className="ml-8 max-lg:hidden">{nav}</nav>}
+          {design.search && <Search {...props} className="mx-auto max-w-xl max-md:hidden" />}
+          <div className="ml-auto flex shrink-0 items-center justify-self-end">
+            <a href={`${base}/shop`} aria-label="Search" className={`${icon} ${design.search ? "hidden" : ""}`}><Icon name="search" /></a>
+            <BagButton className={icon}><Icon name="bag" /></BagButton>
+          </div>
+        </div>
+        {design.search && <div className="px-4 pb-3 md:hidden"><Search {...props} className="" /></div>}
+      </header>
+    </>
+  );
+}
+const Search = ({ base, className }: Props & { className: string }) => (
+  <form action={`${base}/shop`} role="search" className={`relative w-full ${className}`}>
+    <Icon name="search" className="pointer-events-none absolute left-4 top-3 h-5 w-5" />
+    <input type="search" name="q" maxLength={60} placeholder="What are you looking for?" aria-label="Search this shop" className="min-h-11 w-full rounded-full bg-(--tile) pl-12 pr-4 placeholder:text-(--muted)" />
+  </form>
+);
+
+function Footer(props: Props) {
+  const { shop, base } = props;
+  const { phone, address, city, region, delivery, returns, instagram } = shop.profile;
+  const { chat, call, email } = reach(shop);
+  const place = [address, city, region].filter(Boolean).join(", ");
+  const names = sectionsOf(shop.products).slice(0, 6);
+  const link = "inline-block py-1 underline-offset-4 hover:underline";
+  return (
+    <footer id="contact" className="mt-auto pt-20">
+      {(delivery || returns || chat) && (
+        <div className={`${wide} grid gap-8 border-t border-(--line) py-10 md:grid-cols-3`}>
+          {delivery && <div><Icon name="truck" /><h2 className="mt-3 text-xl">Delivery</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{delivery}</p></div>}
+          {returns && <div><Icon name="back" /><h2 className="mt-3 text-xl">Returns</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{returns}</p></div>}
+          {chat && <div><Icon name="chat" /><h2 className="mt-3 text-xl">Order on WhatsApp</h2><p className="mt-1.5 text-(--muted)">Fill your bag and send it to us. We confirm delivery and payment with you there.</p></div>}
+        </div>
+      )}
+      <div className="bg-(--shop) text-(--shop-on)">
+        <div className={`${wide} grid gap-10 py-12 md:grid-cols-[2fr_1fr_1fr]`}>
+          <div>
+            <p className="break-words font-display text-[clamp(2rem,6vw,3.5rem)] font-bold leading-none tracking-[-0.035em]">{shop.name}</p>
+            {place && <p className="mt-4 max-w-xs">{place}</p>}
+          </div>
+          <nav aria-label="Shop"><ul>
+            <li><a href={`${base}/shop`} className={link}>Shop all</a></li>
+            {names.map((name) => <li key={name}><a href={base + sectionPath(name)} className={link}>{name}</a></li>)}
+          </ul></nav>
+          <ul className="break-words">
+            {chat && <li><a href={chat} rel="noreferrer" className={link}>WhatsApp</a></li>}
+            {call && <li><a href={call} className={link}>Call {phone}</a></li>}
+            {email && <li><a href={`mailto:${email}`} className={link}>{email}</a></li>}
+            {instagram && <li><a href={`https://www.instagram.com/${instagram}/`} rel="noreferrer" className={link}>Instagram</a></li>}
+          </ul>
+        </div>
+        <p className={`${wide} pb-8 text-[15px]`}>Made with EKI</p>
+      </div>
+    </footer>
+  );
+}
+
+export function Storefront({ view, ...props }: Props & { view: View }) {
+  const { shop, media } = props;
+  const c = shopColors(shop.profile.color);
+  const design = designs[shop.template] ?? designs.aisle!;
+  const Home = homes[shop.template] ?? homes.aisle!;
+  const { chat, email } = reach(shop);
   const style = {
     "--shop": c.color, "--shop-strong": c.strong, "--shop-tint": c.tint, "--shop-on": c.onColor,
-    "--font-display": `"${display}", sans-serif`, "--font-sans": `"${text}", sans-serif`,
+    "--page": design.page ?? "#ffffff", "--ink": design.ink ?? "#0e1240", "--muted": design.muted ?? "#5a5e7c", "--line": design.line ?? "#dcdeea", "--tile": design.tile ?? "#f2f3f8", "--card-r": design.radius,
+    "--font-display": `"${design.display}", sans-serif`, "--font-sans": `"${design.text}", sans-serif`,
   } as CSSProperties;
-  return <div style={style} className={`flex min-h-dvh flex-col font-sans [&>main]:w-full ${look}`}><Layout {...props} /><Contact shop={props.shop} dark={props.shop.template === "gallery"} /></div>;
+  const items = shop.products.map((p) => ({ id: p.id, name: p.name, priceMinor: p.priceMinor, currency: p.currency, stock: p.stock, image: p.imageId && src(media, p.imageId) }));
+  return (
+    <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-(--ink) ${design.look ?? ""}`}>
+      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale }} items={items}>
+        <Header {...props} design={design} />
+        {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} />}
+        <Footer {...props} />
+      </BagProvider>
+    </div>
+  );
 }

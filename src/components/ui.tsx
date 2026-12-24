@@ -1,10 +1,5 @@
-import type { CSSProperties, InputHTMLAttributes, ReactNode } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import { shopColors } from "@/lib/color";
-
-export function Weave({ color, className = "", scale = 1 }: { color?: string; className?: string; scale?: number }) {
-  const style = { "--s": scale, ...(color ? { "--a": color, "--b": `color-mix(in srgb, ${color} 35%, #0e1240)` } : {}) } as CSSProperties;
-  return <div aria-hidden className={`weave ${className}`} style={style} />;
-}
 
 /** The EKI logo, from the supplied artwork. `light` is for cobalt and dark grounds. */
 export function Logo({ href = "/", light = false, className = "h-9" }: { href?: string; light?: boolean; className?: string }) {
