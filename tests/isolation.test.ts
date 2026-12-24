@@ -19,7 +19,7 @@ const refused = async (work: Promise<unknown>, reason: RegExp) => {
   expect(String((error!.cause as Error | undefined)?.message ?? error!.message)).toMatch(reason);
 };
 const person = async (name: string) =>
-  (await owner.query(`insert into auth."user" (name, email, "emailVerified") values ($1, $2, true) returning id`, [name, `${name}-${tag}@example.com`])).rows[0].id as string;
+  (await owner.query(`insert into auth."user" (name, email) values ($1, $2) returning id`, [name, `${name}-${tag}@example.com`])).rows[0].id as string;
 
 beforeAll(async () => {
   const [pa, pb] = [await person("ada"), await person("bayo")];
@@ -66,6 +66,8 @@ describe("one shop against another", () => {
     await expect(asStore(a.store, (tx) => setSlug(tx, a.store, a.person, `bayo-${tag}`))).rejects.toThrow(/taken/);
     await refused(asStore(a.store, (tx) => tx.insert(storeDomains).values({ storeId: a.store, slug: "admin", isPrimary: true })), /reserved/);
   });
+  test.each(["clerk", "accounts", "clkmail"])("the sign-in service's address %s is refused", (slug) =>
+    refused(asStore(a.store, (tx) => tx.insert(storeDomains).values({ storeId: a.store, slug, isPrimary: true })), /reserved/));
   test("two shops claiming one address at the same moment: one wins", async () => {
     const slug = `race-${tag}`;
     const results = await Promise.allSettled([a, b].map((s) => asStore(s.store, (tx) => setSlug(tx, s.store, s.person, slug))));
@@ -92,13 +94,13 @@ describe("no way around it", () => {
     const raw = new pg.Client({ connectionString: url.toString() });
     await raw.connect();
     try {
-      for (const table of ["stores", "products", "store_members", 'auth."user"', "auth.session"])
+      for (const table of ["stores", "products", "store_members", 'auth."user"', "auth.two_step"])
         await expect(raw.query(`select * from ${table}`)).rejects.toThrow(/permission denied/);
     } finally {
       await raw.end();
     }
   });
-  test.each(["session", "account", "twoFactor", "verification"])("shop and admin roles cannot read auth.%s", async (table) => {
+  test.each(["two_step", "two_step_pass"])("shop and admin roles cannot read auth.%s", async (table) => {
     const read = (tx: Tx) => tx.execute(sql`select * from auth.${sql.identifier(table)}`);
     await refused(asStore(a.store, read), /permission denied/);
     await refused(asAdmin(read), /permission denied/);

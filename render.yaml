@@ -20,14 +20,13 @@ services:
         fromDatabase: { name: eki-db, property: connectionString }
       - key: APP_DB_PASSWORD
         generateValue: true
-      - key: BETTER_AUTH_SECRET
+      - key: TWO_STEP_SECRET
         generateValue: true
-      - key: EMAIL_FROM
-        value: EKI <hello@eki.store>
-      - key: RESEND_API_KEY
+      # From Clerk's production instance. Set both before the first build.
+      - key: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
         sync: false
-      - key: CLIENT_IP_HEADER
-        value: cf-connecting-ip
+      - key: CLERK_SECRET_KEY
+        sync: false
 databases:
   - name: eki-db
     region: frankfurt

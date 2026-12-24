@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo, Weave } from "@/components/ui";
+import { SignOut } from "@/modules/accounts/forms";
 
 const steps = ["What you sell", "Your business", "Address", "Design", "Your look", "Products", "Open"];
 
@@ -10,7 +11,7 @@ export function SetupFrame({ step, title, lead, storeId, done, color, children }
     <>
       <header className="mx-auto flex max-w-2xl items-center justify-between px-5 py-4">
         <Logo />
-        {storeId && <Link className="link" href={done ? `/stores/${storeId}` : "/"}>{done ? "Back to shop" : "Finish later"}</Link>}
+        {storeId ? <Link className="link" href={done ? `/stores/${storeId}` : "/"}>{done ? "Back to shop" : "Finish later"}</Link> : <SignOut />}
       </header>
       {!done && (
         <div className="bg-sheet" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={7} aria-valuenow={step} aria-valuetext={`Step ${step} of 7, ${steps[step - 1]}`}>

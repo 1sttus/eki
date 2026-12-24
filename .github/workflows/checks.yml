@@ -17,6 +17,9 @@ jobs:
     env:
       DATABASE_URL: postgres://eki_owner:dev@127.0.0.1/eki_test
       APP_DB_PASSWORD: devapp
+      # Clerk's test keys, saved as repository secrets. Pull requests from forks do not get them.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_TEST_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_TEST_SECRET_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,5 +29,10 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - name: Say so when the browser journeys cannot run
+        if: env.CLERK_SECRET_KEY == ''
+        run: echo "::warning::Browser journeys skipped. Add CLERK_TEST_PUBLISHABLE_KEY and CLERK_TEST_SECRET_KEY as repository secrets."
+      - if: env.CLERK_SECRET_KEY != ''
+        run: npx playwright install --with-deps chromium
+      - if: env.CLERK_SECRET_KEY != ''
+        run: npm run test:e2e

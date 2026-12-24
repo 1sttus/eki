@@ -25,7 +25,7 @@ npm run dev
 | http://admin.localhost:3000 | Administration |
 | http://your-shop.localhost:3000 | A shop |
 
-Without an email key, messages are written to `.mail/`. Open the newest file there to find a confirmation link.
+Sign-up needs the test keys of the EKI app in [Clerk](https://dashboard.clerk.com). To try it without real email, use an address like `ada+clerk_test@example.com`. Clerk sends nothing to those, and the code is always 424242.
 
 To make an account an administrator: `npm run admin:grant -- person@example.com`
 
@@ -34,10 +34,10 @@ To make an account an administrator: `npm run admin:grant -- person@example.com`
 ```sh
 export DATABASE_URL=postgres://eki_owner:dev@127.0.0.1/eki_test APP_DB_PASSWORD=devapp
 npm run db:migrate && npm test                  # rules, and attacks on shop isolation
-npm run build && npm run test:e2e               # whole journeys in a browser
+npm run build && npm run test:e2e               # whole journeys in a browser, with Clerk's test keys set
 ```
 
-Use a separate test database. The tests leave shops and accounts behind in it.
+Use a separate test database. The tests leave shops behind in it, and delete the accounts they make in Clerk.
 
 ## More
 

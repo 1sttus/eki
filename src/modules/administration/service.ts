@@ -51,7 +51,7 @@ export const storeDetail = (id: string) =>
 export const findPeople = (q: string) =>
   asAdmin((tx) =>
     tx
-      .select({ id: users.id, name: users.name, email: users.email, phone: users.phone, emailVerified: users.emailVerified, createdAt: users.createdAt })
+      .select({ id: users.id, name: users.name, email: users.email, phone: users.phone, createdAt: users.createdAt })
       .from(users)
       .where(q ? or(ilike(users.name, like(q)), ilike(users.email, like(q))) : undefined)
       .orderBy(desc(users.createdAt))

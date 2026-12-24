@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     <>
       <h1 className="text-4xl">People</h1>
       <Search q={q} label="Name or email" />
-      {rows.length ? <Table head={["Name", "Email", "Phone", "Joined"]}>{rows.map((p) => <tr key={p.id}><td>{p.name}</td><td>{p.email}{!p.emailVerified && <span className="block text-soft">Not confirmed</span>}</td><td>{p.phone ?? "None"}</td><td className="whitespace-nowrap">{formatDate(p.createdAt)}</td></tr>)}</Table> : <p className="text-soft">No one matches that search.</p>}
+      {rows.length ? <Table head={["Name", "Email", "Phone", "Joined"]}>{rows.map((p) => <tr key={p.id}><td>{p.name}</td><td>{p.email}</td><td>{p.phone ?? "None"}</td><td className="whitespace-nowrap">{formatDate(p.createdAt)}</td></tr>)}</Table> : <p className="text-soft">No one matches that search.</p>}
       {rows.length === 50 && <p className="mt-4 text-soft">Showing the newest 50. Search to find others.</p>}
     </>
   );

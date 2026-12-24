@@ -1,27 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 export const url = (sub: string | null, path = "/") => `http://${sub ? `${sub}.` : ""}localhost:3100${path}`;
-export const password = "correct horse battery";
 export const unique = () => Math.random().toString(36).slice(2, 9);
-
-export async function mailLink(to: string, subject: RegExp) {
-  let link = "";
-  await expect.poll(async () => {
-    for (const file of (await readdir(".mail/test").catch(() => [])).sort().reverse()) {
-      if (!file.includes(to)) continue;
-      const mail = JSON.parse(await readFile(`.mail/test/${file}`, "utf8"));
-      if (subject.test(mail.subject)) return (link = mail.link.url);
-    }
-    return "";
-  }).not.toBe("");
-  return link;
-}
+/** Long and random, because Clerk refuses passwords known from breaches. */
+export const password = `ukwu ${unique()} ${unique()}`;
+/** Clerk treats these addresses as tests: nothing is sent and the code is always the same. */
+export const address = (name: string) => `${name}-${unique()}+clerk_test@example.com`;
+export const emailCode = "424242";
 
 export async function signUp(page: Page, name: string, email: string, shop = "") {
+  await setupClerkTestingToken({ page });
   await page.goto(url("app", `/sign-up${shop ? `?shop=${encodeURIComponent(shop)}` : ""}`));
   await page.getByLabel("Your name").fill(name);
   await page.getByLabel("Email").fill(email);
@@ -31,14 +23,37 @@ export async function signUp(page: Page, name: string, email: string, shop = "")
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 }
 
+export async function confirmEmail(page: Page) {
+  await page.getByLabel("Code from the email").fill(emailCode);
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("heading", { name: "What do you sell?" })).toBeVisible();
+}
+
 export async function signIn(page: Page, email: string, secret = password, sub = "app") {
+  await setupClerkTestingToken({ page });
   await page.goto(url(sub, "/sign-in"));
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(secret);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+/** A browser Clerk has not seen before also asks for an emailed code. */
+export async function signInOnNewDevice(page: Page, email: string, secret = password, sub = "app") {
+  await signIn(page, email, secret, sub);
+  await expect(page.getByText("This device is new to us")).toBeVisible();
+  await page.getByLabel("Code from the email").fill(emailCode);
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
 export const photo = (color: string) => sharp({ create: { width: 600, height: 700, channels: 3, background: color } }).png().toBuffer();
+
+/** Uses the button, as a person would. It works only once the page is ready. */
+export async function chooseLogo(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  await expect(async () => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 1_000 }), page.getByRole("button", { name: /logo$/ }).click()]);
+    await chooser.setFiles(file);
+  }).toPass({ timeout: 15_000 });
+}
 
 /** Goes from a confirmed account to an open shop. Returns the shop's id. */
 export async function openShop(page: Page, o: { name: string; slug: string; category: string; template: string; product: string; price: string }) {
@@ -52,7 +67,7 @@ export async function openShop(page: Page, o: { name: string; slug: string; cate
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByText(o.template, { exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Logo file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: await photo("#0B7043") });
+  await chooseLogo(page, { name: "logo.png", mimeType: "image/png", buffer: await photo("#0B7043") });
   await expect(page.getByText("We picked this colour from it.")).toBeVisible();
   await expect(page.getByLabel("Your colour")).toHaveValue("#0b7043");
   await page.getByLabel("Headline (optional)").fill("Cut to fit in five days");

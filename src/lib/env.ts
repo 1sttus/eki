@@ -15,22 +15,15 @@ export const env = {
   get appDbPassword() {
     return required("APP_DB_PASSWORD");
   },
-  get authSecret() {
-    const secret = required("BETTER_AUTH_SECRET");
-    if (secret.length < 32) throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
+  /** Encrypts administrators' two-step secrets. Changing it makes them set up again. */
+  get twoStepSecret() {
+    const secret = required("TWO_STEP_SECRET");
+    if (secret.length < 32) throw new Error("TWO_STEP_SECRET must be at least 32 characters");
     return secret;
   },
-  get resendKey() {
-    return process.env.RESEND_API_KEY || null;
-  },
-  get emailFrom() {
-    return process.env.EMAIL_FROM || "EKI <hello@eki.store>";
-  },
-  /** Set by local runs and tests: messages become files instead of being sent. */
-  get mailDir() {
-    return process.env.MAIL_DIR || (process.env.NODE_ENV === "production" ? null : ".mail");
-  },
-  get clientIpHeader() {
-    return process.env.CLIENT_IP_HEADER || null;
+  /** Clerk's address for this app, which its publishable key spells out. */
+  get clerkOrigin() {
+    const key = required("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY");
+    return `https://${atob(key.replace(/^pk_(test|live)_/, "")).replace(/\$$/, "")}`;
   },
 };

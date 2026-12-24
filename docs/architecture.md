@@ -21,11 +21,21 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 
 | Module | Owns |
 | --- | --- |
-| `accounts` | Sign-up, sign-in, email, two-step sign-in |
+| `accounts` | The link to Clerk, EKI's record of each person, administrators' two-step sign-in |
 | `stores` | Shops, addresses, roles, setup steps, products |
 | `storefront` | What visitors see, and the three designs |
 | `media` | Photo checks, resizing and storage |
 | `administration` | Platform staff tools |
+
+## Signing in
+
+[Clerk](https://clerk.com) holds passwords, emails the confirmation codes, resets passwords and limits repeated tries. EKI draws its own forms and talks to Clerk through its hooks. No password reaches EKI.
+
+- **EKI keeps its own person.** The first time a Clerk user arrives, `accountFor` checks that their email is confirmed and makes a row in `auth.user` with an id of its own. Shops, teams and the activity log point at that id, so changing sign-in provider would not touch them. The row refreshes daily.
+- **Only `app.` and `admin.` load Clerk.** `src/proxy.ts` gives each its own accepted origin. Shops and the marketplace never see a session.
+- **Every page and action checks for itself** through `requirePerson`, `requireStore` or `requireAdmin`.
+- **Administrators also need a code from their phone.** EKI does this itself in `two-step.ts`, because Clerk's version needs its paid plan. Secrets are encrypted, each code works once, five wrong codes lock it for 15 minutes, and a pass lasts 12 hours for one session.
+- **Sign-up says when an email is already taken.** Clerk limits how fast anyone can test addresses this way. Sign-in and password reset do not say.
 
 ## Keeping shops apart
 
@@ -39,7 +49,7 @@ The app logs in as `eki_app`, which can read nothing until it takes one of these
 
 | Role | Can reach |
 | --- | --- |
-| `eki_auth` | Sign-in tables only |
+| `eki_auth` | People and administrators' two-step records |
 | `eki_account` | The signed-in person's own memberships and shops |
 | `eki_tenant` | One shop. Cannot lift a suspension |
 | `eki_public` | Open shops, public columns |

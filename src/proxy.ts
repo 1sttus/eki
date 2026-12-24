@@ -1,19 +1,26 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { resolveHost, urlFor } from "@/lib/hosts";
 
 const folders = { marketplace: "/site", app: "/app", admin: "/admin" } as const;
 
 /** Sends each host to its own folder of pages. No page of one surface can be reached from another. */
-export function proxy(request: NextRequest) {
+export function proxy(request: NextRequest, event: NextFetchEvent) {
   const { pathname, search } = request.nextUrl;
   if (pathname === "/healthz") return NextResponse.next();
 
   const base = env.baseDomain;
-  const surface = resolveHost(request.headers.get("host"), base);
+  // After a form is saved, Next.js fetches the following page from its own internal address and names the real
+  // one here. Without this, every save would end in a full page reload. The header is as open to the sender as
+  // Host itself, so it chooses which site to show and never what someone may see.
+  const surface = resolveHost(request.headers.get("x-forwarded-host") ?? request.headers.get("host"), base);
   if (surface.kind === "unknown") return new NextResponse("Not found", { status: 404 });
   if (surface.kind === "www") return NextResponse.redirect(urlFor(base, null, pathname + search), 308);
 
+  // Only these two surfaces have sign-in. Shops and the marketplace never load Clerk.
+  const signIn = surface.kind === "app" || surface.kind === "admin";
+  const clerk = signIn ? env.clerkOrigin : "";
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV === "development";
   const csp = [
@@ -21,27 +28,34 @@ export function proxy(request: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
+    ...(signIn
+      ? [
+          `connect-src 'self' ${clerk} https://*.protect.clerk.com:*`,
+          "frame-src https://challenges.cloudflare.com https://*.protect.clerk.com",
+          "worker-src 'self' blob:",
+        ]
+      : []),
     "object-src 'none'",
     "base-uri 'none'",
-    // The landing page form opens sign-up on the app address.
-    `form-action 'self'${surface.kind === "marketplace" ? ` ${urlFor(base, "app", "")}` : ""}`,
+    // The landing page form opens sign-up on the app address, which may pass through Clerk to look for a session.
+    `form-action 'self'${surface.kind === "marketplace" ? ` ${urlFor(base, "app", "")} ${env.clerkOrigin}` : ""}`,
     "frame-ancestors 'none'",
   ].join("; ");
   const headers = new Headers(request.headers);
   headers.set("Content-Security-Policy", csp);
 
-  let response: NextResponse;
-  if (pathname.startsWith("/api/auth/")) {
-    const allowed = surface.kind === "app" || (surface.kind === "admin" && !pathname.startsWith("/api/auth/sign-up"));
-    if (!allowed) return new NextResponse("Not found", { status: 404 });
-    response = NextResponse.next({ request: { headers } });
-  } else {
+  headers.set("x-nonce", nonce);
+
+  const respond = () => {
     const url = request.nextUrl.clone();
     url.pathname = (surface.kind === "shop" ? `/shop/${surface.slug}` : folders[surface.kind]) + (pathname === "/" ? "" : pathname);
-    response = NextResponse.rewrite(url, { request: { headers } });
-  }
-  response.headers.set("Content-Security-Policy", csp);
-  return response;
+    const response = NextResponse.rewrite(url, { request: { headers } });
+    response.headers.set("Content-Security-Policy", csp);
+    return response;
+  };
+  if (!signIn) return respond();
+  // A session is accepted only from the address it was issued to, so one from app. does not open admin.
+  return clerkMiddleware(respond, { authorizedParties: [urlFor(base, surface.kind, "")], signInUrl: "/sign-in" })(request, event);
 }
 
 export const config = { matcher: "/((?!_next/static/|_next/image|icon.svg).*)" };

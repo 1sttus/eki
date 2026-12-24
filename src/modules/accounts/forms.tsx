@@ -1,8 +1,8 @@
 "use client";
+import { useClerk, useSignIn, useSignUp } from "@clerk/nextjs";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Field, Logo, Notice, Weave } from "@/components/ui";
-import { authClient } from "./client";
 
 export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -17,104 +17,171 @@ export function AuthFrame({ title, children }: { title: string; children: ReactN
   );
 }
 
-type Result = { error: { message?: string; status?: number; code?: string } | null };
+type Problem = { code?: string; message?: string; longMessage?: string; errors?: Problem[] };
+const codeOf = (error: Problem | null) => error?.errors?.[0]?.code ?? error?.code ?? "";
+const MESSAGES: Record<string, string> = {
+  form_identifier_exists: "That email already has an account. Sign in, or reset your password.",
+  form_identifier_not_found: "That email and password do not match an account.",
+  form_password_incorrect: "That email and password do not match an account.",
+  form_password_pwned: "That password has appeared in a data breach elsewhere, so it is not safe. Choose another.",
+  form_password_compromised: "That password has appeared in a data breach elsewhere. Choose Forgot password to set a new one.",
+  form_code_incorrect: "That code is not right. Check the newest email and try again.",
+  verification_expired: "That code has expired. Send a new one.",
+  verification_failed: "Too many wrong codes. Send a new one.",
+  too_many_requests: "Too many tries. Wait a minute, then try again.",
+  user_locked: "Too many tries. This account is locked for an hour.",
+};
+const say = (error: Problem) => {
+  const first = error.errors?.[0] ?? error;
+  return MESSAGES[first.code ?? ""] ?? first.longMessage ?? first.message ?? "That did not work. Try again.";
+};
 
+type Step = () => Promise<{ error: Problem | null }>;
+
+/** Runs steps in order and stops at the first problem. */
 function useSubmit() {
+  const clerk = useClerk();
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = async (work: () => Promise<Result>, done: () => void) => {
+  useEffect(() => {
+    const listen = (status: string) => {
+      if (status === "ready" || status === "degraded") setReady(true);
+      if (status === "error") setError("Sign-in could not load. Check your internet, then refresh this page.");
+    };
+    clerk.on("status", listen as never, { notify: true });
+    return () => clerk.off("status", listen as never);
+  }, [clerk]);
+  const run = async (steps: Step[], done: () => void) => {
     setBusy(true);
     setError("");
     try {
-      const { error } = await work();
-      if (!error) return done();
-      setError(
-        error.status === 429 ? "Too many tries. Wait a minute, then try again."
-        : error.code === "EMAIL_NOT_VERIFIED" ? "Confirm your email first. We have sent you a new link."
-        : error.code === "INVALID_EMAIL_OR_PASSWORD" ? "That email and password do not match an account."
-        : error.message || "That did not work. Try again.",
-      );
+      for (const step of steps) {
+        const { error } = await step();
+        if (error) {
+          setError(say(error));
+          return setBusy(false);
+        }
+      }
+      done();
     } catch {
       setError("No connection. Check your internet and try again.");
+      setBusy(false);
     }
-    setBusy(false);
   };
-  return { busy, error, setError, run };
+  return { off: busy || !ready, busy, setBusy, error, setError, run };
 }
+
 const read = (event: FormEvent<HTMLFormElement>) => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
-  return (name: string) => String(form.get(name) ?? "").trim();
+  // A password is taken exactly as typed.
+  return (name: string) => (name === "password" ? String(form.get(name) ?? "") : String(form.get(name) ?? "").trim());
 };
 
+/** A full page load, so the server sees the new session. */
+const goTo = (path: string) => ({
+  navigate: ({ decorateUrl }: { decorateUrl: (url: string) => string }) => window.location.assign(decorateUrl(path)),
+});
+
+function CodeField() {
+  return <Field label="Code from the email" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={10} />;
+}
+
+function SendAgain({ send, disabled }: { send: Step; disabled: boolean }) {
+  const [note, setNote] = useState("");
+  const again = async () => {
+    const { error } = await send().catch(() => ({ error: { message: "No connection. Check your internet and try again." } as Problem }));
+    setNote(error ? say(error) : "We sent a new code.");
+  };
+  return <p><button type="button" className="link" disabled={disabled} onClick={() => void again()}>Send a new code</button> {note && <span role="status">{note}</span>}</p>;
+}
+
 export function SignUpForm({ shop }: { shop: string }) {
-  const { busy, error, run } = useSubmit();
+  const { signUp } = useSignUp();
+  const { off, busy, setBusy, error, run } = useSubmit();
+  // Spaces as "+", the way Clerk's test mode writes them. It rewrites any other form while loading, which cancels a save in progress.
+  const next = shop ? `/new?${new URLSearchParams({ shop })}` : "/new";
+
+  // Clerk remembers a half-finished sign-up, so a refresh comes back to the code.
+  if (signUp.status === "missing_requirements" && signUp.emailAddress && signUp.unverifiedFields.includes("email_address") && !signUp.missingFields.length)
+    return (
+      <AuthFrame title="Check your email">
+        <form method="post" className="space-y-5" onSubmit={(event) => {
+          const v = read(event);
+          void run([() => signUp.verifications.verifyEmailCode({ code: v("code").replace(/\s/g, "") }), () => signUp.finalize(goTo(next))], () => {});
+        }}>
+          <p>We sent a code to <strong className="break-all">{signUp.emailAddress}</strong>. Enter it to confirm your email.</p>
+          {error && <Notice tone="bad">{error}</Notice>}
+          <CodeField />
+          <button className="btn w-full" disabled={off}>{busy ? "Checking" : "Confirm email"}</button>
+          <SendAgain disabled={off} send={() => signUp.verifications.sendEmailCode()} />
+          <p><button type="button" className="link" disabled={off} onClick={() => void signUp.reset()}>Use a different email</button></p>
+        </form>
+      </AuthFrame>
+    );
+
   return (
-    <form
-      method="post"
-      className="space-y-5"
-      onSubmit={(event) => {
+    <AuthFrame title="Create your account">
+      <form method="post" className="space-y-5" onSubmit={(event) => {
         const v = read(event);
-        const password = String(new FormData(event.currentTarget).get("password"));
+        const [firstName, ...rest] = v("name").split(/\s+/);
         void run(
-          () => authClient.signUp.email({ name: v("name"), email: v("email"), phone: v("phone"), password, callbackURL: shop ? `/new?shop=${encodeURIComponent(shop)}` : "/new" }),
-          () => window.location.assign(`/check-email`),
+          [
+            () => signUp.password({ emailAddress: v("email"), password: v("password"), firstName, lastName: rest.join(" "), unsafeMetadata: { phone: v("phone") } }),
+            () => signUp.verifications.sendEmailCode(),
+          ],
+          () => setBusy(false),
         );
-      }}
-    >
-      {error && <Notice tone="bad">{error}</Notice>}
-      <Field label="Your name" name="name" autoComplete="name" required maxLength={80} />
-      <Field label="Email" name="email" type="email" autoComplete="email" required />
-      <Field label="Phone number" name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={20} />
-      <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={128} hint="At least 10 characters. A short sentence works well." />
-      <button className="btn w-full" disabled={busy}>{busy ? "Creating account" : "Create account"}</button>
-      <p>Already have one? <Link className="link" href="/sign-in">Sign in</Link></p>
-    </form>
+      }}>
+        {error && <Notice tone="bad">{error}</Notice>}
+        <Field label="Your name" name="name" autoComplete="name" required maxLength={80} />
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label="Phone number" name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={20} />
+        <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={72} hint="At least 10 characters. A short sentence works well." />
+        {/* Clerk draws its bot check here when it needs one. */}
+        <div id="clerk-captcha" />
+        <button className="btn w-full" disabled={off}>{busy ? "Creating account" : "Create account"}</button>
+        <p>Already have one? <Link className="link" href="/sign-in">Sign in</Link></p>
+      </form>
+    </AuthFrame>
   );
 }
 
 export function SignInForm({ signUp }: { signUp: boolean }) {
-  const { busy, error, run } = useSubmit();
+  const { signIn } = useSignIn();
+  const { off, busy, setBusy, error, setError, run } = useSubmit();
   const [code, setCode] = useState(false);
-  const home = () => window.location.assign("/");
+  const finish = () => signIn.finalize(goTo("/"));
+
   if (code)
     return (
-      <form
-        method="post"
-        className="space-y-5"
-        onSubmit={(event) => {
-          const v = read(event);
-          const value = v("code").replace(/\s/g, "");
-          void run(() => (/^\d{6}$/.test(value) ? authClient.twoFactor.verifyTotp({ code: value }) : authClient.twoFactor.verifyBackupCode({ code: value })), home);
-        }}
-      >
+      <form method="post" className="space-y-5" onSubmit={(event) => {
+        const v = read(event);
+        void run([() => signIn.mfa.verifyEmailCode({ code: v("code").replace(/\s/g, "") }), finish], () => {});
+      }}>
+        <p>This device is new to us, so we emailed you a code. Enter it to finish signing in.</p>
         {error && <Notice tone="bad">{error}</Notice>}
-        <Field label="Code from your authenticator app" name="code" autoComplete="one-time-code" required autoFocus hint="Lost your phone? Enter one of your backup codes instead." />
-        <button className="btn w-full" disabled={busy}>{busy ? "Checking" : "Continue"}</button>
+        <CodeField />
+        <button className="btn w-full" disabled={off}>{busy ? "Checking" : "Continue"}</button>
+        <SendAgain disabled={off} send={() => signIn.mfa.sendEmailCode()} />
       </form>
     );
   return (
-    <form
-      method="post"
-      className="space-y-5"
-      onSubmit={(event) => {
-        const v = read(event);
-        const password = String(new FormData(event.currentTarget).get("password"));
-        let second = false;
-        void run(
-          async () => {
-            const result = await authClient.signIn.email({ email: v("email"), password, callbackURL: "/" });
-            second = Boolean(result.data && "twoFactorRedirect" in result.data);
-            return result;
-          },
-          () => (second ? setCode(true) : home()),
-        ).then(() => undefined);
-      }}
-    >
+    <form method="post" className="space-y-5" onSubmit={(event) => {
+      const v = read(event);
+      void run([() => signIn.password({ identifier: v("email"), password: v("password") })], () => {
+        if (signIn.status === "complete") return void run([finish], () => {});
+        if (signIn.supportedSecondFactors.some((f) => f.strategy === "email_code"))
+          return void run([() => signIn.mfa.sendEmailCode()], () => { setCode(true); setBusy(false); });
+        setError("This account needs a step we cannot show here. Reset your password to continue.");
+        setBusy(false);
+      });
+    }}>
       {error && <Notice tone="bad">{error}</Notice>}
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-      <button className="btn w-full" disabled={busy}>{busy ? "Signing in" : "Sign in"}</button>
+      <button className="btn w-full" disabled={off}>{busy ? "Signing in" : "Sign in"}</button>
       {signUp && (
         <div className="flex flex-wrap justify-between gap-3">
           <Link className="link" href="/sign-up">Create an account</Link>
@@ -126,36 +193,54 @@ export function SignInForm({ signUp }: { signUp: boolean }) {
 }
 
 export function ForgotForm() {
-  const { busy, error, run } = useSubmit();
+  const { signIn } = useSignIn();
+  const { off, busy, setBusy, error, run } = useSubmit();
   const [sent, setSent] = useState(false);
-  if (sent) return <Notice tone="good">If an account uses that email, a reset link is on its way. It works for one hour.</Notice>;
+
+  if (sent)
+    return (
+      <form method="post" className="space-y-5" onSubmit={(event) => {
+        const v = read(event);
+        void run(
+          [
+            // A refused password leaves the code already accepted.
+            async () => (signIn.status === "needs_new_password" ? { error: null } : signIn.resetPasswordEmailCode.verifyCode({ code: v("code").replace(/\s/g, "") })),
+            () => signIn.resetPasswordEmailCode.submitPassword({ password: v("password"), signOutOfOtherSessions: true }),
+          ],
+          () => (signIn.status === "complete" ? void run([() => signIn.finalize(goTo("/"))], () => {}) : window.location.assign("/sign-in?reset=1")),
+        );
+      }}>
+        <Notice tone="good">If an account uses that email, a code is on its way.</Notice>
+        {error && <Notice tone="bad">{error}</Notice>}
+        <CodeField />
+        <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={72} hint="At least 10 characters. This signs you out everywhere else." />
+        <button className="btn w-full" disabled={off}>{busy ? "Saving password" : "Save password"}</button>
+        <p><button type="button" className="link" disabled={off} onClick={() => setSent(false)}>Start again</button></p>
+      </form>
+    );
   return (
     <form method="post" className="space-y-5" onSubmit={(event) => {
       const v = read(event);
-      void run(() => authClient.requestPasswordReset({ email: v("email"), redirectTo: "/reset-password" }), () => setSent(true));
+      void run(
+        [
+          async () => {
+            const { error } = await signIn.create({ identifier: v("email") });
+            // Say the same thing whether or not the account exists.
+            if (codeOf(error) === "form_identifier_not_found") return { error: null };
+            return error ? { error } : signIn.resetPasswordEmailCode.sendCode();
+          },
+        ],
+        () => { setSent(true); setBusy(false); },
+      );
     }}>
       {error && <Notice tone="bad">{error}</Notice>}
       <Field label="Email" name="email" type="email" autoComplete="email" required />
-      <button className="btn w-full" disabled={busy}>{busy ? "Sending link" : "Send reset link"}</button>
-    </form>
-  );
-}
-
-export function ResetForm({ token }: { token: string }) {
-  const { busy, error, run } = useSubmit();
-  return (
-    <form method="post" className="space-y-5" onSubmit={(event) => {
-      event.preventDefault();
-      const newPassword = String(new FormData(event.currentTarget).get("password"));
-      void run(() => authClient.resetPassword({ newPassword, token }), () => window.location.assign("/sign-in?reset=1"));
-    }}>
-      {error && <Notice tone="bad">{error}</Notice>}
-      <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={128} hint="At least 10 characters. This signs you out everywhere else." />
-      <button className="btn w-full" disabled={busy}>{busy ? "Saving password" : "Save password"}</button>
+      <button className="btn w-full" disabled={off}>{busy ? "Sending code" : "Send reset code"}</button>
     </form>
   );
 }
 
 export function SignOut() {
-  return <button className="link" onClick={() => void authClient.signOut().finally(() => window.location.assign("/sign-in"))}>Sign out</button>;
+  const clerk = useClerk();
+  return <button type="button" className="link" onClick={() => void clerk.signOut({ redirectUrl: "/sign-in" })}>Sign out</button>;
 }

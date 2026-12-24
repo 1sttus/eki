@@ -1,44 +1,47 @@
 "use client";
-import { useState } from "react";
-import QRCode from "qrcode";
+import { useActionState, useState } from "react";
 import { Field, Notice } from "@/components/ui";
-import { authClient } from "@/modules/accounts/client";
+import { SignOut } from "@/modules/accounts/forms";
+import { enterCode, startTwoStep } from "@/modules/accounts/two-step-actions";
+
+export function CodeForm({ first = false }: { first?: boolean }) {
+  const [error, action, busy] = useActionState(enterCode, "");
+  return (
+    <form action={action} className="space-y-5">
+      {error && <Notice tone="bad">{error}</Notice>}
+      <Field label="Code from your authenticator app" name="code" autoComplete="one-time-code" required maxLength={20} hint={first ? undefined : "Lost your phone? Enter one of your backup codes instead."} />
+      <button className="btn w-full" disabled={busy}>{busy ? "Checking" : first ? "Turn on" : "Continue"}</button>
+      {!first && <SignOut />}
+    </form>
+  );
+}
 
 export function TwoStepSetup() {
-  const [setup, setSetup] = useState<{ qr: string; key: string; codes: string[] } | null>(null);
+  const [setup, setSetup] = useState<Awaited<ReturnType<typeof startTwoStep>>>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const send = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
+  const start = async () => {
     setBusy(true);
-    setError("");
-    if (!setup) {
-      const { data, error } = await authClient.twoFactor.enable({ password: String(form.get("password")) });
-      if (error || !data || !("totpURI" in data)) setError(error?.message ?? "That did not work. Try again.");
-      else setSetup({ qr: await QRCode.toDataURL(data.totpURI, { margin: 1, width: 220 }), key: new URL(data.totpURI).searchParams.get("secret") ?? "", codes: data.backupCodes });
-    } else {
-      const { error } = await authClient.twoFactor.verifyTotp({ code: String(form.get("code")).replace(/\s/g, "") });
-      if (!error) return window.location.assign("/");
-      setError("That code is not right. Wait for the next one and try again.");
-    }
+    const made = await startTwoStep().catch(() => null);
+    if (made) setSetup(made);
+    else setError("That did not work. Sign out, sign in again and retry.");
     setBusy(false);
   };
+  if (!setup)
+    return (
+      <div className="space-y-5">
+        {error && <Notice tone="bad">{error}</Notice>}
+        <button className="btn w-full" disabled={busy} onClick={() => void start()}>{busy ? "Making your code" : "Set up my phone"}</button>
+        <SignOut />
+      </div>
+    );
   return (
-    <form key={setup ? "code" : "password"} method="post" onSubmit={send} className="space-y-5">
-      {error && <Notice tone="bad">{error}</Notice>}
-      {!setup ? (
-        <Field label="Your password" name="password" type="password" autoComplete="current-password" required />
-      ) : (
-        <>
-          <p>Scan this with an authenticator app such as Google Authenticator.</p>
-          <img src={setup.qr} alt="Setup code to scan" width={220} height={220} />
-          <p className="break-all">Or type this key: <strong data-testid="totp-key">{setup.key}</strong></p>
-          <div className="rounded-md bg-sheet p-4"><p className="font-semibold">Backup codes. Save these now, because they are shown once.</p><ul className="mt-2 grid grid-cols-2 gap-1">{setup.codes.map((c) => <li key={c}>{c}</li>)}</ul></div>
-          <Field label="Code from the app" name="code" inputMode="numeric" autoComplete="one-time-code" required />
-        </>
-      )}
-      <button className="btn w-full" disabled={busy}>{busy ? "Checking" : setup ? "Turn on" : "Continue"}</button>
-    </form>
+    <div className="space-y-5">
+      <p>Scan this with an authenticator app such as Google Authenticator.</p>
+      <img src={setup.qr} alt="Setup code to scan" width={220} height={220} />
+      <p className="break-all">Or type this key: <strong data-testid="totp-key">{setup.key}</strong></p>
+      <div className="rounded-md bg-sheet p-4"><p className="font-semibold">Backup codes. Save these now, because they are shown once.</p><ul className="mt-2 grid grid-cols-2 gap-1" data-testid="backup-codes">{setup.codes.map((c) => <li key={c}>{c}</li>)}</ul></div>
+      <CodeForm first />
+    </div>
   );
 }

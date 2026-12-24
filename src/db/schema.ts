@@ -108,7 +108,6 @@ export const users = pgSchema("auth").table("user", {
   id: uuid().primaryKey(),
   name: text().notNull(),
   email: text().notNull(),
-  emailVerified: boolean().notNull(),
   phone: text(),
   createdAt: when("createdAt").notNull(),
 });

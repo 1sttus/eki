@@ -12,7 +12,7 @@ export const Search = ({ q, label }: { q: string; label: string }) => (
 export const status = (s: { suspendedAt: Date | null; publishedAt: Date | null }) => (s.suspendedAt ? "Suspended" : s.publishedAt ? "Open" : "Not open");
 
 const names: Record<string, string> = {
-  "store.created": "Started a shop", "store.published": "Opened the shop", "store.closed": "Closed the shop", "store.suspended": "Suspended the shop",
+  "store.created": "Started a shop", "store.published": "Opened the shop", "store.closed": "Closed the shop", "store.suspended": "Suspended the shop", "admin.two_step_on": "Turned on two-step sign-in",
   "store.reinstated": "Reinstated the shop", "address.set": "Set the address", "details.updated": "Changed business details", "template.set": "Changed the design",
   "look.updated": "Changed the look", "logo.set": "Uploaded a logo", "category.set": "Changed the category", "product.added": "Added a product",
   "product.updated": "Changed a product", "product.deleted": "Deleted a product", "admin.granted": "Made someone an administrator",
