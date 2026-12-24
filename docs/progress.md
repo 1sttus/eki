@@ -29,8 +29,9 @@ Phases 1 to 5 make the first release.
 
 **Not tested**
 - An email landing in a real inbox. The tests use Clerk's test addresses, which send nothing
-- Clerk's live instance, its DNS records, its bot check and its lock after repeated tries
-- Hosting on Render, the live domain and its certificates
+- The app talking to Supabase. The database is set up there and passed the shop separation checks, but the app has only run against a local PostgreSQL
+- Clerk's live version, its DNS records, its bot check and its lock after repeated tries
+- Hosting (no host is chosen), the live domain and its certificates
 - Behaviour under heavy traffic
 
 **Known limits**

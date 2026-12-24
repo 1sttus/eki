@@ -104,7 +104,7 @@ export const auditLog = pgTable("audit_log", {
   details: jsonb().$type<Record<string, unknown>>().notNull(),
 });
 
-export const users = pgSchema("auth").table("user", {
+export const users = pgSchema("accounts").table("user", {
   id: uuid().primaryKey(),
   name: text().notNull(),
   email: text().notNull(),

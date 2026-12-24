@@ -31,7 +31,7 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 
 [Clerk](https://clerk.com) holds passwords, emails the confirmation codes, resets passwords and limits repeated tries. EKI draws its own forms and talks to Clerk through its hooks. No password reaches EKI.
 
-- **EKI keeps its own person.** The first time a Clerk user arrives, `accountFor` checks that their email is confirmed and makes a row in `auth.user` with an id of its own. Shops, teams and the activity log point at that id, so changing sign-in provider would not touch them. The row refreshes daily.
+- **EKI keeps its own person.** The first time a Clerk user arrives, `accountFor` checks that their email is confirmed and makes a row in `accounts.user` with an id of its own. Shops, teams and the activity log point at that id, so changing sign-in provider would not touch them. The row refreshes daily.
 - **Only `app.` and `admin.` load Clerk.** `src/proxy.ts` gives each its own accepted origin. Shops and the marketplace never see a session.
 - **Every page and action checks for itself** through `requirePerson`, `requireStore` or `requireAdmin`.
 - **Administrators also need a code from their phone.** EKI does this itself in `two-step.ts`, because Clerk's version needs its paid plan. Secrets are encrypted, each code works once, five wrong codes lock it for 15 minutes, and a pass lasts 12 hours for one session.

@@ -1,13 +1,14 @@
 // Makes an existing, verified account a platform administrator.
 //   npm run admin:grant -- person@example.com
 import pg from "pg";
+import { connection } from "../src/db/connection.mjs";
 
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email) throw new Error("Give the email address of an existing EKI account");
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Client(connection(process.env.DATABASE_URL));
 await db.connect();
 try {
-  const { rows } = await db.query(`select id from auth."user" where lower(email) = $1 and clerk_id is not null`, [email]);
+  const { rows } = await db.query(`select id from accounts."user" where lower(email) = $1 and clerk_id is not null`, [email]);
   if (!rows[0]) throw new Error("No account uses that email address. They need to sign up on EKI and confirm it first");
   if (rows.length > 1) throw new Error("More than one account has used that email address. Ask a developer to pick the right one");
   await db.query("insert into platform_admins (user_id) values ($1) on conflict do nothing", [rows[0].id]);

@@ -2,7 +2,7 @@
 import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { asAdmin, asPerson, asPublic, asStore, authPool, type Tx } from "@/db/client";
+import { asAdmin, asPerson, asPublic, asStore, asAuth, type Tx } from "@/db/client";
 import { assets, auditLog, products, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
 import { createStore, listMyStores, memberRole, setSlug, slugIsFree } from "@/modules/stores/service";
 
@@ -19,7 +19,7 @@ const refused = async (work: Promise<unknown>, reason: RegExp) => {
   expect(String((error!.cause as Error | undefined)?.message ?? error!.message)).toMatch(reason);
 };
 const person = async (name: string) =>
-  (await owner.query(`insert into auth."user" (name, email) values ($1, $2) returning id`, [name, `${name}-${tag}@example.com`])).rows[0].id as string;
+  (await owner.query(`insert into accounts."user" (name, email) values ($1, $2) returning id`, [name, `${name}-${tag}@example.com`])).rows[0].id as string;
 
 beforeAll(async () => {
   const [pa, pb] = [await person("ada"), await person("bayo")];
@@ -77,8 +77,7 @@ describe("one shop against another", () => {
 
 describe("no way around it", () => {
   test("without a shop chosen, nothing is visible", async () => {
-    const pool = authPool();
-    await expect(pool.query("select * from public.products")).rejects.toThrow(/permission denied/);
+    await expect(asAuth((db) => db.query("select * from public.products"))).rejects.toThrow(/permission denied/);
     expect(await asStore("", (tx) => tx.select().from(products))).toEqual([]);
   });
   test("the shop choice does not leak to the next request", async () => {
@@ -94,17 +93,32 @@ describe("no way around it", () => {
     const raw = new pg.Client({ connectionString: url.toString() });
     await raw.connect();
     try {
-      for (const table of ["stores", "products", "store_members", 'auth."user"', "auth.two_step"])
+      for (const table of ["stores", "products", "store_members", 'accounts."user"', "accounts.two_step"])
         await expect(raw.query(`select * from ${table}`)).rejects.toThrow(/permission denied/);
     } finally {
       await raw.end();
     }
   });
-  test.each(["two_step", "two_step_pass"])("shop and admin roles cannot read auth.%s", async (table) => {
-    const read = (tx: Tx) => tx.execute(sql`select * from auth.${sql.identifier(table)}`);
+  test.each(["two_step", "two_step_pass"])("shop and admin roles cannot read accounts.%s", async (table) => {
+    const read = (tx: Tx) => tx.execute(sql`select * from accounts.${sql.identifier(table)}`);
     await refused(asStore(a.store, read), /permission denied/);
     await refused(asAdmin(read), /permission denied/);
     await refused(asPublic(read), /permission denied/);
+  });
+  test("the sign-in role does not leak to the next request", async () => {
+    for (let i = 0; i < 25; i++) {
+      const [who, seen] = await Promise.all([
+        asAuth((db) => db.query("select current_user as role")),
+        asPublic((tx) => tx.execute(sql`select current_user as role, current_setting('search_path') as path`)),
+      ]);
+      expect(who.rows[0].role).toBe("eki_auth");
+      expect(seen.rows[0]).toMatchObject({ role: "eki_public" });
+      expect(seen.rows[0]!.path).not.toBe("accounts");
+    }
+  });
+  test("every table in the public schema has row-level security", async () => {
+    const { rows } = await owner.query("select relname from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace and not relrowsecurity");
+    expect(rows).toEqual([]);
   });
   test("every table in the public schema that belongs to a shop has forced row-level security", async () => {
     const { rows } = await owner.query(`select c.relname from pg_class c join pg_attribute t on t.attrelid = c.oid and t.attname = 'store_id'

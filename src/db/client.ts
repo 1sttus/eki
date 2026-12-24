@@ -2,19 +2,41 @@ import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { env } from "@/lib/env";
+import { connection } from "./connection.mjs";
 
 /** The app logs in as eki_app, which has no rights until it takes on one of the roles below. */
-function appPool(options?: string, max = 10) {
+function appPool() {
   const url = new URL(env.databaseUrl);
-  url.username = "eki_app";
+  // Supabase's pooler reads the project from the user name: eki_app.<project>
+  url.username = ["eki_app", ...url.username.split(".").slice(1)].join(".");
   url.password = encodeURIComponent(env.appDbPassword);
-  return new pg.Pool({ connectionString: url.toString(), max, options, idleTimeoutMillis: 30_000 });
+  const pool = new pg.Pool({ ...connection(url.toString()), max: 10, idleTimeoutMillis: 30_000 });
+  // An idle connection that drops is replaced on next use. Without a listener it would stop the server.
+  pool.on("error", (error) => console.error("Idle database connection lost:", error.message));
+  return pool;
 }
 
-const held = globalThis as unknown as { ekiDb?: NodePgDatabase; ekiAuthPool?: pg.Pool };
-const db = () => (held.ekiDb ??= drizzle(appPool()));
-/** Sign-in tables only. Used by the accounts module and nothing else. */
-export const authPool = () => (held.ekiAuthPool ??= appPool("-c role=eki_auth -c search_path=auth", 5));
+const held = globalThis as unknown as { ekiPool?: pg.Pool; ekiDb?: NodePgDatabase };
+const pool = () => (held.ekiPool ??= appPool());
+const db = () => (held.ekiDb ??= drizzle(pool()));
+
+/** People and two-step records only. Used by the accounts module and nothing else. */
+export async function asAuth<T>(work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool().connect();
+  let broken: Error | undefined;
+  try {
+    await client.query("begin");
+    await client.query("select set_config('role', 'eki_auth', true), set_config('search_path', 'accounts', true)");
+    const result = await work(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback").catch((e: Error) => (broken = e));
+    throw error;
+  } finally {
+    client.release(broken);
+  }
+}
 
 export type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 type Role = "eki_account" | "eki_tenant" | "eki_public" | "eki_admin";

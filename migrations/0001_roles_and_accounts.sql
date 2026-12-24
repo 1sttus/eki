@@ -18,75 +18,23 @@ end $$;
 
 revoke create on schema public from public;
 
-create schema auth;
-grant usage on schema auth to eki_auth, eki_admin;
+-- Not called "auth", because Supabase keeps a schema of its own under that name.
+create schema accounts;
+grant usage on schema accounts to eki_auth, eki_admin;
 
--- Table and column names follow Better Auth, which owns these tables.
-create table auth."user" (
+-- Clerk holds passwords, confirmed emails and sessions. EKI keeps one row per person,
+-- so shops, teams and the activity log point at an id of its own.
+create table accounts."user" (
   "id" uuid primary key default gen_random_uuid(),
+  clerk_id text unique,
   "name" text not null,
-  "email" text not null unique,
-  "emailVerified" boolean not null,
-  "image" text,
-  "createdAt" timestamptz not null default now(),
-  "updatedAt" timestamptz not null default now(),
-  "twoFactorEnabled" boolean,
-  "phone" text
-);
-create table auth."session" (
-  "id" uuid primary key default gen_random_uuid(),
-  "expiresAt" timestamptz not null,
-  "token" text not null unique,
-  "createdAt" timestamptz not null default now(),
-  "updatedAt" timestamptz not null,
-  "ipAddress" text,
-  "userAgent" text,
-  "userId" uuid not null references auth."user"("id") on delete cascade
-);
-create index on auth."session" ("userId");
-create table auth."account" (
-  "id" uuid primary key default gen_random_uuid(),
-  "accountId" text not null,
-  "providerId" text not null,
-  "userId" uuid not null references auth."user"("id") on delete cascade,
-  "accessToken" text,
-  "refreshToken" text,
-  "idToken" text,
-  "accessTokenExpiresAt" timestamptz,
-  "refreshTokenExpiresAt" timestamptz,
-  "scope" text,
-  "password" text,
-  "createdAt" timestamptz not null default now(),
-  "updatedAt" timestamptz not null
-);
-create index on auth."account" ("userId");
-create table auth."verification" (
-  "id" uuid primary key default gen_random_uuid(),
-  "identifier" text not null,
-  "value" text not null,
-  "expiresAt" timestamptz not null,
+  -- Clerk keeps emails unique. Here an address may repeat, for example after an account is deleted and made again.
+  "email" text not null,
+  "phone" text,
   "createdAt" timestamptz not null default now(),
   "updatedAt" timestamptz not null default now()
 );
-create index on auth."verification" ("identifier");
-create table auth."twoFactor" (
-  "id" uuid primary key default gen_random_uuid(),
-  "secret" text not null,
-  "backupCodes" text not null,
-  "userId" uuid not null references auth."user"("id") on delete cascade,
-  "verified" boolean,
-  "failedVerificationCount" integer,
-  "lockedUntil" timestamptz
-);
-create index on auth."twoFactor" ("secret");
-create index on auth."twoFactor" ("userId");
-create table auth."rateLimit" (
-  "id" uuid primary key default gen_random_uuid(),
-  "key" text not null unique,
-  "count" integer not null,
-  "lastRequest" bigint not null
-);
-
-grant select, insert, update, delete on all tables in schema auth to eki_auth;
--- Administrators see who a person is, never passwords, sessions or codes.
-grant select ("id", "name", "email", "emailVerified", "phone", "createdAt") on auth."user" to eki_admin;
+create index on accounts."user" (email);
+grant select, insert, update, delete on accounts."user" to eki_auth;
+-- Administrators see who a person is, never their two-step records.
+grant select ("id", "name", "email", "phone", "createdAt") on accounts."user" to eki_admin;

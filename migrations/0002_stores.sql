@@ -57,7 +57,7 @@ create table stores (
   currency char(3) not null,
   template text not null,
   setup_step smallint not null default 2 check (setup_step between 1 and 7),
-  created_by uuid not null references auth."user"("id"),
+  created_by uuid not null references accounts."user"("id"),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   published_at timestamptz,
@@ -102,7 +102,7 @@ create trigger store_domains_reserved before insert or update of slug on store_d
 
 create table store_members (
   store_id uuid not null references stores(id),
-  user_id uuid not null references auth."user"("id"),
+  user_id uuid not null references accounts."user"("id"),
   role text not null check (role in ('owner','administrator','sales_manager','inventory_manager','order_manager')),
   created_at timestamptz not null default now(),
   primary key (store_id, user_id)
@@ -142,7 +142,7 @@ create table products (
 create index on products (store_id, created_at desc) where deleted_at is null;
 
 create table platform_admins (
-  user_id uuid primary key references auth."user"("id"),
+  user_id uuid primary key references accounts."user"("id"),
   created_at timestamptz not null default now()
 );
 

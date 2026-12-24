@@ -7,7 +7,7 @@ import { base32, begin, codeAt, hasPass, isSetUp, verify } from "@/modules/accou
 process.env.TWO_STEP_SECRET ??= randomBytes(32).toString("hex");
 const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const newPerson = async () =>
-  (await owner.query(`insert into auth."user" (name, email) values ('T', $1) returning id`, [`${crypto.randomUUID()}@example.com`])).rows[0].id as string;
+  (await owner.query(`insert into accounts."user" (name, email) values ('T', $1) returning id`, [`${crypto.randomUUID()}@example.com`])).rows[0].id as string;
 const decode = (text: string) => {
   const bits = [...text].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
   return Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
@@ -41,10 +41,10 @@ test("setting up, using a code once, and backup codes", async () => {
   expect(await verify(id, s, code(made.key, now + 30_000), now + 30_000)).toBe("ok");
   expect(await verify(id, s, made.codes[1]!.toLowerCase(), now)).toBe("ok");
   expect(await verify(id, s, made.codes[1]!, now)).toBe("wrong");
-  const { rows } = await owner.query("select * from auth.two_step where user_id = $1", [id]);
+  const { rows } = await owner.query("select * from accounts.two_step where user_id = $1", [id]);
   expect(rows[0].secret.includes(decode(made.key))).toBe(false);
   expect(JSON.stringify(rows[0].backup_codes)).not.toContain(made.codes[2]);
-  await owner.query("update auth.two_step_pass set expires_at = now() where session_id = $1", [s]);
+  await owner.query("update accounts.two_step_pass set expires_at = now() where session_id = $1", [s]);
   expect(await hasPass(s, id)).toBe(false);
 });
 

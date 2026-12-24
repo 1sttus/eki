@@ -1,11 +1,12 @@
 // Applies migrations in order, each in its own transaction. Safe to run repeatedly.
 import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
+import { connection } from "../src/db/connection.mjs";
 
 const { DATABASE_URL, APP_DB_PASSWORD } = process.env;
 if (!DATABASE_URL || !APP_DB_PASSWORD) throw new Error("Set DATABASE_URL and APP_DB_PASSWORD");
 
-const db = new pg.Client({ connectionString: DATABASE_URL });
+const db = new pg.Client(connection(DATABASE_URL));
 await db.connect();
 try {
   await db.query("select pg_advisory_lock(715001)");

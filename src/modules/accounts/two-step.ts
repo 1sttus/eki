@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
-import { authPool } from "@/db/client";
+import { asAuth } from "@/db/client";
 import { env } from "@/lib/env";
 
 // Authenticator codes (RFC 6238) for administrators, kept here because Clerk charges for them.
@@ -33,32 +33,30 @@ function decrypt(value: Buffer, owner: string) {
 const hashCode = (code: string) => createHmac("sha256", key("backup codes")).update(code).digest("hex");
 
 export async function isSetUp(userId: string) {
-  return (await authPool().query("select 1 from two_step where user_id = $1 and confirmed_at is not null", [userId])).rowCount === 1;
+  return (await asAuth((db) => db.query("select 1 from two_step where user_id = $1 and confirmed_at is not null", [userId]))).rowCount === 1;
 }
 
 export async function hasPass(sessionId: string, userId: string) {
-  return (await authPool().query("select 1 from two_step_pass where session_id = $1 and user_id = $2 and expires_at > now()", [sessionId, userId])).rowCount === 1;
+  return (await asAuth((db) => db.query("select 1 from two_step_pass where session_id = $1 and user_id = $2 and expires_at > now()", [sessionId, userId]))).rowCount === 1;
 }
 
 /** Makes a new secret. Returns null if two-step sign-in is already on, so this can never replace a working one. */
 export async function begin(userId: string) {
   const secret = randomBytes(20);
   const codes = Array.from({ length: 10 }, () => base32(randomBytes(10)).slice(0, 10));
-  const { rowCount } = await authPool().query(
+  const { rowCount } = await asAuth((db) => db.query(
     `insert into two_step (user_id, secret, backup_codes) values ($1, $2, $3)
      on conflict (user_id) do update set secret = excluded.secret, backup_codes = excluded.backup_codes
      where two_step.confirmed_at is null`,
     [userId, encrypt(secret, userId), codes.map(hashCode)],
-  );
+  ));
   return rowCount ? { key: base32(secret), codes } : null;
 }
 
 /** Checks a code and, if it is right, opens administration to this session for 12 hours. */
 export async function verify(userId: string, sessionId: string, input: string, now = Date.now()): Promise<"ok" | "first" | "wrong" | "locked"> {
   const code = input.replace(/\s/g, "").toUpperCase();
-  const db = await authPool().connect();
-  try {
-    await db.query("begin");
+  return asAuth(async (db) => {
     // The lock makes parallel guesses queue up, so none escapes the count.
     const row = (await db.query("select * from two_step where user_id = $1 for update", [userId])).rows[0];
     let result: "ok" | "first" | "wrong" | "locked" = "wrong";
@@ -89,12 +87,6 @@ export async function verify(userId: string, sessionId: string, input: string, n
         await db.query("update two_step set failures = $2, locked_until = $3 where user_id = $1", [userId, lock ? 0 : row.failures + 1, lock ? new Date(now + 15 * 60_000) : null]);
       }
     }
-    await db.query("commit");
     return result;
-  } catch (error) {
-    await db.query("rollback");
-    throw error;
-  } finally {
-    db.release();
-  }
+  });
 }
