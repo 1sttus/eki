@@ -48,6 +48,15 @@ export async function signInOnNewDevice(page: Page, email: string, secret = pass
 export const photo = (color: string) => sharp({ create: { width: 600, height: 700, channels: 3, background: color } }).png().toBuffer();
 
 /** Uses the button, as a person would. It works only once the page is ready. */
+/** Bigger than any upload the host accepts, like a photo straight from a good phone camera. */
+export async function phonePhoto() {
+  const [width, height] = [2600, 2000];
+  const noise = Buffer.from(Uint8Array.from({ length: width * height * 3 }, () => Math.random() * 256));
+  const buffer = await sharp(noise, { raw: { width, height, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
+  if (buffer.length < 5 * 1024 * 1024) throw new Error("The test photo is too small to test anything");
+  return { name: "phone.jpg", mimeType: "image/jpeg", buffer };
+}
+
 export async function chooseLogo(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
   await expect(async () => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 1_000 }), page.getByRole("button", { name: /logo$/ }).click()]);
@@ -74,7 +83,7 @@ export async function openShop(page: Page, o: { name: string; slug: string; cate
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Product name").fill(o.product);
   await page.getByLabel(/^Price/).fill(o.price);
-  await page.getByLabel(/^Photo/).setInputFiles({ name: "p.png", mimeType: "image/png", buffer: await photo("#D98324") });
+  await page.getByLabel(/^Photo/).setInputFiles(await phonePhoto());
   await page.getByRole("button", { name: "Add product" }).click();
   await expect(page.getByText(`Added ${o.product}`)).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();

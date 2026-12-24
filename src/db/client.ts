@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { attachDatabasePool } from "@vercel/functions";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { env } from "@/lib/env";
@@ -10,7 +11,11 @@ function appPool() {
   // Supabase's pooler reads the project from the user name: eki_app.<project>
   url.username = ["eki_app", ...url.username.split(".").slice(1)].join(".");
   url.password = encodeURIComponent(env.appDbPassword);
-  const pool = new pg.Pool({ ...connection(url.toString()), max: 10, idleTimeoutMillis: 30_000 });
+  // 6543 is Supabase's port for hosts that start many copies of the app, so each copy holds only a few connections.
+  const max = url.port === "6543" ? 3 : 10;
+  const pool = new pg.Pool({ ...connection(url.toString()), max, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000 });
+  // On Vercel, closes idle connections before the app is paused. Does nothing on other hosts.
+  attachDatabasePool(pool);
   // An idle connection that drops is replaced on next use. Without a listener it would stop the server.
   pool.on("error", (error) => console.error("Idle database connection lost:", error.message));
   return pool;

@@ -5,7 +5,8 @@ export async function GET() {
   try {
     await asPublic((tx) => tx.execute(sql`select 1`));
     return new Response("ok");
-  } catch {
+  } catch (error) {
+    console.error("Database unavailable:", error instanceof Error ? error.message : error);
     return new Response("database unavailable", { status: 503 });
   }
 }

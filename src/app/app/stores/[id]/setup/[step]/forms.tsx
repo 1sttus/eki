@@ -6,6 +6,7 @@ import { contrast } from "@/lib/color";
 import { templates } from "@/modules/storefront/catalogue";
 import { checkAddress, saveAddress, saveBusiness, saveCategory, saveLook, saveTemplate, setPublished, startStore, uploadLogo, type FormState } from "@/modules/stores/actions";
 import { suggestSlug } from "@/modules/stores/slug";
+import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
 
 type Option = { key: string; name: string };
 const none: FormState = {};
@@ -152,15 +153,17 @@ export function LookForm({ id, initial, logoId, shopName, cta }: { id: string; i
   const upload = (file: File) =>
     start(async () => {
       const data = new FormData();
-      data.set("logo", file);
       try {
+        const small = await shrinkPhoto(file);
+        if (small.size > MAX_PHOTO_BYTES) return setMessage({ tone: "bad", text: PHOTO_TOO_BIG });
+        data.set("logo", small);
         const result = await uploadLogo(id, data);
         if (result.error) return setMessage({ tone: "bad", text: result.error });
         setLogo(result.logoId!);
         if (result.color) setColor(result.color);
         setMessage({ tone: "good", text: result.color ? "Logo saved. We picked this colour from it." : "Logo saved." });
       } catch {
-        setMessage({ tone: "bad", text: "The upload did not finish. Use a photo under 5 MB and check your connection." });
+        setMessage({ tone: "bad", text: "The upload did not finish. Check your connection and try again." });
       }
     });
   return (

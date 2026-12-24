@@ -19,6 +19,7 @@
     "@clerk/nextjs": "^7.15.3",
     "@fontsource-variable/familjen-grotesk": "^5.3.1",
     "@fontsource-variable/gabarito": "^5.3.1",
+    "@vercel/functions": "^4.0.8",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
     "pg": "^8.23.1",

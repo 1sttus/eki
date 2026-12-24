@@ -3,15 +3,15 @@ import { and, count, eq } from "drizzle-orm";
 import { asPublic, type Tx } from "@/db/client";
 import { assets } from "@/db/schema";
 import { dominantColor } from "@/lib/color";
+import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG } from "@/lib/shrink";
 
 export class ImageProblem extends Error {}
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_PER_STORE = 500;
 
 /** Re-encodes an upload from its pixels, which drops location data and anything hidden in the file. */
 export async function prepareImage(file: File, kind: "logo" | "product") {
-  if (file.size > MAX_BYTES) throw new ImageProblem("That photo is over 5 MB. Choose a smaller one.");
+  if (file.size > MAX_PHOTO_BYTES) throw new ImageProblem(PHOTO_TOO_BIG);
   const input = Buffer.from(await file.arrayBuffer());
   try {
     const image = sharp(input, { limitInputPixels: 50_000_000, failOn: "error" });
