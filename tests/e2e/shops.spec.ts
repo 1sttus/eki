@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, password, photo, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
+import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, password, photo, send, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
 
 test("two people open shops, stay apart, and an administrator can suspend one", async ({ page: ada, browser }) => {
   test.setTimeout(180_000);
@@ -180,7 +180,11 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
   await expect(page.getByRole("heading", { name: "Photos" })).toBeVisible();
   // It cannot be started from another site, and strangers cannot look in.
   const { pathname, host } = new URL(studio);
-  expect((await page.request.post(`http://127.0.0.1:3100${pathname}`, { headers: { host, origin: "https://evil.example" } })).status()).toBe(403);
+  const cookie = (await page.context().cookies(studio)).map((c) => `${c.name}=${c.value}`).join("; ");
+  const start = (origin: string) => send(host, pathname, "POST", { origin, cookie });
+  expect((await start("https://evil.example")).status).toBe(403);
+  // The same request from EKI's own page is not turned away, so it is the address that made the difference.
+  expect((await start(new URL(studio).origin)).status).not.toBe(403);
   const visitor = await (await browser.newContext()).newPage();
   expect((await visitor.goto(studio))!.status()).toBe(404);
   // More photos: add one, put it first, then take it away.
@@ -324,6 +328,16 @@ test("setup saves progress and explains mistakes", async ({ page }) => {
 test("surfaces do not mix", async ({ page }) => {
   for (const [sub, path] of [[null, "/app"], [null, "/admin/shops"], [null, "/sign-in"], ["app", "/shops"], ["app", "/admin"], ["admin", "/new"], ["admin", "/sign-up"], ["nobody-here", "/"], [null, "/api/auth/get-session"], ["nobody-here", "/api/auth/get-session"]] as const)
     expect((await page.goto(url(sub, path)))!.status(), `${sub} ${path}`).toBe(404);
+  // Whichever of the two addresses the host makes the main one, the page opens and never bounces back.
+  for (const sub of [null, "www"]) {
+    const home = await page.goto(url(sub));
+    expect([home!.status(), home!.request().redirectedFrom()], `${sub} home`).toEqual([200, null]);
+  }
+  // Payment messages arrive at the app address, and an unsigned one is turned away.
+  const to = (sub: string) => `${sub}.localhost:3100`;
+  expect((await send(to("app"), "/hooks/check")).status).toBe(200);
+  expect(await send(to("app"), "/hooks/paystack", "POST", {}, "{}")).toEqual({ status: 401, text: "Not signed" });
+  expect((await send(to("nobody-here"), "/hooks/check")).status).toBe(404);
   const response = await page.goto(url(null));
   expect(response!.headers()["content-security-policy"]).toMatch(/script-src 'self' 'nonce-.+frame-ancestors 'none'/);
   expect(response!.headers()["content-security-policy"]).not.toMatch(/connect-src|frame-src|worker-src/);

@@ -24,6 +24,8 @@ The Vercel project `eki` deploys every push to `main`. It runs in Frankfurt, bes
 
 In Hostinger, `@` is an `A` record to `216.198.79.1`, and `*` is a `CNAME` to `a1bab0a25380d4f6.vercel-dns-017.com`. The `_vercel` records prove ownership to Vercel.
 
+`eki.space` and `www.eki.space` show the same pages. In Vercel, either may redirect to the other.
+
 Shop addresses need one wildcard certificate, in this order:
 
 1. In Vercel's Domains page, add `eki.space` and choose Verify and claim. It was first registered there by another Vercel account.
@@ -56,9 +58,9 @@ Clerk emails the codes from eki.space. Order emails need Resend. See step 5.
 
 Everything here is off until its setting exists. Bank transfer and pay on delivery need none of it.
 
-- **Paystack:** put the secret key in Vercel as `PAYSTACK_SECRET_KEY`. In Paystack's API settings, set the webhook to `https://eki.space/hooks/paystack`. If Paystack shows a separate webhook secret, add it as `PAYSTACK_WEBHOOK_SECRET`. A live key also needs `PAYSTACK_LIVE_CONFIRMED=yes`. Set that only after the steps in progress.md.
+- **Paystack:** put the secret key in Vercel as `PAYSTACK_SECRET_KEY`. In Paystack's API settings, set the webhook to `https://app.eki.space/hooks/paystack`. If Paystack shows a separate webhook secret, add it as `PAYSTACK_WEBHOOK_SECRET`. A live key also needs `PAYSTACK_LIVE_CONFIRMED=yes`. Set that only after the steps in progress.md.
 - **Resend:** verify eki.space in Resend, then add `RESEND_API_KEY` and, if wanted, `MAIL_FROM`.
-- **The regular check:** Supabase calls `https://eki.space/hooks/check` every ten minutes, using `pg_cron` and `pg_net`. The job is named `eki-check`.
+- **The regular check:** Supabase calls `https://app.eki.space/hooks/check` every ten minutes, using `pg_cron` and `pg_net`. The job is named `eki-check`.
 
 ## 6. Check before inviting anyone
 

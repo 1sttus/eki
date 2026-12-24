@@ -3,11 +3,12 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { env } from "@/lib/env";
 import { resolveHost, urlFor } from "@/lib/hosts";
 
-const folders = { marketplace: "/site", app: "/app", admin: "/admin" } as const;
+// The host decides whether eki.space or www.eki.space is the main one. Both show the same pages, so neither choice can loop.
+const folders = { marketplace: "/site", www: "/site", app: "/app", admin: "/admin" } as const;
 
 /** Sends each host to its own folder of pages. No page of one surface can be reached from another. */
 export function proxy(request: NextRequest, event: NextFetchEvent) {
-  const { pathname, search } = request.nextUrl;
+  const { pathname } = request.nextUrl;
   if (pathname === "/healthz") return NextResponse.next();
 
   const base = env.baseDomain;
@@ -16,7 +17,8 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   // Host itself, so it chooses which site to show and never what someone may see.
   const surface = resolveHost(request.headers.get("x-forwarded-host") ?? request.headers.get("host"), base);
   if (surface.kind === "unknown") return new NextResponse("Not found", { status: 404 });
-  if (surface.kind === "www") return NextResponse.redirect(urlFor(base, null, pathname + search), 308);
+  // Paystack and the regular check call the app address, because eki.space may redirect to www and a redirect loses them.
+  if (surface.kind === "app" && pathname.startsWith("/hooks/")) return NextResponse.rewrite(new URL(`/site${pathname}`, request.url));
 
   // Only these two surfaces have sign-in. Shops and the marketplace never load Clerk.
   const signIn = surface.kind === "app" || surface.kind === "admin";
@@ -40,7 +42,7 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     "object-src 'none'",
     "base-uri 'none'",
     // The landing page form opens sign-up on the app address, which may pass through Clerk to look for a session.
-    `form-action 'self'${surface.kind === "marketplace" ? ` ${urlFor(base, "app", "")} ${env.clerkOrigin}` : ""}`,
+    `form-action 'self'${surface.kind === "marketplace" || surface.kind === "www" ? ` ${urlFor(base, "app", "")} ${env.clerkOrigin}` : ""}`,
     `frame-ancestors ${framed ? "'self'" : "'none'"}`,
   ].join("; ");
   const headers = new Headers(request.headers);

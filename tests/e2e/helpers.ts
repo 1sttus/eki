@@ -1,3 +1,4 @@
+import http from "node:http";
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { setupClerkTestingToken } from "@clerk/testing/playwright";
@@ -107,3 +108,13 @@ export function totp(secret: string, at = Date.now()) {
   const mac = createHmac("sha1", key).update(counter).digest();
   return ((mac.readUInt32BE(mac[19]! & 15) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
+
+/** Sends a request straight to the server under any host name, with no browser or network proxy in between. */
+export const send = (host: string, path: string, method = "GET", headers: Record<string, string> = {}, body = "") =>
+  new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const request = http.request({ host: "127.0.0.1", port: 3100, path, method, headers: { host, "content-length": Buffer.byteLength(body), ...headers }, agent: false }, (response) => {
+      let text = "";
+      response.on("data", (part) => (text += part)).on("end", () => resolve({ status: response.statusCode!, text }));
+    });
+    request.on("error", reject).end(body);
+  });
