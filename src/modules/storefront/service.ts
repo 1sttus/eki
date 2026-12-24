@@ -1,8 +1,13 @@
 import { and, asc, eq, getTableColumns, gt, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { asPublic } from "@/db/client";
-import { countries, productPhotos, products, storeDomains, storeProfiles, stores } from "@/db/schema";
+import { countries, productPhotos, products, productVariants, storeDomains, storeProfiles, stores } from "@/db/schema";
 import { findProduct, type Product, type View } from "./parts";
+
+export function withVariants<P extends { id: string }, V extends { productId: string }>(items: P[], variants: V[]) {
+  const byProduct = Map.groupBy(variants, (v) => v.productId);
+  return items.map((p) => ({ ...p, variants: byProduct.get(p.id) ?? [] }));
+}
 
 /** An open shop as visitors see it, or null. Closed, suspended and missing shops look the same. */
 export const getOpenShop = cache((slug: string) =>
@@ -24,7 +29,8 @@ export const getOpenShop = cache((slug: string) =>
       .where(eq(stores.id, found.storeId));
     if (!shop) return null;
     const items = await tx.select().from(products).where(eq(products.storeId, shop.id)).orderBy(asc(products.createdAt)).limit(200);
-    return { ...shop, moved: !found.isPrimary, products: items };
+    const variants = await tx.select().from(productVariants).where(eq(productVariants.storeId, shop.id)).orderBy(asc(productVariants.sort));
+    return { ...shop, moved: !found.isPrimary, products: withVariants(items, variants) };
   }),
 );
 export type OpenShop = NonNullable<Awaited<ReturnType<typeof getOpenShop>>>;

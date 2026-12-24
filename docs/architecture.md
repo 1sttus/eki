@@ -22,7 +22,10 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 | Module | Owns |
 | --- | --- |
 | `accounts` | The link to Clerk, EKI's record of each person, administrators' two-step sign-in |
-| `stores` | Shops, addresses, roles, setup steps, products |
+| `stores` | Shops, addresses, roles and team, setup steps, products, sales figures |
+| `orders` | Checkout, stock, the path an order takes, messages about it |
+| `payments` | Paystack: paying, signed messages, refunds, the regular check |
+| `mail` | Sending email through Resend |
 | `storefront` | What visitors see, and the six designs |
 | `studio` | Cuts a product out of its photo and sets it in a scene |
 | `media` | Photo checks, resizing and storage |
@@ -53,6 +56,7 @@ The app logs in as `eki_app`, which can read nothing until it takes one of these
 | `eki_auth` | People and administrators' two-step records |
 | `eki_account` | The signed-in person's own memberships and shops |
 | `eki_tenant` | One shop. Cannot lift a suspension |
+| `eki_checkout` | One open shop, and the one order whose key the customer holds |
 | `eki_public` | Open shops, public columns |
 | `eki_admin` | Reads shops, people and activity. Changes suspension only |
 
@@ -61,6 +65,18 @@ The app logs in as `eki_app`, which can read nothing until it takes one of these
 ## Money
 
 Whole numbers of the smallest unit (kobo) with a currency code. Currency, decimals and number format come from the `countries` table.
+
+## Orders and payment
+
+- **The server decides the price.** The browser sends what is wanted and the total it showed. If the two totals differ, nothing is ordered and the customer sees the new one.
+- **Placing an order locks its products in one fixed order**, takes the stock and writes the order in one transaction. Each try carries its own id, so a repeated tap returns the same order.
+- **Unpaid goods are held** for 15 minutes when paying online and 24 hours for a bank transfer. Then the order closes and the stock returns.
+- **Only Paystack's own answer marks an online order paid.** Its message is checked, saved and answered. EKI then asks Paystack directly and compares the amount and currency. A mismatch goes to the seller to look at.
+- **A late payment** is honoured if the goods are still there. If not, the shop is asked to refund or restock.
+- **Money goes to the shop's own Paystack subaccount.** EKI takes no commission.
+- **A refund is written down before it is sent**, under a name of its own, so it is never sent twice.
+- **`/hooks/check` runs every ten minutes** and settles anything a lost message left behind.
+- **Orders cannot be edited or deleted by a shop.** The database allows changes to an order's state, not its contents.
 
 ## Photo studio
 

@@ -3,21 +3,27 @@ import { asStore } from "@/db/client";
 import { can } from "@/modules/stores/permissions";
 import { listProducts, readStore, requireStore } from "@/modules/stores/service";
 import { sectionsOf } from "@/modules/storefront/parts";
-import { Shell } from "../../../shell";
+import { Manage, one } from "../manage";
 import { ProductForm } from "./form";
 import { ProductList } from "./list";
 
 export const metadata = { title: "Products" };
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
+  const q = one((await searchParams).q);
   const { role } = await requireStore(id, "store.view");
   const { current, products } = await asStore(id, async (tx) => ({ current: await readStore(tx), products: await listProducts(tx) }));
+  const edit = can(role, "products.edit");
+  const shown = q ? products.filter((p) => [p.name, p.section, ...p.tags].join(" ").toLowerCase().includes(q.toLowerCase())) : products;
   return (
-    <Shell>
-      <Link className="link" href={`/stores/${id}`}>Back to {current.store.name || "shop"}</Link>
-      <h1 className="mb-6 mt-4 text-4xl">Products</h1>
-      <ProductList storeId={id} products={products} country={current.country} />
-      {can(role, "products.edit") && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} /></>}
-    </Shell>
+    <Manage id={id} title="Products" active="Products" aside={edit && <span className="flex flex-wrap gap-x-5"><Link className="link py-2" href={`/stores/${id}/products/import`}>Add from a spreadsheet</Link>{products.length > 0 && <a className="link py-2" href={`/stores/${id}/export/products`}>Download as a spreadsheet</a>}</span>}>
+      <div className="max-w-3xl">
+        {products.length > 8 && <form className="mb-5 flex max-w-xl gap-2.5" role="search"><input type="search" name="q" defaultValue={q} maxLength={80} aria-label="Find a product" placeholder="Find a product" className="input min-w-0 flex-1" /><button className="btn-quiet">Find</button></form>}
+        {q && !shown.length && <p className="mb-8 text-lg text-soft">No product matches that.</p>}
+        <ProductList storeId={id} products={shown} country={current.country} edit={edit} />
+        {!products.length && !edit && <p className="text-lg text-soft">No products yet.</p>}
+        {edit && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} /></>}
+      </div>
+    </Manage>
   );
 }

@@ -1,0 +1,169 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { formatMoney } from "@/lib/money";
+import { getQuote, sendOrder, type Placed } from "@/modules/orders/actions";
+import type { checkoutOptions } from "@/modules/orders/checkout";
+import { useBag } from "@/modules/storefront/bag";
+
+type Options = Awaited<ReturnType<typeof checkoutOptions>>;
+const methods = {
+  paystack: ["Pay online now", "Card, bank transfer or USSD, through Paystack."],
+  transfer: ["Bank transfer", "You get the shop's account number next. We hold your goods for 24 hours."],
+  delivery: ["Pay when you get it", "Pay the shop when your order reaches you."],
+} as const;
+const wait = "We are still working out your total. Try again in a moment.";
+const box = "block min-h-12 w-full rounded-[min(var(--card-r),0.8rem)] border border-(--line) bg-transparent px-3.5 py-2.5 text-(--ink) aria-invalid:border-2 aria-invalid:border-(--ink)";
+
+function Input({ label, name, error, hint, area, ...rest }: { label: string; name: string; error?: string; hint?: string; area?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const shared = { id: name, name, className: box, "aria-invalid": Boolean(error), "aria-describedby": error ? `${name}-error` : hint ? `${name}-hint` : undefined };
+  return (
+    <div>
+      <label htmlFor={name} className="mb-1.5 block font-medium">{label}</label>
+      {area ? <textarea {...shared} rows={2} maxLength={rest.maxLength} autoComplete={rest.autoComplete} /> : <input {...shared} {...rest} />}
+      {error ? <p id={`${name}-error`} className="mt-1.5 text-[15px] font-semibold">{error}</p> : hint && <p id={`${name}-hint`} className="mt-1.5 text-[15px] text-(--muted)">{hint}</p>}
+    </div>
+  );
+}
+const Pick = ({ name, value, checked, onChange, title, aside, children }: { name: string; value: string; checked: boolean; onChange: () => void; title: string; aside?: string; children?: ReactNode }) => (
+  <label className="flex cursor-pointer gap-3 rounded-[min(var(--card-r),0.8rem)] border border-(--line) p-4 has-checked:border-(--ink) has-checked:shadow-[inset_0_0_0_1px_var(--ink)]">
+    <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="mt-1 h-5 w-5 shrink-0 accent-(--ink)" />
+    <span className="min-w-0 flex-1"><span className="flex justify-between gap-3 font-medium"><span>{title}</span>{aside && <span className="tabular-nums">{aside}</span>}</span>{children && <span className="block text-[15px] leading-snug text-(--muted)">{children}</span>}</span>
+  </label>
+);
+
+export function CheckoutForm({ storeId, shopName, money, options, returns }: { storeId: string; shopName: string; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
+  const { lines, ready, open } = useBag();
+  const [place, setPlace] = useState(() => (options.areas.length === 0 ? "pickup" : !options.pickup && options.areas.length === 1 ? options.areas[0]!.id : ""));
+  const [method, setMethod] = useState<Options["methods"][number]>(options.methods[0]!);
+  const [code, setCode] = useState("");
+  const [typed, setTyped] = useState("");
+  const [answer, setAnswer] = useState<Awaited<ReturnType<typeof getQuote>>>({});
+  const [codeError, setCodeError] = useState("");
+  const [state, setState] = useState<Placed>({});
+  const [fixed, setFixed] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const attempt = useRef("");
+  const alert = useRef<HTMLDivElement>(null);
+  const show = (minor: number) => formatMoney(minor, money.currency, money.decimals, money.locale);
+  const wanted = lines.map((l) => ({ product: l.item.product, variant: l.item.variant, quantity: l.quantity }));
+  const asked = JSON.stringify(wanted);
+  const area = place && place !== "pickup" ? place : null;
+
+  // The server works out the total each time something changes. What this page shows is only a copy of it.
+  useEffect(() => {
+    if (!ready || asked === "[]") return;
+    let current = true;
+    const get = async () => {
+      let next = await getQuote(storeId, JSON.parse(asked), area, code);
+      if (next.error && code) {
+        const without = await getQuote(storeId, JSON.parse(asked), area, "");
+        if (without.quote && current) { setCodeError(next.error); setCode(""); }
+        next = without;
+      }
+      if (!current) return;
+      setAnswer(next);
+      setState((s) => (s.quote || s.error === wait ? {} : s));
+    };
+    get().catch(() => current && setAnswer({ error: "No connection. Check your internet, then refresh this page." }));
+    return () => { current = false; };
+  }, [ready, asked, area, code, storeId]);
+  useEffect(() => { if (state.error || state.fields) (document.querySelector<HTMLElement>("[aria-invalid=true]") ?? alert.current)?.focus(); }, [state]);
+
+  const quote = state.quote ?? answer.quote;
+  if (!ready) return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Check out</h1></main>;
+  if (!lines.length)
+    return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Your bag is empty</h1><a href="/shop" className="shop-btn mt-6">See what is in the shop</a></main>;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    setFixed([]);
+    if (!place) return setState({ fields: { place: "Choose how you want to get your order." } });
+    if (!quote) return answer.error ? alert.current?.focus() : setState({ error: wait });
+    const form = new FormData(event.currentTarget);
+    const read = (name: string) => String(form.get(name) ?? "");
+    setBusy(true);
+    attempt.current ||= crypto.randomUUID();
+    try {
+      const result = await sendOrder(storeId, {
+        attempt: attempt.current, lines: wanted, method, place, code, expectedMinor: quote.totalMinor,
+        name: read("name"), phone: read("phone"), email: read("email"), address: read("address"), note: read("note"),
+      });
+      if (result.go) {
+        // The bag empties only once the order exists.
+        try { localStorage.removeItem(`bag:${storeId}`); } catch { /* Private browsing. */ }
+        return window.location.assign(result.go);
+      }
+      if (result.again) attempt.current = "";
+      setState(result);
+    } catch {
+      // The order may have gone through. The same attempt is sent again, so it can never be placed twice.
+      setState({ error: "No connection. Check your internet, then try again. You will not be charged twice." });
+    }
+    setBusy(false);
+  };
+  // A message goes as soon as its box is changed.
+  const e = Object.fromEntries(Object.entries(state.fields ?? {}).filter(([name]) => !fixed.includes(name)));
+  const label = busy ? "One moment" : method === "paystack" && quote?.totalMinor !== 0 ? `Pay ${quote ? show(quote.totalMinor) : ""}` : "Place order";
+  const heading = "mb-4 text-2xl";
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-4 md:px-6">
+      <h1 className="text-[clamp(2rem,6vw,3rem)]">Check out</h1>
+      <form onSubmit={submit} onInput={(x) => { const { name } = x.target as HTMLInputElement; if (state.fields?.[name]) setFixed((f) => [...f, name]); }} noValidate className="mt-6 grid gap-10 md:grid-cols-[1.4fr_1fr] md:gap-14">
+        <div className="space-y-10">
+          {(state.error || answer.error) && <div ref={alert} tabIndex={-1} role="alert" className="rounded-[min(var(--card-r),0.8rem)] bg-(--shop) px-4 py-3 font-semibold text-(--shop-on)">{state.error ?? answer.error}</div>}
+          <section>
+            <h2 className={heading}>How do you want to get it?</h2>
+            <div role="radiogroup" aria-label="How do you want to get it?" className="space-y-2.5">
+              {options.pickup && <Pick name="place" value="pickup" checked={place === "pickup"} onChange={() => setPlace("pickup")} title="Collect it yourself" aside="Free">{options.pickupNote}</Pick>}
+              {options.areas.map((a) => <Pick key={a.id} name="place" value={a.id} checked={place === a.id} onChange={() => setPlace(a.id)} title={`Deliver to ${a.name}`} aside={a.feeMinor ? show(a.feeMinor) : "Free"}>{a.note}</Pick>)}
+            </div>
+            {e.place && !place && <p role="alert" className="mt-2 font-semibold">{e.place}</p>}
+            {area && <div className="mt-5"><Input label="Delivery address" name="address" area error={e.address} maxLength={300} autoComplete="street-address" hint="Street, area and a landmark help the rider." /></div>}
+          </section>
+          <section className="space-y-5">
+            <h2 className={heading}>Your details</h2>
+            <Input label="Your name" name="name" error={e.name} maxLength={80} autoComplete="name" />
+            <Input label="Phone number" name="phone" type="tel" error={e.phone} maxLength={20} autoComplete="tel" hint={`${shopName} uses this to reach you about your order.`} />
+            <Input label={method === "paystack" ? "Email" : "Email (optional)"} name="email" type="email" error={e.email} maxLength={200} autoComplete="email" />
+            <Input label="Note for the shop (optional)" name="note" area error={e.note} maxLength={500} />
+          </section>
+          {quote?.totalMinor !== 0 && (
+            <section>
+              <h2 className={heading}>How do you want to pay?</h2>
+              <div role="radiogroup" aria-label="How do you want to pay?" className="space-y-2.5">
+                {options.methods.map((m) => <Pick key={m} name="method" value={m} checked={method === m} onChange={() => setMethod(m)} title={m === "delivery" && place === "pickup" ? "Pay when you collect" : methods[m][0]}>{m === "delivery" && place === "pickup" ? "Pay the shop when you collect your order." : methods[m][1]}</Pick>)}
+              </div>
+            </section>
+          )}
+        </div>
+        <section className="self-start rounded-(--card-r) bg-(--tile) p-5 md:sticky md:top-6 md:p-6">
+          <div className="flex items-baseline justify-between"><h2 className="text-2xl">Your order</h2><button type="button" onClick={open} className="min-h-11 font-medium underline underline-offset-4">Change</button></div>
+          <ul className="mt-2 divide-y divide-(--line)">
+            {lines.map(({ item, quantity }) => (
+              <li key={item.id} className="flex justify-between gap-4 py-3"><span className="min-w-0 break-words">{quantity} x {item.name}{item.choices && <span className="block text-[15px] text-(--muted)">{item.choices}</span>}</span><span className="tabular-nums">{show(item.priceMinor * quantity)}</span></li>
+            ))}
+          </ul>
+          <div className="border-t border-(--line) py-4">
+            <label htmlFor="code" className="mb-1.5 block text-[15px] font-medium">Discount code</label>
+            <div className="flex gap-2">
+              <input id="code" value={typed} onChange={(x) => setTyped(x.target.value.toUpperCase())} onKeyDown={(x) => { if (x.key === "Enter") { x.preventDefault(); setCodeError(""); setCode(typed.trim()); } }} maxLength={20} autoComplete="off" aria-describedby="code-state" className={`${box} min-w-0 flex-1`} />
+              <button type="button" onClick={() => { setCodeError(""); setCode(typed.trim()); setState({}); }} className="shop-btn-quiet !px-5">Use</button>
+            </div>
+            <p id="code-state" role="status" className="text-[15px] font-medium">{codeError || (quote?.discountCode ? `${quote.discountCode} is applied.` : "")}</p>
+          </div>
+          {quote && (
+            <dl className="space-y-1.5 border-t border-(--line) pt-4 tabular-nums [&>div]:flex [&>div]:justify-between" aria-live="polite">
+              <div><dt>Goods</dt><dd>{show(quote.subtotalMinor)}</dd></div>
+              {quote.discountMinor > 0 && <div><dt>Discount</dt><dd>-{show(quote.discountMinor)}</dd></div>}
+              <div><dt>Delivery</dt><dd>{!place ? "Choose above" : quote.deliveryMinor ? show(quote.deliveryMinor) : "Free"}</dd></div>
+              <div className="pt-2 font-display text-xl font-semibold"><dt>Total</dt><dd>{show(quote.totalMinor)}</dd></div>
+            </dl>
+          )}
+          <button className="shop-btn mt-5 w-full" disabled={busy}>{label}</button>
+          {returns && <details className="mt-4 text-[15px]"><summary className="cursor-pointer font-medium">Returns</summary><p className="mt-1 whitespace-pre-line text-(--muted)">{returns}</p></details>}
+        </section>
+      </form>
+    </main>
+  );
+}

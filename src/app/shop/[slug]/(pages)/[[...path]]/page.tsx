@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
+import { after } from "next/server";
 import { env } from "@/lib/env";
 import { urlFor } from "@/lib/hosts";
-import { productPath, type View } from "@/modules/storefront/parts";
+import { checkoutOptions } from "@/modules/orders/checkout";
+import { tidyShop } from "@/modules/payments/service";
+import { productPath, range, type View } from "@/modules/storefront/parts";
 import { getOpenShop, publicPhotos, readView, type OpenShop, type Query } from "@/modules/storefront/service";
 import { Storefront } from "@/modules/storefront/storefront";
 
@@ -21,8 +24,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const found = await load(props);
   if (!found?.view) return { title: "No shop here yet", robots: { index: false } };
   const { shop, view } = found;
-  const about = shop.profile.headline || shop.profile.description.slice(0, 160) || `Shop online at ${shop.name}`;
-  const title = view.kind === "product" ? `${view.product.name} | ${shop.name}` : view.kind === "list" ? `${view.section || "Shop all"} | ${shop.name}` : shop.name;
+  const about = shop.profile.seoDescription || shop.profile.headline || shop.profile.description.slice(0, 160) || `Shop online at ${shop.name}`;
+  const title = view.kind === "product" ? `${view.product.name} | ${shop.name}` : view.kind === "list" ? `${view.section || "Shop all"} | ${shop.name}` : shop.profile.seoTitle || shop.name;
   const description = (view.kind === "product" && view.product.description.slice(0, 160)) || about;
   const image = view.kind === "product" ? view.product.imageId : (shop.profile.coverId ?? shop.products.find((p) => p.imageId)?.imageId);
   return {
@@ -40,7 +43,7 @@ function facts(shop: OpenShop, view: Extract<View, { kind: "product" }>) {
   return JSON.stringify({
     "@context": "https://schema.org", "@type": "Product", name: p.name, description: p.description || undefined,
     image: photos.map((id) => urlFor(env.baseDomain, shop.slug, `/media/${id}`)),
-    offers: { "@type": "Offer", price: (p.priceMinor / 10 ** decimals).toFixed(decimals), priceCurrency: p.currency, availability: `https://schema.org/${p.stock === 0 ? "OutOfStock" : "InStock"}`, url: urlFor(env.baseDomain, shop.slug, productPath(p)) },
+    offers: { "@type": "Offer", price: (range(p)[0] / 10 ** decimals).toFixed(decimals), priceCurrency: p.currency, availability: `https://schema.org/${p.stock === 0 ? "OutOfStock" : "InStock"}`, url: urlFor(env.baseDomain, shop.slug, productPath(p)) },
   }).replace(/</g, "\\u003c");
 }
 
@@ -50,10 +53,11 @@ export default async function Page(props: Props) {
   const { shop, view, path } = found;
   if (shop.moved) permanentRedirect(urlFor(env.baseDomain, shop.slug, path.length ? `/${path.map(encodeURIComponent).join("/")}` : "/"));
   if (!view) notFound();
+  after(() => tidyShop(shop.id));
   return (
     <>
       {view.kind === "product" && <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: facts(shop, view) }} />}
-      <Storefront shop={shop} media="/media/" base="" view={view} />
+      <Storefront shop={shop} media="/media/" base="" view={view} checkout={(await checkoutOptions(shop.id)).open} />
     </>
   );
 }

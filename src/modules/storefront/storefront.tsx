@@ -1,9 +1,10 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import type { Hours } from "@/db/schema";
 import { shopColors } from "@/lib/color";
-import { BagButton, BagProvider } from "./bag";
+import { BagButton, BagProvider, type BagItem } from "./bag";
 import { homes } from "./homes";
 import { Listing, ProductPage } from "./pages";
-import { Icon, Mark, reach, sectionPath, sectionsOf, src, wide, type Props, type View } from "./parts";
+import { Icon, Mark, reach, sectionPath, sectionsOf, src, wide, type Product, type Props, type View } from "./parts";
 
 interface Design { display: string; text: string; page?: string; ink?: string; muted?: string; line?: string; tile?: string; radius: string; center?: boolean; search?: boolean; look?: string }
 const designs: Record<string, Design> = {
@@ -55,9 +56,21 @@ const Search = ({ base, className }: Props & { className: string }) => (
   </form>
 );
 
+const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Days in a row with the same hours share a line. */
+export function hoursText(hours: Hours) {
+  const rows: { from: number; to: number; text: string }[] = [];
+  hours.forEach((h, i) => {
+    const text = h ? `${h[0]} to ${h[1]}` : "Closed";
+    const last = rows.at(-1);
+    if (last?.text === text) last.to = i; else rows.push({ from: i, to: i, text });
+  });
+  return rows.map((r) => [r.from === r.to ? days[r.from]! : `${days[r.from]} to ${days[r.to]}`, r.text] as const);
+}
+
 function Footer(props: Props) {
   const { shop, base } = props;
-  const { phone, address, city, region, delivery, returns, instagram } = shop.profile;
+  const { phone, address, city, region, delivery, returns, instagram, hours } = shop.profile;
   const { chat, call, email } = reach(shop);
   const place = [address, city, region].filter(Boolean).join(", ");
   const names = sectionsOf(shop.products).slice(0, 6);
@@ -68,7 +81,7 @@ function Footer(props: Props) {
         <div className={`${wide} grid gap-8 border-t border-(--line) py-10 md:grid-cols-3`}>
           {delivery && <div><Icon name="truck" /><h2 className="mt-3 text-xl">Delivery</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{delivery}</p></div>}
           {returns && <div><Icon name="back" /><h2 className="mt-3 text-xl">Returns</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{returns}</p></div>}
-          {chat && <div><Icon name="chat" /><h2 className="mt-3 text-xl">Order on WhatsApp</h2><p className="mt-1.5 text-(--muted)">Fill your bag and send it to us. We confirm delivery and payment with you there.</p></div>}
+          {chat && <div><Icon name="chat" /><h2 className="mt-3 text-xl">Order on WhatsApp</h2><p className="mt-1.5 text-(--muted)">Prefer to talk first? Fill your bag and send it to us there.</p></div>}
         </div>
       )}
       <div className="bg-(--shop) text-(--shop-on)">
@@ -76,6 +89,7 @@ function Footer(props: Props) {
           <div>
             <p className="break-words font-display text-[clamp(2rem,6vw,3.5rem)] font-bold leading-none tracking-[-0.035em]">{shop.name}</p>
             {place && <p className="mt-4 max-w-xs">{place}</p>}
+            {hours?.some(Boolean) && <table className="mt-5 text-[15px]"><caption className="sr-only">Opening hours</caption><tbody>{hoursText(hours).map(([days, times]) => <tr key={days}><th scope="row" className="pr-5 text-left font-medium">{days}</th><td className="tabular-nums">{times}</td></tr>)}</tbody></table>}
           </div>
           <nav aria-label="Shop"><ul>
             <li><a href={`${base}/shop`} className={link}>Shop all</a></li>
@@ -94,25 +108,40 @@ function Footer(props: Props) {
   );
 }
 
-export function Storefront({ view, ...props }: Props & { view: View }) {
-  const { shop, media } = props;
-  const c = shopColors(shop.profile.color);
-  const design = designs[shop.template] ?? designs.aisle!;
-  const Home = homes[shop.template] ?? homes.aisle!;
-  const { chat, email } = reach(shop);
+/** A shop's colours and typefaces, around any page of it. */
+export function Look({ color, template, children }: { color: string; template: string; children: ReactNode }) {
+  const c = shopColors(color);
+  const design = designs[template] ?? designs.aisle!;
   const style = {
     "--shop": c.color, "--shop-strong": c.strong, "--shop-tint": c.tint, "--shop-on": c.onColor,
     "--page": design.page ?? "#ffffff", "--ink": design.ink ?? "#0e1240", "--muted": design.muted ?? "#5a5e7c", "--line": design.line ?? "#dcdeea", "--tile": design.tile ?? "#f2f3f8", "--card-r": design.radius,
     "--font-display": `"${design.display}", sans-serif`, "--font-sans": `"${design.text}", sans-serif`,
   } as CSSProperties;
-  const items = shop.products.map((p) => ({ id: p.id, name: p.name, priceMinor: p.priceMinor, currency: p.currency, stock: p.stock, image: p.imageId && src(media, p.imageId) }));
+  return <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-(--ink) ${design.look ?? ""}`}>{children}</div>;
+}
+
+/** Everything a visitor can put in the bag. A product with sizes or colours is one entry for each. */
+export const bagItems = (products: Product[], media: string): BagItem[] =>
+  products.flatMap<BagItem>((p) => {
+    const one = { product: p.id, name: p.name, currency: p.currency, image: p.imageId && src(media, p.imageId) };
+    return p.variants.length
+      ? p.variants.map((v) => ({ ...one, id: `${p.id}.${v.id}`, variant: v.id, choices: v.choices.join(", "), priceMinor: v.priceMinor ?? p.priceMinor, stock: v.stock }))
+      : [{ ...one, id: p.id, variant: null, choices: "", priceMinor: p.priceMinor, stock: p.stock }];
+  });
+
+/** `checkout` is false while a shop has no way to be paid or to deliver. Orders then go by message. */
+export function Storefront({ view, checkout = false, ...props }: Props & { view: View; checkout?: boolean }) {
+  const { shop, media } = props;
+  const design = designs[shop.template] ?? designs.aisle!;
+  const Home = homes[shop.template] ?? homes.aisle!;
+  const { chat, email } = reach(shop);
   return (
-    <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-(--ink) ${design.look ?? ""}`}>
-      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale }} items={items}>
+    <Look color={shop.profile.color} template={shop.template}>
+      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout: checkout ? "/checkout" : null }} items={bagItems(shop.products, media)}>
         <Header {...props} design={design} />
         {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} />}
         <Footer {...props} />
       </BagProvider>
-    </div>
+    </Look>
   );
 }

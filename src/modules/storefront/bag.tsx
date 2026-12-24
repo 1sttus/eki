@@ -2,20 +2,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
 
-export interface BagItem { id: string; name: string; priceMinor: number; currency: string; stock: number | null; image: string | null }
-interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string }
-interface Bag { count: number; add: (id: string, quantity?: number) => void; open: () => void; ready: boolean }
+/** `id` is the product, or the product and its chosen size or colour as "product.variant". */
+export interface BagItem { id: string; product: string; variant: string | null; name: string; choices: string; priceMinor: number; currency: string; stock: number | null; image: string | null }
+interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null }
+export interface BagLine { item: BagItem; quantity: number }
+interface Bag { count: number; lines: BagLine[]; clear: () => void; add: (id: string, quantity?: number) => void; open: () => void; ready: boolean }
 
-const Context = createContext<Bag>({ count: 0, add: () => {}, open: () => {}, ready: false });
+const Context = createContext<Bag>({ count: 0, lines: [], clear: () => {}, add: () => {}, open: () => {}, ready: false });
 export const useBag = () => useContext(Context);
 const MOST = 99;
 
-export function orderText(shop: Pick<Shop, "name" | "decimals" | "locale">, lines: { item: BagItem; quantity: number }[], where: string) {
+const named = (item: BagItem) => (item.choices ? `${item.name}, ${item.choices}` : item.name);
+export function orderText(shop: Pick<Shop, "name" | "decimals" | "locale">, lines: BagLine[], where: string) {
   const money = (minor: number, currency: string) => formatMoney(minor, currency, shop.decimals, shop.locale);
   const total = lines.reduce((sum, l) => sum + l.item.priceMinor * l.quantity, 0);
   return [
     `Hello ${shop.name}, I would like to order:`,
-    ...lines.map((l) => `${l.quantity} x ${l.item.name} (${money(l.item.priceMinor * l.quantity, l.item.currency)})`),
+    ...lines.map((l) => `${l.quantity} x ${named(l.item)} (${money(l.item.priceMinor * l.quantity, l.item.currency)})`),
     `Total: ${money(total, lines[0]!.item.currency)}`,
     ...(where.trim() ? [`Deliver to: ${where.trim()}`] : []),
   ].join("\n");
@@ -43,10 +46,14 @@ export function BagProvider({ shop, items, children }: { shop: Shop; items: BagI
     return () => removeEventListener("storage", other);
   }, [key]);
 
-  const lines = items.flatMap((item) => {
+  const lines = useMemo(() => items.flatMap((item) => {
     const quantity = Math.min(held[item.id] ?? 0, item.stock ?? MOST);
     return quantity > 0 ? [{ item, quantity }] : [];
-  });
+  }), [items, held]);
+  const clear = useCallback(() => {
+    setHeld({});
+    try { localStorage.removeItem(key); } catch { /* Private browsing. */ }
+  }, [key]);
   const count = lines.reduce((n, l) => n + l.quantity, 0);
 
   const change = useCallback((id: string, to: (now: number) => number) => {
@@ -60,7 +67,7 @@ export function BagProvider({ shop, items, children }: { shop: Shop; items: BagI
   }, [items, key]);
   const open = useCallback(() => dialog.current?.showModal(), []);
   const add = useCallback((id: string, quantity = 1) => { change(id, (n) => n + quantity); open(); }, [change, open]);
-  const bag = useMemo(() => ({ count, add, open, ready }), [count, add, open, ready]);
+  const bag = useMemo(() => ({ count, lines, clear, add, open, ready }), [count, lines, clear, add, open, ready]);
 
   const money = (minor: number, currency: string) => formatMoney(minor, currency, shop.decimals, shop.locale);
   const text = lines.length ? encodeURIComponent(orderText(shop, lines, where)) : "";
@@ -89,25 +96,29 @@ export function BagProvider({ shop, items, children }: { shop: Shop; items: BagI
                     {item.image ? <img src={item.image} alt="" className="h-24 w-20 shrink-0 rounded-[min(var(--card-r),0.9rem)] object-cover" /> : <span className="h-24 w-20 shrink-0 rounded-[min(var(--card-r),0.9rem)] bg-(--shop)" />}
                     <div className="min-w-0 flex-1">
                       <p className="break-words font-medium leading-snug">{item.name}</p>
+                      {item.choices && <p className="text-[15px] text-(--muted)">{item.choices}</p>}
                       <p className="mt-0.5 font-semibold tabular-nums">{money(item.priceMinor * quantity, item.currency)}</p>
                       <div className="mt-2 flex items-center justify-between">
                         <div className="flex items-center overflow-hidden rounded-full border border-(--line)">
-                          <button type="button" className={step} onClick={() => change(item.id, (n) => n - 1)} aria-label={`One fewer ${item.name}`}>−</button>
+                          <button type="button" className={step} onClick={() => change(item.id, (n) => n - 1)} aria-label={`One fewer ${named(item)}`}>−</button>
                           <span className="min-w-6 text-center tabular-nums" aria-live="polite">{quantity}</span>
-                          <button type="button" className={step} onClick={() => change(item.id, (n) => n + 1)} disabled={quantity >= (item.stock ?? MOST)} aria-label={`One more ${item.name}`}>+</button>
+                          <button type="button" className={step} onClick={() => change(item.id, (n) => n + 1)} disabled={quantity >= (item.stock ?? MOST)} aria-label={`One more ${named(item)}`}>+</button>
                         </div>
-                        <button type="button" onClick={() => change(item.id, () => 0)} className="min-h-10 text-[15px] text-(--muted) underline underline-offset-4" aria-label={`Remove ${item.name}`}>Remove</button>
+                        <button type="button" onClick={() => change(item.id, () => 0)} className="min-h-10 text-[15px] text-(--muted) underline underline-offset-4" aria-label={`Remove ${named(item)}`}>Remove</button>
                       </div>
                     </div>
                   </li>
                 ))}
               </ul>
               <div className="border-t border-(--line) px-5 pb-6 pt-4">
-                <label htmlFor="bag-where" className="text-[15px] font-medium">Where should it go? (optional)</label>
-                <input id="bag-where" value={where} onChange={(e) => setWhere(e.target.value)} maxLength={200} autoComplete="street-address" className="mt-1.5 block min-h-12 w-full rounded-xl border border-(--line) bg-transparent px-3.5" />
+                {!shop.checkout && <>
+                  <label htmlFor="bag-where" className="text-[15px] font-medium">Where should it go? (optional)</label>
+                  <input id="bag-where" value={where} onChange={(e) => setWhere(e.target.value)} maxLength={200} autoComplete="street-address" className="mt-1.5 block min-h-12 w-full rounded-xl border border-(--line) bg-transparent px-3.5" />
+                </>}
                 <p className="mt-4 flex justify-between font-display text-xl font-semibold tabular-nums"><span>Total</span><span>{money(lines.reduce((s, l) => s + l.item.priceMinor * l.quantity, 0), lines[0]!.item.currency)}</span></p>
-                {send && <a href={send} rel="noreferrer" className="shop-btn mt-4 w-full">{shop.chat ? "Send order on WhatsApp" : "Send order by email"}</a>}
-                <p className="mt-3 text-[15px] leading-snug text-(--muted)">{shop.name} will confirm delivery and how to pay.</p>
+                {shop.checkout && <a href={shop.checkout} className="shop-btn mt-4 w-full">Check out</a>}
+                {send && <a href={send} rel="noreferrer" className={`${shop.checkout ? "shop-btn-quiet mt-2.5" : "shop-btn mt-4"} w-full`}>{shop.chat ? "Send order on WhatsApp" : "Send order by email"}</a>}
+                <p className="mt-3 text-[15px] leading-snug text-(--muted)">{shop.checkout ? "You see the delivery cost before you pay." : `${shop.name} will confirm delivery and how to pay.`}</p>
               </div>
             </>
           )}
@@ -136,22 +147,66 @@ export function AddButton({ id, name, className, children }: { id: string; name:
   );
 }
 
-/** Quantity and "Add to bag" on a product's own page. On a phone it stays at the bottom of the screen. */
-export function Buy({ id, stock, price }: { id: string; stock: number | null; price: string }) {
+export interface Choice { id: string; choices: string[]; stock: number | null; price: string }
+
+/** Size, colour, quantity and "Add to bag" on a product's own page. On a phone the button stays at the bottom of the screen. */
+export function Buy({ id, stock, price, options, choices }: { id: string; stock: number | null; price: string; options: string[]; choices: Choice[] }) {
   const { add, ready } = useBag();
   const [quantity, setQuantity] = useState(1);
-  const most = Math.min(stock ?? MOST, MOST);
+  const [picked, setPicked] = useState<string[]>(() => (choices.length === 1 ? choices[0]!.choices : []));
+  const [asked, setAsked] = useState(false);
+  const chosen = choices.find((c) => c.choices.every((v, i) => v === picked[i]));
+  const missing = choices.length > 0 && !chosen;
+  const left = chosen ? chosen.stock : stock;
+  const most = missing ? MOST : Math.min(left ?? MOST, MOST);
+  const amount = Math.min(quantity, Math.max(most, 1));
+  const varied = new Set(choices.map((c) => c.price)).size > 1;
   const step = "grid h-12 w-11 place-items-center text-xl disabled:opacity-35";
+  const choose = (at: number, value: string) => {
+    const next = options.map((_, i) => (i === at ? value : (picked[i] ?? "")));
+    // Keep the other choice only if the two go together.
+    const fits = choices.some((c) => c.stock !== 0 && c.choices.every((v, i) => !next[i] || v === next[i]));
+    setPicked(fits ? next : options.map((_, i) => (i === at ? value : "")));
+  };
   return (
-    <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:border-t max-md:border-(--line) max-md:bg-(--page) max-md:px-4 max-md:py-3 md:mt-7">
-      <div className="flex gap-3">
-        <div className="flex shrink-0 items-center rounded-full border border-(--line)">
-          <button type="button" className={step} aria-label="One fewer" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)}>−</button>
-          <span className="min-w-5 text-center font-medium tabular-nums" aria-live="polite">{quantity}</span>
-          <button type="button" className={step} aria-label="One more" disabled={quantity >= most} onClick={() => setQuantity(quantity + 1)}>+</button>
+    <>
+      {options.map((option, at) => {
+        const values = [...new Set(choices.map((c) => c.choices[at]!))];
+        return (
+          <fieldset key={option} className="mt-6">
+            <legend className="mb-2 font-medium">{option}</legend>
+            <div className="flex flex-wrap gap-2">
+              {values.map((value) => {
+                const some = choices.some((c) => c.choices[at] === value && c.stock !== 0);
+                return (
+                  <label key={value} className="relative cursor-pointer has-disabled:cursor-default">
+                    <input type="radio" name={`option-${at}`} value={value} checked={picked[at] === value} disabled={!some} onChange={() => choose(at, value)} className="peer absolute inset-0 opacity-0" />
+                    <span className="grid min-h-11 min-w-11 place-items-center rounded-full border border-(--line) px-4 font-medium peer-checked:border-(--ink) peer-checked:bg-(--ink) peer-checked:text-(--page) peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--ink) peer-disabled:text-(--muted) peer-disabled:line-through">{value}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
+      {asked && missing && <p role="alert" className="mt-3 font-semibold">Choose {options.filter((_, i) => !picked[i]).map((o) => o.toLowerCase()).join(" and ") || "another combination"} first.</p>}
+      {chosen && (varied || (chosen.stock !== null && chosen.stock <= 5)) && (
+        <p className="mt-4 font-medium" aria-live="polite">{varied && <span className="mr-3 font-display text-xl font-semibold tabular-nums">{chosen.price}</span>}{chosen.stock === 0 ? "Sold out" : chosen.stock !== null && chosen.stock <= 5 ? `Only ${chosen.stock} left` : ""}</p>
+      )}
+      <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:border-t max-md:border-(--line) max-md:bg-(--page) max-md:px-4 max-md:py-3 md:mt-7">
+        <div className="flex gap-3">
+          <div className="flex shrink-0 items-center rounded-full border border-(--line)">
+            <button type="button" className={step} aria-label="One fewer" disabled={amount <= 1} onClick={() => setQuantity(amount - 1)}>−</button>
+            <span className="min-w-5 text-center font-medium tabular-nums" aria-live="polite">{amount}</span>
+            <button type="button" className={step} aria-label="One more" disabled={amount >= most} onClick={() => setQuantity(amount + 1)}>+</button>
+          </div>
+          <button type="button" disabled={!ready || chosen?.stock === 0} onClick={() => {
+            if (missing) return setAsked(true);
+            add(chosen ? `${id}.${chosen.id}` : id, amount);
+            setQuantity(1);
+          }} className="shop-btn flex-1 !px-4">Add to bag<span className="ml-2 tabular-nums opacity-80 md:hidden">{chosen?.price ?? price}</span></button>
         </div>
-        <button type="button" disabled={!ready} onClick={() => { add(id, quantity); setQuantity(1); }} className="shop-btn flex-1 !px-4">Add to bag<span className="ml-2 tabular-nums opacity-80 md:hidden">{price}</span></button>
       </div>
-    </div>
+    </>
   );
 }

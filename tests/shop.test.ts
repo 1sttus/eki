@@ -9,7 +9,7 @@ import { scenes } from "@/modules/studio/scenes";
 
 const item = (n: number, name: string, more: Partial<Product> = {}): Product => ({
   id: `${n}`.repeat(8) + "-0000-4000-8000-000000000000", name, description: "", priceMinor: n * 1000, wasPriceMinor: null, currency: "NGN",
-  stock: null, imageId: null, section: "", featured: false, createdAt: new Date(2026, 0, n), ...more,
+  stock: null, imageId: null, section: "", featured: false, createdAt: new Date(2026, 0, n), tags: [], options: [], variants: [], ...more,
 });
 const goods = [item(1, "Ankara gown", { section: "Dresses", description: "Cut to fit" }), item(2, "Àdìrẹ wrap", { section: "Fabric", featured: true }), item(3, "Lace gown", { section: "Dresses" })];
 const names = (items: Product[]) => items.map((p) => p.name);
@@ -42,7 +42,7 @@ describe("finding products", () => {
 });
 
 test("an order lists each line, the total and where it goes", () => {
-  const line = (p: Product, quantity: number) => ({ item: { ...p, image: null }, quantity });
+  const line = (p: Product, quantity: number) => ({ item: { ...p, product: p.id, variant: null, choices: "", image: null }, quantity });
   const shop = { name: "Ada", decimals: 2, locale: "en-NG" };
   expect(orderText(shop, [line(item(5, "Gown"), 2), line(item(1, "Wrap"), 1)], " 4 Herbert Macaulay Way ")).toBe(
     "Hello Ada, I would like to order:\n2 x Gown (₦100)\n1 x Wrap (₦10)\nTotal: ₦110\nDeliver to: 4 Herbert Macaulay Way",

@@ -49,7 +49,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(visitor.getByRole("heading", { name: "Jollof rice" })).toBeVisible();
 
   // Bayo tries every page of Ada's shop.
-  for (const path of ["", "/setup/1", "/setup/2", "/setup/3", "/setup/4", "/setup/5", "/products", "/design", "/preview", "/preview/shop", `/media/${photoPath!.split("/").pop()}`])
+  for (const path of ["", "/setup/1", "/setup/2", "/setup/3", "/setup/4", "/setup/5", "/orders", "/products", "/products/import", "/stock", "/customers", "/discounts", "/team", "/settings", "/export/orders", "/export/customers", "/design", "/preview", "/preview/shop", `/media/${photoPath!.split("/").pop()}`])
     expect((await bayo.goto(url("app", `/stores/${shopA}${path}`)))!.status(), path).toBe(404);
 
   // Bayo replays a real save with Ada's shop id put in place of his own.

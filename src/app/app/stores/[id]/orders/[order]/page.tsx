@@ -1,0 +1,137 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { Form, Input, Tick } from "@/components/form";
+import { Notice } from "@/components/ui";
+import { asStore } from "@/db/client";
+import { env } from "@/lib/env";
+import { urlFor } from "@/lib/hosts";
+import { moneyIn } from "@/modules/orders/checkout";
+import { readOrder } from "@/modules/orders/manage";
+import { isOpen, methodName, needsManager, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
+import { confirmMoney, moveOrder, notReceived, refundOrder, stopOrder } from "@/modules/stores/business-actions";
+import { can } from "@/modules/stores/permissions";
+import { readStore, requireStore } from "@/modules/stores/service";
+import { listTeam } from "@/modules/stores/team";
+import { dateIn, Manage, Status } from "../../manage";
+
+export const metadata = { title: "Order" };
+const happened: Record<string, string> = { placed: "Order placed", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made" };
+const refundName = { pending: "on its way", done: "done", failed: "failed", attention: "needs the customer's bank details, which Paystack will ask for" };
+const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="rounded-lg bg-sheet p-5"><h2 className="mb-3 text-xl">{title}</h2>{children}</section>;
+
+export default async function Page({ params }: { params: Promise<{ id: string; order: string }> }) {
+  const { id, order: orderId } = await params;
+  const { role } = await requireStore(id, "store.view");
+  const found = await asStore(id, async (tx) => ({ current: await readStore(tx), team: await listTeam(tx), read: await readOrder(tx, orderId) }));
+  if (!found.read) notFound();
+  const { current: { store, country, slug }, team, read: { order: o, lines, events, payments, refunds, restocked } } = found;
+  const money = (minor: number) => moneyIn(country, minor, o.currency);
+  const edit = can(role, "orders.edit"), contacts = can(role, "orders.contacts"), manager = can(role, "refunds.make");
+  const to = nextStep(o);
+  const left = o.payment === "paid" ? o.totalMinor - o.refundedMinor : 0;
+  const plain = (minor: number) => (minor / 10 ** country.currencyDecimals).toFixed(country.currencyDecimals).replace(/\.0+$/, "");
+  const digits = o.phone.replace(/\D/g, "");
+  const chat = o.phone.startsWith("+") ? digits : digits.startsWith("0") ? country.dialCode.slice(1) + digits.slice(1) : digits;
+  const page = slug && urlFor(env.baseDomain, slug, `/order/${o.key}`);
+  const hello = encodeURIComponent(`Hello ${o.name.split(" ")[0]}, this is ${store.name} about your order ${o.number}.${page ? ` ${page}` : ""}`);
+  const paid = payments.find((p) => p.status === "paid");
+  const odd = payments.find((p) => p.status === "review");
+  const canStop = edit && isOpen(o.status) && (!needsManager(o) || manager);
+  const waitMoney = o.method === "transfer" && o.payment !== "paid" && (isOpen(o.status) || o.status === "expired");
+  return (
+    <Manage id={id} title={`Order ${o.number}`} active="Orders" back={{ href: `/stores/${id}/orders`, text: "Back to orders" }} aside={<Status status={o.status}>{statusName(o)}</Status>}>
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="min-w-0 space-y-8">
+          {owesRefund(o) && <Notice tone="bad">This order is closed but the customer has paid. Refund {money(left)}{manager ? " below" : ". Ask an owner or administrator"}, or agree something else with them.</Notice>}
+          {odd && <Notice tone="bad">A payment for this order needs checking: {odd.problem.toLowerCase()}. Reference {odd.reference}. Look it up in Paystack before you send anything.</Notice>}
+          {o.status === "waiting" && <Notice tone="plain">The customer is on Paystack&apos;s page. Do not prepare this yet. It closes by itself if they do not pay.</Notice>}
+
+          {edit && waitMoney && (
+            <section className="rounded-lg border-2 border-line p-5">
+              <h2 className="text-xl">{o.payment === "claimed" ? `${contacts ? o.name : "The customer"} says they have sent ${money(o.totalMinor)}` : `Waiting for a transfer of ${money(o.totalMinor)}`}</h2>
+              <p className="mt-1.5 text-soft">Open your bank app and look for it before you confirm. A screenshot is not proof.</p>
+              <div className="mt-4 flex flex-wrap items-start gap-3">
+                <Form action={confirmMoney.bind(null, id, o.id)} button="The money is in my account" busy="Saving" look="btn" />
+                {o.payment === "claimed" && <Form action={notReceived.bind(null, id, o.id)} button="I cannot find it" busy="Saving" look="btn-quiet" />}
+              </div>
+            </section>
+          )}
+          {edit && to && (
+            <section>
+              {to === "completed" && o.payment !== "paid" && o.method !== "delivery" ? <p className="text-soft">Confirm the payment to finish this order.</p> : <Form action={moveOrder.bind(null, id, o.id, o.status)} button={stepName(to, o)} busy="Saving" look={waitMoney ? "btn-quiet" : "btn"} />}
+            </section>
+          )}
+
+          <section>
+            <h2 className="mb-2 text-xl">What they ordered</h2>
+            <ul className="divide-y divide-line border-y border-line">
+              {lines.map((l) => <li key={l.id} className="flex justify-between gap-4 py-3"><span className="min-w-0 break-words"><strong className="tabular-nums">{l.quantity}</strong> x {l.name}{l.choices && <span className="block text-soft">{l.choices}</span>}</span><span className="tabular-nums">{money(l.priceMinor * l.quantity)}</span></li>)}
+            </ul>
+            <dl className="mt-3 space-y-1 tabular-nums [&>div]:flex [&>div]:justify-between">
+              <div><dt>Goods</dt><dd>{money(o.subtotalMinor)}</dd></div>
+              {o.discountMinor > 0 && <div><dt>Discount ({o.discountCode})</dt><dd>-{money(o.discountMinor)}</dd></div>}
+              <div><dt>Delivery</dt><dd>{o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>
+              <div className="pt-1 font-display text-xl font-semibold"><dt>Total</dt><dd>{money(o.totalMinor)}</dd></div>
+              {o.refundedMinor > 0 && <div><dt>Refunded</dt><dd>-{money(o.refundedMinor)}</dd></div>}
+            </dl>
+            <p className="mt-4 flex flex-wrap gap-x-5">{contacts && <><Link className="link" href={`/stores/${id}/orders/${o.id}/print`} target="_blank">Print invoice</Link>{o.payment === "paid" && <Link className="link" href={`/stores/${id}/orders/${o.id}/print?as=receipt`} target="_blank">Print receipt</Link>}</>}</p>
+          </section>
+          {o.note && <section><h2 className="mb-2 text-xl">Note from the customer</h2><p className="whitespace-pre-line break-words">{o.note}</p></section>}
+          {o.cancelReason && <section><h2 className="mb-2 text-xl">Why it was cancelled</h2><p>{o.cancelReason}{!restocked && o.status === "cancelled" && " The goods were not put back in stock."}</p></section>}
+
+          {manager && left > 0 && !isOpen(o.status) && (
+            <details className="border-t-2 border-line pt-5" open={owesRefund(o)}>
+              <summary className="link cursor-pointer">Refund this order</summary>
+              <div className="mt-4 max-w-md">
+                <p className="mb-4">{paid?.provider === "paystack" ? "Paystack sends the money back the way it came. It can take a few days." : "Send the money yourself first, then record it here."}</p>
+                <Form action={refundOrder.bind(null, id, o.id)} button={paid?.provider === "paystack" ? "Send refund" : "Record refund"} busy="Saving" look="btn-danger">
+                  <Input label={`Amount (${o.currency})`} name="amount" inputMode="decimal" initial={plain(left)} hint={`Up to ${money(left)}.`} />
+                  <Input label="Reason (optional)" name="reason" maxLength={300} />
+                </Form>
+              </div>
+            </details>
+          )}
+          {canStop && (
+            <details className="border-t-2 border-line pt-5">
+              <summary className="link cursor-pointer">Cancel this order</summary>
+              <div className="mt-4 max-w-md">
+                <Form action={stopOrder.bind(null, id, o.id)} button="Cancel order" busy="Cancelling" look="btn-danger">
+                  <Input label="Why?" name="reason" maxLength={300} hint="The customer sees this." />
+                  {left > 0 && <Input label={`Refund now (${o.currency})`} name="amount" inputMode="decimal" initial={plain(left)} hint={paid?.provider === "paystack" ? `They paid ${money(left)}. Use 0 to refund later.` : `They paid ${money(left)}. Send it back yourself first, or use 0 and record it later.`} />}
+                  <Tick name="restock" initial>Put the goods back in stock</Tick>
+                </Form>
+              </div>
+            </details>
+          )}
+          {edit && isOpen(o.status) && !canStop && <p className="text-soft">Work has started or money has come in, so only an owner or administrator can cancel this.</p>}
+        </div>
+
+        <div className="space-y-5">
+          <Card title={o.pickup ? "Collecting" : "Delivering"}>
+            {contacts ? (
+              <>
+                <p className="break-words font-medium">{o.name}</p>
+                {!o.pickup && <p className="whitespace-pre-line break-words">{o.address}</p>}
+                {!o.pickup && <p>{o.area}</p>}
+                {o.phone && <p className="mt-3">{o.phone}</p>}
+                {o.email && <p className="break-all">{o.email}</p>}
+                {digits && <p className="mt-3 flex flex-wrap gap-x-5"><a className="link py-1" href={`https://wa.me/${chat}?text=${hello}`} target="_blank" rel="noreferrer">WhatsApp</a><a className="link py-1" href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}>Call</a>{o.email && <a className="link py-1" href={`mailto:${o.email}?subject=${encodeURIComponent(`Your order ${o.number}`)}`}>Email</a>}</p>}
+                {o.customerId && can(role, "customers.view") && <p className="mt-1"><Link className="link py-1" href={`/stores/${id}/customers/${o.customerId}`}>Their other orders</Link></p>}
+              </>
+            ) : <p>{o.pickup ? "The customer collects it." : o.area}</p>}
+          </Card>
+          <Card title="Payment">
+            <p className="font-medium">{paymentName(o)}</p>
+            <p className="text-soft">{o.totalMinor === 0 ? "Nothing to pay" : methodName[o.method]}</p>
+            {paid && <p className="mt-2 break-all text-[15px] text-soft">{paid.paidAt && dateIn(country, paid.paidAt)}{paid.feeMinor ? `. Paystack's fee was ${money(paid.feeMinor)}` : ""}{paid.provider === "paystack" ? `. Reference ${paid.reference}` : ""}</p>}
+            {refunds.map((r) => <p key={r.id} className="mt-2 text-[15px]">Refund of {money(r.amountMinor)}, {refundName[r.status]}</p>)}
+          </Card>
+          <Card title="History">
+            <ol className="space-y-2.5">{events.map((e) => { const by = team.find((m) => m.user_id === e.actorId)?.name; return <li key={e.id}><span className="block font-medium leading-snug">{happened[e.what] ?? statusName({ status: e.what as never, pickup: o.pickup })}</span><span className="block text-[15px] text-soft">{dateIn(country, e.at)}{by && `, ${by}`}</span></li>; })}</ol>
+          </Card>
+        </div>
+      </div>
+    </Manage>
+  );
+}

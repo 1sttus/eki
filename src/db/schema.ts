@@ -2,6 +2,9 @@
 import { bigint, boolean, customType, integer, jsonb, pgSchema, pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+const money = (name: string) => bigint(name, { mode: "number" });
+/** Seven days from Monday. Null when closed. */
+export type Hours = ([open: string, close: string] | null)[];
 const when = (name: string) => timestamp(name, { withTimezone: true });
 
 export const countries = pgTable("countries", {
@@ -56,6 +59,9 @@ export const storeProfiles = pgTable("store_profiles", {
   delivery: text().notNull().default(""),
   returns: text().notNull().default(""),
   instagram: text().notNull().default(""),
+  hours: jsonb().$type<Hours>(),
+  seoTitle: text("seo_title").notNull().default(""),
+  seoDescription: text("seo_description").notNull().default(""),
   updatedAt: when("updated_at").notNull(),
 });
 
@@ -94,6 +100,9 @@ export const products = pgTable("products", {
   section: text().notNull().default(""),
   featured: boolean().notNull().default(false),
   stock: integer(),
+  hidden: boolean().notNull().default(false),
+  tags: text().array().notNull().default([]),
+  options: text().array().notNull().default([]),
   imageId: uuid("image_id"),
   createdAt: when("created_at").notNull().defaultNow(),
   updatedAt: when("updated_at").notNull().defaultNow(),
@@ -129,4 +138,205 @@ export const users = pgSchema("accounts").table("user", {
   email: text().notNull(),
   phone: text(),
   createdAt: when("createdAt").notNull(),
+});
+
+export const storeSettings = pgTable("store_settings", {
+  storeId: uuid("store_id").primaryKey(),
+  lowStock: integer("low_stock").notNull(),
+  pickup: boolean().notNull(),
+  pickupNote: text("pickup_note").notNull(),
+  payTransfer: boolean("pay_transfer").notNull(),
+  payOnDelivery: boolean("pay_on_delivery").notNull(),
+  payOnline: boolean("pay_online").notNull(),
+  bankName: text("bank_name").notNull(),
+  bankAccountNumber: text("bank_account_number").notNull(),
+  bankAccountName: text("bank_account_name").notNull(),
+  paystackSubaccount: text("paystack_subaccount"),
+  payoutBank: text("payout_bank").notNull(),
+  payoutName: text("payout_name").notNull(),
+  payoutLast4: text("payout_last4").notNull(),
+  emailOrders: boolean("email_orders").notNull(),
+  emailCustomers: boolean("email_customers").notNull(),
+  updatedAt: when("updated_at").notNull(),
+});
+
+export const productVariants = pgTable("product_variants", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  productId: uuid("product_id").notNull(),
+  choices: text().array().notNull(),
+  priceMinor: money("price_minor"),
+  stock: integer(),
+  sort: smallint().notNull().default(0),
+  removedAt: when("removed_at"),
+});
+
+export const customers = pgTable("customers", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  name: text().notNull(),
+  phone: text().notNull(),
+  phoneKey: text("phone_key"),
+  email: text().notNull(),
+  note: text().notNull(),
+  createdAt: when("created_at").notNull(),
+});
+
+export const deliveryAreas = pgTable("delivery_areas", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  name: text().notNull(),
+  feeMinor: money("fee_minor").notNull(),
+  note: text().notNull().default(""),
+  sort: smallint().notNull().default(0),
+});
+
+export const discounts = pgTable("discounts", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  code: text().notNull(),
+  kind: text().$type<"percent" | "amount">().notNull(),
+  value: money("value").notNull(),
+  minMinor: money("min_minor").notNull().default(0),
+  startsAt: when("starts_at").notNull().defaultNow(),
+  endsAt: when("ends_at"),
+  maxUses: integer("max_uses"),
+  uses: integer().notNull().default(0),
+  active: boolean().notNull().default(true),
+  createdAt: when("created_at").notNull().defaultNow(),
+});
+
+export const orders = pgTable("orders", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  // Both filled in by the database.
+  number: integer().notNull().default(0),
+  customerId: uuid("customer_id"),
+  key: text().notNull(),
+  attempt: uuid().notNull(),
+  status: text().$type<import("@/modules/orders/workflow").Status>().notNull(),
+  payment: text().$type<"unpaid" | "claimed" | "paid">().notNull().default("unpaid"),
+  method: text().$type<import("@/modules/orders/workflow").Method>().notNull(),
+  name: text().notNull(),
+  phone: text().notNull(),
+  email: text().notNull().default(""),
+  pickup: boolean().notNull(),
+  area: text().notNull().default(""),
+  address: text().notNull().default(""),
+  note: text().notNull().default(""),
+  currency: text().notNull(),
+  subtotalMinor: money("subtotal_minor").notNull(),
+  discountMinor: money("discount_minor").notNull().default(0),
+  discountId: uuid("discount_id"),
+  discountCode: text("discount_code"),
+  deliveryMinor: money("delivery_minor").notNull().default(0),
+  totalMinor: money("total_minor").notNull(),
+  refundedMinor: money("refunded_minor").notNull().default(0),
+  holding: boolean().notNull().default(true),
+  holdUntil: when("hold_until"),
+  placedAt: when("placed_at").notNull().defaultNow(),
+  paidAt: when("paid_at"),
+  closedAt: when("closed_at"),
+  cancelReason: text("cancel_reason").notNull().default(""),
+  visitor: text(),
+});
+
+export const orderLines = pgTable("order_lines", {
+  id: uuid().primaryKey().defaultRandom(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  productId: uuid("product_id").notNull(),
+  variantId: uuid("variant_id"),
+  name: text().notNull(),
+  choices: text().notNull().default(""),
+  priceMinor: money("price_minor").notNull(),
+  quantity: integer().notNull(),
+});
+
+export const orderEvents = pgTable("order_events", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  at: when("at").notNull().defaultNow(),
+  what: text().notNull(),
+  actorId: uuid("actor_id"),
+  note: text().notNull().default(""),
+});
+
+export const stockMoves = pgTable("stock_moves", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  storeId: uuid("store_id").notNull(),
+  productId: uuid("product_id").notNull(),
+  variantId: uuid("variant_id"),
+  at: when("at").notNull().defaultNow(),
+  why: text().$type<"order" | "returned" | "set">().notNull(),
+  change: integer().notNull(),
+  after: integer().notNull(),
+  orderId: uuid("order_id"),
+  actorId: uuid("actor_id"),
+});
+
+export const payments = pgTable("payments", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  provider: text().$type<"paystack" | "transfer" | "cash">().notNull(),
+  reference: text().notNull(),
+  amountMinor: money("amount_minor").notNull(),
+  currency: text().notNull(),
+  status: text().$type<"started" | "paid" | "failed" | "review">().notNull().default("started"),
+  url: text(),
+  providerId: text("provider_id"),
+  channel: text(),
+  feeMinor: money("fee_minor"),
+  problem: text().notNull().default(""),
+  confirmedBy: uuid("confirmed_by"),
+  createdAt: when("created_at").notNull().defaultNow(),
+  checkedAt: when("checked_at"),
+  paidAt: when("paid_at"),
+});
+
+export const refunds = pgTable("refunds", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  paymentId: uuid("payment_id").notNull(),
+  provider: text().$type<"paystack" | "manual">().notNull(),
+  reference: text().notNull(),
+  amountMinor: money("amount_minor").notNull(),
+  status: text().$type<"pending" | "done" | "failed" | "attention">().notNull().default("pending"),
+  reason: text().notNull().default(""),
+  actorId: uuid("actor_id").notNull(),
+  createdAt: when("created_at").notNull().defaultNow(),
+});
+
+export const paymentMessages = pgTable("payment_messages", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  digest: text().notNull(),
+  event: text().notNull(),
+  reference: text().notNull(),
+  handledAt: when("handled_at"),
+});
+
+export const notices = pgTable("notices", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  storeId: uuid("store_id").notNull(),
+  at: when("at").notNull().defaultNow(),
+  kind: text().$type<"order" | "payment" | "stock" | "problem">().notNull(),
+  text: text().notNull(),
+  orderId: uuid("order_id"),
+  productId: uuid("product_id"),
+  readAt: when("read_at"),
+});
+
+export const storeInvites = pgTable("store_invites", {
+  id: uuid().primaryKey(),
+  storeId: uuid("store_id").notNull(),
+  email: text().notNull(),
+  role: text().$type<Exclude<import("@/modules/stores/permissions").Role, "owner">>().notNull(),
+  tokenHash: text("token_hash").notNull(),
+  invitedBy: uuid("invited_by").notNull(),
+  createdAt: when("created_at").notNull().defaultNow(),
+  expiresAt: when("expires_at").notNull().defaultNow(),
+  acceptedAt: when("accepted_at"),
 });

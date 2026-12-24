@@ -1,6 +1,5 @@
 import type { JSX } from "react";
-import { AddButton } from "./bag";
-import { Block, Card, Flag, Grid, Picture, Price, productPath, reach, sectionPath, sectionsOf, Shelf, src, wide, type Product, type Props } from "./parts";
+import { Add, Block, Card, Flag, Grid, Picture, Price, productPath, reach, sectionPath, sectionsOf, Shelf, src, wide, type Product, type Props } from "./parts";
 
 const all = { href: "/shop", text: "Shop all" };
 const newest = (items: Product[]) => [...items].sort((a, b) => +b.createdAt - +a.createdAt);
@@ -88,7 +87,7 @@ function Glow(props: Props) {
                   <Picture {...props} p={p} className="aspect-square w-full rounded-[0.95rem]" />
                   <div className="flex items-end justify-between gap-1 px-1.5 pb-1 pt-2">
                     <div className="min-w-0"><a href={base + productPath(p)} className="block truncate text-[15px] font-medium after:absolute after:inset-0">{p.name}</a><Price shop={shop} p={{ ...p, wasPriceMinor: null }} className="text-[15px]" /></div>
-                    {p.stock !== 0 && <AddButton id={p.id} name={p.name} className="relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black text-white hover:bg-(--shop-strong)" />}
+                    {p.stock !== 0 && <Add p={p} base={base} className="relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black text-white hover:bg-(--shop-strong)" />}
                   </div>
                 </li>
               ))}
@@ -131,7 +130,7 @@ function Lounge(props: Props) {
               <h2 className="break-words text-4xl md:text-5xl">{star.name}</h2>
               <p className="mt-4 line-clamp-5 max-w-md whitespace-pre-line text-lg leading-snug text-(--muted)">{star.description}</p>
               <Price shop={shop} p={star} className="mt-5 font-display text-2xl font-bold" />
-              <div className="mt-6 flex flex-wrap gap-3">{star.stock !== 0 && <AddButton id={star.id} name={star.name} className="shop-btn">Add to bag</AddButton>}<a href={base + productPath(star)} className="shop-btn-quiet">See details</a></div>
+              <div className="mt-6 flex flex-wrap gap-3">{star.stock !== 0 && <Add p={star} base={base} className="shop-btn">Add to bag</Add>}<a href={base + productPath(star)} className="shop-btn-quiet">See details</a></div>
             </div>
           </div>
         </section>
@@ -161,7 +160,7 @@ function Gallery(props: Props) {
             <Price shop={shop} p={p} className="mt-3 text-lg" />
             {p.description && <p className="mt-4 line-clamp-4 max-w-md leading-snug text-white/80">{p.description}</p>}
             <div className="mt-auto flex items-center gap-6 pt-8 md:mt-0">
-              {p.stock !== 0 ? <AddButton id={p.id} name={p.name} className="shop-btn">Add to bag</AddButton> : <span>Sold out</span>}
+              {p.stock !== 0 ? <Add p={p} base={base} className="shop-btn">Add to bag</Add> : <span>Sold out</span>}
               <a href={base + productPath(p)} className="py-2 underline underline-offset-4">Details</a>
             </div>
           </div>
@@ -243,7 +242,7 @@ function Counter(props: Props) {
                 </div>
                 <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-[1rem]">
                   <Picture {...props} p={p} className="h-full w-full" /><Flag p={p} />
-                  {p.stock !== 0 && <AddButton id={p.id} name={p.name} className="absolute bottom-1.5 right-1.5 z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-black hover:bg-(--shop-strong) hover:text-white" />}
+                  {p.stock !== 0 && <Add p={p} base={base} className="absolute bottom-1.5 right-1.5 z-10 grid h-11 w-11 place-items-center rounded-full bg-white text-black hover:bg-(--shop-strong) hover:text-white" />}
                 </div>
               </li>
             ))}

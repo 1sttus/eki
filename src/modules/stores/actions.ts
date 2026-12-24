@@ -5,43 +5,18 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { asStore, type Tx } from "@/db/client";
 import { assets, productPhotos, products, storeProfiles, stores } from "@/db/schema";
-import { parseMoney } from "@/lib/money";
 import { requirePerson } from "@/modules/accounts/session";
 import { dropUnused, ImageProblem, prepareImage, readImage, saveImage } from "@/modules/media/images";
 import { isTemplate } from "@/modules/storefront/catalogue";
+import { attempt, fieldErrors, photo, text, values, type FormState } from "./form-state";
+import { readProductForm, writeProduct } from "./products";
 import { addPhoto, listPhotos, MAX_PHOTOS, settlePhotos } from "./photos";
 import * as service from "./service";
 import { slugProblem } from "./slug";
 import { compose } from "@/modules/studio/compose";
 import { isScene } from "@/modules/studio/scenes";
 
-export interface FormState {
-  error?: string;
-  fields?: Record<string, string>;
-  values?: Record<string, string>;
-  ok?: string;
-  id?: string;
-  photoId?: string;
-}
-
-const text = (max: number, tooLong: string) => z.string().trim().max(max, tooLong);
-const values = (form: FormData) =>
-  Object.fromEntries([...form].filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("$")));
-const fieldErrors = (error: z.ZodError) => Object.fromEntries(error.issues.map((i) => [String(i.path[0]), i.message]));
-const photo = (form: FormData, name: string) => {
-  const file = form.get(name);
-  return file instanceof File && file.size > 0 ? file : null;
-};
-
-/** Turns an expected problem into a message. Anything else is a real fault and is left to surface. */
-async function attempt(form: FormData, work: () => Promise<FormState | void>): Promise<FormState> {
-  try {
-    return (await work()) ?? {};
-  } catch (error) {
-    if (error instanceof service.StoreProblem || error instanceof ImageProblem) return { error: error.message, values: values(form) };
-    throw error;
-  }
-}
+export type { FormState };
 
 const advance = (tx: Tx, storeId: string, step: number) =>
   tx.update(stores).set({ setupStep: sql`greatest(${stores.setupStep}, ${step})`, updatedAt: sql`now()` }).where(eq(stores.id, storeId));
@@ -170,53 +145,19 @@ export async function saveLook(storeId: string, _: FormState, form: FormData): P
   return next(storeId, 6);
 }
 
-const product = z.object({
-  name: text(120, "Use 120 characters or fewer.").min(1, "Enter the product's name."),
-  description: text(1000, "Use 1,000 characters or fewer.").default(""),
-  price: z.string(),
-  was: z.string().default(""),
-  section: text(40, "Use 40 characters or fewer.").default("").transform((v) => v.replace(/\s+/g, " ")),
-  featured: z.literal("on").optional(),
-  stock: z.string().trim().regex(/^\d{0,7}$/, "Enter a whole number, or leave it empty."),
-});
-
 export async function saveProduct(storeId: string, productId: string | null, _: FormState, form: FormData): Promise<FormState> {
   const { person } = await service.requireStore(storeId, "products.edit");
-  const parsed = product.safeParse(values(form));
-  if (!parsed.success) return { fields: fieldErrors(parsed.error), values: values(form) };
   const file = photo(form, "photo");
   const state = await attempt(form, async () => {
     const image = file && (await prepareImage(file, "product"));
     return asStore(storeId, async (tx): Promise<FormState> => {
       const { store, country } = await service.readStore(tx);
-      const priceMinor = parseMoney(parsed.data.price, country.currencyDecimals);
-      if (priceMinor === null) return { fields: { price: "Enter a price in numbers, like 4500." }, values: values(form) };
-      const wasPriceMinor = parsed.data.was.trim() ? parseMoney(parsed.data.was, country.currencyDecimals) : null;
-      if (parsed.data.was.trim() && (wasPriceMinor === null || wasPriceMinor <= priceMinor))
-        return { fields: { was: "The old price must be higher than the price now." }, values: values(form) };
-      const row = {
-        name: parsed.data.name,
-        description: parsed.data.description,
-        priceMinor,
-        wasPriceMinor,
-        section: parsed.data.section,
-        featured: parsed.data.featured === "on",
-        stock: parsed.data.stock === "" ? null : Number(parsed.data.stock),
-      };
-      const id = productId ?? crypto.randomUUID();
-      if (productId) {
-        const changed = await tx
-          .update(products)
-          .set({ ...row, updatedAt: sql`now()` })
-          .where(and(eq(products.id, productId), isNull(products.deletedAt)))
-          .returning({ id: products.id });
-        if (!changed.length) throw new service.StoreProblem("That product no longer exists.");
-      } else {
-        await tx.insert(products).values({ id, storeId, currency: store.currency, ...row });
-      }
+      const read = readProductForm(values(form), country.currencyDecimals);
+      if ("fields" in read) return { fields: read.fields, values: values(form) };
+      const id = await writeProduct(tx, { storeId, personId: person.id, currency: store.currency }, productId, read.input);
       const photoId = image ? await addPhoto(tx, storeId, id, await saveImage(tx, storeId, "product", image)) : undefined;
-      await service.record(tx, storeId, person.id, productId ? "product.updated" : "product.added", { name: row.name });
-      return { ok: productId ? "Saved" : `Added ${row.name}.`, id, photoId };
+      await service.record(tx, storeId, person.id, productId ? "product.updated" : "product.added", { name: read.input.name });
+      return { ok: productId ? "Saved" : `Added ${read.input.name}.`, id, photoId };
     });
   });
   if (state.ok) revalidatePath("/", "layout");
@@ -353,7 +294,7 @@ export async function finishProducts(storeId: string) {
 }
 
 export async function setPublished(storeId: string, open: boolean): Promise<FormState> {
-  const { person } = await service.requireStore(storeId, "store.publish");
+  const { person } = await service.requireStore(storeId, open ? "store.publish" : "store.close");
   const missing = await asStore(storeId, async (tx) => {
     const current = await service.readStore(tx);
     const gaps = open ? service.missingForPublish(current) : [];

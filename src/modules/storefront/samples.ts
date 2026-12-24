@@ -28,6 +28,6 @@ const sets: Record<string, Row[]> = { beauty, home, crafts: craft };
 /** Goods that fill a shop's preview before it has products of its own. Never sent to visitors. */
 export const samplesFor = (category: string, currency: string, decimals: number): Product[] =>
   (sets[category] ?? [...home.slice(0, 2), ...beauty.slice(0, 2), ...craft.slice(2)]).map(([image, name, section, price, was, description], i) => ({
-    id: `5a3b1e0${i}-0000-4000-8000-000000000000`, name, section, description, currency, stock: null, featured: false, imageId: image.src,
+    id: `5a3b1e0${i}-0000-4000-8000-000000000000`, name, section, description, currency, stock: null, featured: false, imageId: image.src, tags: [], options: [], variants: [],
     priceMinor: price * 10 ** decimals, wasPriceMinor: was && was * 10 ** decimals, createdAt: new Date(2026, 0, 20 - i),
   }));

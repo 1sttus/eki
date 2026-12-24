@@ -6,7 +6,7 @@ A feature is marked done only when it works end to end and a test covers it.
 | --- | --- |
 | 1. Foundation | Live. Shop addresses wait for the wildcard certificate |
 | 2. Storefront engine | Built and tested |
-| 3. Business management and checkout | Not started |
+| 3. Business management and checkout | Built. Online payment waits for a Paystack account |
 | 4. Subscriptions | Not started |
 | 5. Marketplace, part one | Not started |
 | 6. Marketplace, part two | Not started |
@@ -48,13 +48,39 @@ Phases 1 to 5 make the first release.
 - Behaviour under heavy traffic
 
 **Known limits**
-- An order is a message to the seller. Nothing is recorded in EKI and no money is taken until checkout exists in Phase 3
-- Products have no sizes or colours to choose from yet. That is Phase 3
+- A shop with no delivery or payment set up still takes orders as messages. They are not recorded in EKI
 - A shop page shows up to 200 products
 - The studio takes 60 new photos a day for each shop, and works on one photo at a time on each server
-- Staff roles are enforced, but there is no screen to invite staff. That is Phase 3
 - Uploads are limited to 4 MB because Vercel refuses more than 4.5 MB. The browser shrinks larger photos first
 - Photos are stored in the database until object storage is set up
 - Clerk's test instance allows 100 accounts and shows a warning in the browser console. The live one does neither
-- There is no background worker yet. Nothing in Phase 1 needs one
+- There is no background worker. The database calls `/hooks/check` every ten minutes instead
 - Categories and countries are data, but have no administration screen
+
+## Phase 3: Business management and checkout
+
+**Works and tested**
+- Checkout without an account: delivery areas or collection, discount codes, bank transfer and pay on delivery. The server works out every total
+- Stock is held when an order is placed, so the last item sells once. Unpaid orders give it back
+- Orders from new to completed, with cancelling, recording refunds, invoices and receipts
+- An order page for the customer, reached by a private link
+- Products with sizes, colours or other choices, each with its own price and stock. Tags, hiding, and adding products from a spreadsheet
+- Stock, customers, discount codes, sales figures by date, and downloads
+- Staff invitations and five roles, following the agreed table
+- Settings for delivery, payment, hours, search results and notifications
+- Removing a customer's personal details while the sale stays
+
+**Written, but tested only against a stand-in**
+- Paystack: connecting a shop's bank account, paying, signed messages, late payments and refunds. No request has reached Paystack itself
+- Order emails through Resend. None has been sent
+
+**Before online payment opens**
+1. Test every step with a Paystack test key.
+2. Get Paystack's written answer on whose balance pays for a refund when a payment was split. Until `PAYSTACK_LIVE_CONFIRMED` is `yes`, a live key is ignored.
+3. Pay, deliver, settle and refund a real ₦100 order.
+
+**Not built**
+- Checking a seller's phone number before they take online payments
+- Moving sections around on the shop's home page, and choosing the menu
+- Customer accounts, flash sales and campaigns
+- Letting a customer download their own data without asking the shop

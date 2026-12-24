@@ -1,6 +1,6 @@
 import { Buy } from "./bag";
 import { Photos, Sort } from "./browse";
-import { Block, Grid, Icon, off, pick, Price, price, reach, sectionPath, sectionsOf, Shelf, src, wide, type Product, type Props } from "./parts";
+import { Block, Grid, Icon, off, pick, Price, price, range, reach, sectionPath, sectionsOf, Shelf, src, wide, type Product, type Props } from "./parts";
 
 export function Listing({ q, section, sort, ...props }: Props & { q: string; section: string; sort: string }) {
   const { shop, base } = props;
@@ -35,7 +35,8 @@ export function ProductPage({ product: p, photos, ...props }: Props & { product:
   const pictures = photos.length ? photos : p.imageId ? [p.imageId] : [];
   const others = shop.products.filter((o) => o.id !== p.id && o.stock !== 0);
   const near = [...others.filter((o) => p.section && o.section === p.section), ...others.filter((o) => !p.section || o.section !== p.section)].slice(0, 4);
-  const now = price(shop, p.priceMinor, p.currency);
+  const [low, high] = range(p);
+  const now = price(shop, low, p.currency);
   const detail = "border-t border-(--line) py-4 [&>summary]:cursor-pointer [&>summary]:font-display [&>summary]:text-lg [&>summary]:font-semibold";
   return (
     <main className={p.stock === 0 ? "" : "max-md:[&~footer]:pb-28"}>
@@ -46,10 +47,10 @@ export function ProductPage({ product: p, photos, ...props }: Props & { product:
           <h1 className="mt-1.5 break-words text-[clamp(1.9rem,4.5vw,3.1rem)]">{p.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Price shop={shop} p={p} className="font-display text-2xl font-semibold" />
-            {p.wasPriceMinor && <span className="rounded-full bg-(--shop) px-2.5 py-1 text-[15px] font-semibold leading-none text-(--shop-on)">{off(p)}% off</span>}
+            {p.wasPriceMinor && low === high && <span className="rounded-full bg-(--shop) px-2.5 py-1 text-[15px] font-semibold leading-none text-(--shop-on)">{off(p)}% off</span>}
           </div>
-          {p.stock !== null && p.stock > 0 && p.stock <= 5 && <p className="mt-2 font-medium">Only {p.stock} left</p>}
-          {p.stock === 0 ? <p className="mt-6 rounded-[min(var(--card-r),1rem)] bg-(--tile) px-4 py-3 font-semibold">Sold out</p> : <Buy id={p.id} stock={p.stock} price={now} />}
+          {!p.variants.length && p.stock !== null && p.stock > 0 && p.stock <= 5 && <p className="mt-2 font-medium">Only {p.stock} left</p>}
+          {p.stock === 0 ? <p className="mt-6 rounded-[min(var(--card-r),1rem)] bg-(--tile) px-4 py-3 font-semibold">Sold out</p> : <Buy id={p.id} stock={p.stock} price={low === high ? now : `From ${now}`} options={p.variants.length ? p.options : []} choices={p.variants.map((v) => ({ id: v.id, choices: v.choices, stock: v.stock, price: price(shop, v.priceMinor ?? p.priceMinor, p.currency) }))} />}
           {chat && <a href={`${chat}?text=${encodeURIComponent(`Hello ${shop.name}, I have a question about ${p.name} (${now}).`)}`} rel="noreferrer" className="shop-btn-quiet mt-5 w-full md:mt-3"><Icon name="chat" className="mr-2 h-5 w-5" />Ask about this on WhatsApp</a>}
           {p.description && <p className="mt-7 max-w-prose whitespace-pre-line leading-relaxed">{p.description}</p>}
           <div className="mt-7">

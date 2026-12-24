@@ -1,0 +1,217 @@
+import { createHmac, hkdfSync, randomBytes } from "node:crypto";
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
+import { asCheckout, asPublic, type Tx } from "@/db/client";
+import { countries, deliveryAreas, discounts, notices, orderEvents, orderLines, orders, payments, products, productVariants, refunds, storeDomains, storeProfiles, stores, storeSettings } from "@/db/schema";
+import { env } from "@/lib/env";
+import { formatMoney } from "@/lib/money";
+import { OutOfStock, returnStock, takeStock } from "./stock";
+import type { Method } from "./workflow";
+
+export class CheckoutProblem extends Error {}
+export const ONLINE_HOLD_MINUTES = 15;
+export const TRANSFER_HOLD_HOURS = 24;
+const MOST_LINES = 50;
+const MOST_ORDERS_AN_HOUR = 20;
+
+export interface Wanted { product: string; variant: string | null; quantity: number }
+export interface Quote {
+  lines: { productId: string; variantId: string | null; name: string; choices: string; priceMinor: number; quantity: number }[];
+  subtotalMinor: number; discountMinor: number; discountId: string | null; discountCode: string | null; deliveryMinor: number; totalMinor: number;
+}
+
+/** The shop an order is being placed in. Null once it closes. */
+export async function readShop(tx: Tx) {
+  const [row] = await tx
+    .select({
+      store: { id: stores.id, name: stores.name, template: stores.template, currency: stores.currency, publishedAt: stores.publishedAt, suspendedAt: stores.suspendedAt },
+      profile: { phone: storeProfiles.phone, email: storeProfiles.email, color: storeProfiles.color, returns: storeProfiles.returns },
+      country: getTableColumns(countries), settings: getTableColumns(storeSettings), slug: storeDomains.slug,
+    })
+    .from(stores)
+    .innerJoin(storeProfiles, eq(storeProfiles.storeId, stores.id))
+    .innerJoin(storeSettings, eq(storeSettings.storeId, stores.id))
+    .innerJoin(countries, eq(countries.code, stores.country))
+    .innerJoin(storeDomains, and(eq(storeDomains.storeId, stores.id), storeDomains.isPrimary));
+  return row ?? null;
+}
+export type Shop = NonNullable<Awaited<ReturnType<typeof readShop>>>;
+export const moneyIn = (country: Shop["country"], minor: number, currency: string) => formatMoney(minor, currency, country.currencyDecimals, country.locale);
+
+/** How a visitor can pay and receive an order. Everything here is already public. */
+export const checkoutOptions = (storeId: string) =>
+  asPublic(async (tx) => {
+    const [s] = await tx
+      .select({ pickup: storeSettings.pickup, pickupNote: storeSettings.pickupNote, transfer: storeSettings.payTransfer, delivery: storeSettings.payOnDelivery, online: storeSettings.payOnline })
+      .from(storeSettings).where(eq(storeSettings.storeId, storeId));
+    const areas = await tx.select({ id: deliveryAreas.id, name: deliveryAreas.name, feeMinor: deliveryAreas.feeMinor, note: deliveryAreas.note }).from(deliveryAreas)
+      .where(eq(deliveryAreas.storeId, storeId)).orderBy(asc(deliveryAreas.sort), asc(deliveryAreas.name));
+    const methods: Method[] = [...(s?.online && env.paystackKey ? (["paystack"] as const) : []), ...(s?.transfer ? (["transfer"] as const) : []), ...(s?.delivery ? (["delivery"] as const) : [])];
+    return { open: methods.length > 0 && (Boolean(s?.pickup) || areas.length > 0), methods, areas, pickup: s?.pickup ?? false, pickupNote: s?.pickupNote ?? "" };
+  });
+
+/** Works out what an order costs from the shop's own records. Nothing the browser says about price is used. */
+export async function priceOrder(tx: Tx, shop: Shop, wanted: Wanted[], area: string | null, code: string): Promise<Quote> {
+  const together = new Map<string, Wanted>();
+  for (const w of wanted) {
+    const key = `${w.product}.${w.variant ?? ""}`;
+    together.set(key, { ...w, quantity: w.quantity + (together.get(key)?.quantity ?? 0) });
+  }
+  const asked = [...together.values()];
+  if (!asked.length) throw new CheckoutProblem("Your bag is empty.");
+  if (asked.length > MOST_LINES) throw new CheckoutProblem(`An order can have up to ${MOST_LINES} different things.`);
+  const found = await tx.select().from(products).where(and(inArray(products.id, asked.map((w) => w.product)), isNull(products.deletedAt), eq(products.hidden, false)));
+  const variants = await tx.select().from(productVariants).where(and(inArray(productVariants.productId, asked.map((w) => w.product)), isNull(productVariants.removedAt)));
+  const lines = asked.map((w) => {
+    const p = found.find((x) => x.id === w.product);
+    if (!p) throw new CheckoutProblem("Something in your bag is no longer sold. Take it out and try again.");
+    const v = w.variant ? variants.find((x) => x.id === w.variant && x.productId === p.id) : undefined;
+    if (w.variant ? !v : variants.some((x) => x.productId === p.id)) throw new CheckoutProblem(`Choose your ${p.options.join(" and ").toLowerCase() || "option"} for ${p.name} again.`);
+    const stock = v ? v.stock : p.stock;
+    if (w.quantity > 99) throw new CheckoutProblem(`You can order up to 99 of ${p.name}.`);
+    if (stock !== null && w.quantity > stock) throw new CheckoutProblem(stock === 0 ? `${p.name} has just sold out. Take it out of your bag to go on.` : `Only ${stock} of ${p.name} left. Change the number in your bag to go on.`);
+    return { productId: p.id, variantId: v?.id ?? null, name: p.name, choices: v?.choices.join(", ") ?? "", priceMinor: v?.priceMinor ?? p.priceMinor, quantity: w.quantity };
+  });
+  const subtotalMinor = lines.reduce((sum, l) => sum + l.priceMinor * l.quantity, 0);
+
+  let deliveryMinor = 0;
+  if (area) {
+    const [found] = await tx.select().from(deliveryAreas).where(eq(deliveryAreas.id, area));
+    if (!found) throw new CheckoutProblem("Choose your delivery area again.");
+    deliveryMinor = found.feeMinor;
+  }
+  let discount: typeof discounts.$inferSelect | undefined;
+  const wantedCode = code.trim().toUpperCase();
+  if (wantedCode) {
+    [discount] = await tx.select().from(discounts).where(eq(discounts.code, wantedCode));
+    const now = Date.now();
+    if (!discount?.active || +discount.startsAt > now || (discount.endsAt && +discount.endsAt <= now)) throw new CheckoutProblem("That discount code is not valid.");
+    if (discount.maxUses !== null && discount.uses >= discount.maxUses) throw new CheckoutProblem("That discount code has been used up.");
+    if (subtotalMinor < discount.minMinor) throw new CheckoutProblem(`That code needs an order of ${moneyIn(shop.country, discount.minMinor, shop.store.currency)} or more.`);
+  }
+  const discountMinor = !discount ? 0 : discount.kind === "percent" ? Math.floor((subtotalMinor * discount.value) / 100) : Math.min(discount.value, subtotalMinor);
+  return { lines, subtotalMinor, discountMinor, discountId: discount?.id ?? null, discountCode: discount?.code ?? null, deliveryMinor, totalMinor: subtotalMinor - discountMinor + deliveryMinor };
+}
+
+const openShop = async (tx: Tx) => {
+  const shop = await readShop(tx);
+  if (!shop?.store.publishedAt || shop.store.suspendedAt) throw new CheckoutProblem("This shop is closed at the moment.");
+  return shop;
+};
+export const quoteOrder = (storeId: string, wanted: Wanted[], area: string | null, code: string) =>
+  asCheckout(storeId, "", async (tx) => priceOrder(tx, await openShop(tx), wanted, area, code));
+
+/** Tells one visitor from another without keeping their network address. */
+export const visitorCode = (address: string) =>
+  createHmac("sha256", Buffer.from(hkdfSync("sha256", env.twoStepSecret, "", "eki visitors", 32))).update(address).digest("base64url").slice(0, 22);
+
+export interface Placing {
+  storeId: string; attempt: string; wanted: Wanted[]; method: Method; pickup: boolean; area: string | null; address: string;
+  name: string; phone: string; email: string; note: string; code: string; expectedMinor: number; visitor: string | null;
+}
+export class PriceChanged extends Error { constructor(readonly quote: Quote) { super("Prices have changed since you opened this page. Check the new total, then place your order."); } }
+
+/** Records an order and takes its goods out of stock, all or nothing. Asking twice with one attempt gives the same order. */
+export async function placeOrder(input: Placing): Promise<{ key: string; again: boolean; reference: string | null }> {
+  const earlier = () => asCheckout(input.storeId, "", async (tx) => (await tx.execute<{ key: string | null }>(sql`select order_by_attempt(${input.storeId}, ${input.attempt}) as key`)).rows[0]?.key);
+  const before = await earlier();
+  if (before) return { key: before, again: true, reference: null };
+  const key = randomBytes(24).toString("base64url");
+  const id = crypto.randomUUID();
+  try {
+    return await asCheckout(input.storeId, key, async (tx) => {
+      const shop = await openShop(tx);
+      const { settings: s, store, country } = shop;
+      if (!{ paystack: s.payOnline && Boolean(env.paystackKey), transfer: s.payTransfer, delivery: s.payOnDelivery }[input.method]) throw new CheckoutProblem("Choose another way to pay.");
+      if (input.pickup ? !s.pickup : !input.area) throw new CheckoutProblem("Choose how you want to get your order.");
+      if (input.visitor) {
+        const [recent] = (await tx.execute<{ n: number }>(sql`select recent_orders_from(${store.id}, ${input.visitor}) as n`)).rows;
+        if (recent!.n >= MOST_ORDERS_AN_HOUR) throw new CheckoutProblem("Too many orders from this connection. Try again in an hour, or message the shop.");
+      }
+      const area = input.pickup ? null : input.area;
+      const quote = await priceOrder(tx, shop, input.wanted, area, input.code);
+      if (quote.totalMinor !== input.expectedMinor) throw new PriceChanged(quote);
+      const [place] = area ? await tx.select({ name: deliveryAreas.name }).from(deliveryAreas).where(eq(deliveryAreas.id, area)) : [];
+      const free = quote.totalMinor === 0;
+      const online = input.method === "paystack" && !free;
+      const { lines, ...amounts } = quote;
+      const holdUntil = free || input.method === "delivery" ? null : online ? sql`now() + make_interval(mins => ${ONLINE_HOLD_MINUTES})` : sql`now() + make_interval(hours => ${TRANSFER_HOLD_HOURS})`;
+      const [order] = await tx.insert(orders).values({
+        id, storeId: store.id, key, attempt: input.attempt, status: online ? "waiting" : "new", payment: free ? "paid" : "unpaid", method: input.method,
+        name: input.name, phone: input.phone, email: input.email, pickup: input.pickup, area: place?.name ?? "", address: input.pickup ? "" : input.address, note: input.note,
+        currency: store.currency, ...amounts, holdUntil: holdUntil as never, paidAt: free ? (sql`now()` as never) : null, visitor: input.visitor,
+      }).returning({ number: orders.number });
+      await tx.insert(orderLines).values(lines.map((l) => ({ ...l, storeId: store.id, orderId: id })));
+      await takeStock(tx, store.id, id, lines);
+      if (quote.discountId) {
+        const used = await tx.update(discounts).set({ uses: sql`${discounts.uses} + 1` })
+          .where(and(eq(discounts.id, quote.discountId), sql`(${discounts.maxUses} is null or ${discounts.uses} < ${discounts.maxUses})`));
+        if (!used.rowCount) throw new CheckoutProblem("That discount code has been used up.");
+      }
+      await tx.insert(orderEvents).values({ storeId: store.id, orderId: id, what: "placed" });
+      const reference = online ? `eki-${id}` : null;
+      if (reference) await tx.insert(payments).values({ id: crypto.randomUUID(), storeId: store.id, orderId: id, provider: "paystack", reference, amountMinor: quote.totalMinor, currency: store.currency });
+      else await tx.insert(notices).values({ storeId: store.id, kind: "order", text: `Order ${order!.number} from ${input.name}, ${moneyIn(country, quote.totalMinor, store.currency)}`, orderId: id });
+      return { key, again: false, reference };
+    });
+  } catch (error) {
+    if (error instanceof OutOfStock) throw new CheckoutProblem(`${error.message} Someone else may have just bought it.`);
+    // Two taps at the same moment. The database keeps the first.
+    if ((error as { cause?: { constraint?: string } }).cause?.constraint === "orders_store_id_attempt_key") {
+      const first = await earlier();
+      if (first) return { key: first, again: true, reference: null };
+    }
+    throw error;
+  }
+}
+
+export const shopOfOrder = async (key: string) =>
+  (await asCheckout("", "", (tx) => tx.execute<{ id: string | null }>(sql`select order_shop(${key}) as id`))).rows[0]?.id ?? null;
+
+/** One order as its customer sees it, found by the key in their link. */
+export const orderForCustomer = (storeId: string, key: string) =>
+  asCheckout(storeId, key, async (tx) => {
+    const [order] = await tx.select().from(orders);
+    const shop = order && (await readShop(tx));
+    if (!order || !shop) return null;
+    return {
+      order, shop,
+      lines: await tx.select().from(orderLines),
+      events: await tx.select({ id: orderEvents.id, at: orderEvents.at, what: orderEvents.what }).from(orderEvents).orderBy(asc(orderEvents.id)),
+      payment: (await tx.select().from(payments).orderBy(desc(payments.createdAt)).limit(1))[0] ?? null,
+      refunds: await tx.select({ amountMinor: refunds.amountMinor, status: refunds.status }).from(refunds),
+    };
+  });
+
+/** Puts an unpaid order's goods back on the shelf. Used when its time runs out, and when a customer changes their mind. */
+export async function release(tx: Tx, order: typeof orders.$inferSelect, status: "expired" | "cancelled", reason = "", { restock = true, actorId = null }: { restock?: boolean; actorId?: string | null } = {}) {
+  if (order.holding && restock) await returnStock(tx, order.storeId, order.id, await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)), actorId);
+  if (order.discountId) await tx.update(discounts).set({ uses: sql`greatest(${discounts.uses} - 1, 0)` }).where(eq(discounts.id, order.discountId));
+  await tx.update(orders).set({ status, holding: false, holdUntil: null, closedAt: sql`now()`, cancelReason: reason }).where(eq(orders.id, order.id));
+  await tx.insert(orderEvents).values({ storeId: order.storeId, orderId: order.id, what: status, note: reason, actorId });
+}
+
+export const expireOrder = (storeId: string, key: string) =>
+  asCheckout(storeId, key, async (tx) => {
+    const [order] = await tx.select().from(orders).for("update");
+    if (order?.holdUntil && +order.holdUntil < Date.now() && order.payment === "unpaid" && (order.status === "waiting" || order.status === "new")) await release(tx, order, "expired");
+  });
+
+export const cancelByCustomer = (storeId: string, key: string) =>
+  asCheckout(storeId, key, async (tx) => {
+    const [order] = await tx.select().from(orders).for("update");
+    if (!order || order.payment !== "unpaid" || (order.status !== "waiting" && order.status !== "new")) return false;
+    await release(tx, order, "cancelled", "Cancelled by the customer");
+    if (order.status === "new") await tx.insert(notices).values({ storeId, kind: "order", text: `${order.name} cancelled order ${order.number}`, orderId: order.id });
+    return true;
+  });
+
+/** The customer says a transfer is on its way. The goods stay held until the shop has looked. */
+export const claimTransfer = (storeId: string, key: string) =>
+  asCheckout(storeId, key, async (tx) => {
+    const [order] = await tx.select().from(orders).for("update");
+    if (!order || order.method !== "transfer" || order.payment !== "unpaid" || !["new", "accepted", "preparing", "ready"].includes(order.status)) return false;
+    await tx.update(orders).set({ payment: "claimed", holdUntil: null }).where(eq(orders.id, order.id));
+    await tx.insert(orderEvents).values({ storeId, orderId: order.id, what: "claimed" });
+    await tx.insert(notices).values({ storeId, kind: "payment", text: `${order.name} says they have paid for order ${order.number}. Check your bank, then confirm it.`, orderId: order.id });
+    return true;
+  });

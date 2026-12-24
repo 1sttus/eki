@@ -4,7 +4,7 @@ EKI runs on Vercel for now and moves to Render later. The domain's DNS stays in 
 
 ## 1. Database
 
-EKI's database is the Supabase project `eki` in Frankfurt. Every file in `migrations` up to 0009 is applied there.
+EKI's database is the Supabase project `eki` in Frankfurt. Every file in `migrations` up to 0010 is applied there.
 
 - **EKI uses Supabase as plain PostgreSQL.** Sign-in is Clerk, and Supabase's web API is shut out of every table. Leave it that way.
 - **Connect through the shared pooler.** In Supabase, choose Connect and copy the string. Port 5432 (session mode) suits a server that stays on, and is required for `npm run db:migrate`. Port 6543 (transaction mode) suits serverless hosting.
@@ -50,9 +50,17 @@ Before launch, in [Clerk](https://dashboard.clerk.com) with EKI and Production c
 2. In Attack protection, turn on bot sign-up protection.
 3. Copy the live secret key (`sk_live_`) into Vercel as `CLERK_SECRET_KEY`, then redeploy.
 
-Clerk emails the codes from eki.space. No other email service is needed until EKI sends order emails in Phase 3.
+Clerk emails the codes from eki.space. Order emails need Resend. See step 5.
 
-## 5. Check before inviting anyone
+## 5. Payments, order emails and the regular check
+
+Everything here is off until its setting exists. Bank transfer and pay on delivery need none of it.
+
+- **Paystack:** put the secret key in Vercel as `PAYSTACK_SECRET_KEY`. In Paystack's API settings, set the webhook to `https://eki.space/hooks/paystack`. If Paystack shows a separate webhook secret, add it as `PAYSTACK_WEBHOOK_SECRET`. A live key also needs `PAYSTACK_LIVE_CONFIRMED=yes`. Set that only after the steps in progress.md.
+- **Resend:** verify eki.space in Resend, then add `RESEND_API_KEY` and, if wanted, `MAIL_FROM`.
+- **The regular check:** Supabase calls `https://eki.space/hooks/check` every ten minutes, using `pg_cron` and `pg_net`. The job is named `eki-check`.
+
+## 6. Check before inviting anyone
 
 - Sign up with a real address and enter the emailed code.
 - Open a test shop and visit it from a phone.
@@ -61,7 +69,7 @@ Clerk emails the codes from eki.space. No other email service is needed until EK
 - Run `npm run admin:grant -- your@email` with the owner's `DATABASE_URL`, then sign in at `admin.eki.space` and turn on two-step sign-in.
 - Turn on database backups and restore one into a spare database.
 
-## 6. Moving to Render later
+## 7. Moving to Render later
 
 Before the move, change `render.yaml` to use Supabase: it still describes a database on Render. Use port 5432 in `DATABASE_URL`.
 

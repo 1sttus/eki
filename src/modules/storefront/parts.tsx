@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
 import { Tile } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
+import type { Hours } from "@/db/schema";
 import { AddButton } from "./bag";
 
 export interface Product {
   id: string; name: string; description: string; priceMinor: number; wasPriceMinor: number | null; currency: string;
   stock: number | null; imageId: string | null; section: string; featured: boolean; createdAt: Date;
+  tags: string[]; options: string[]; variants: Variant[];
 }
+/** One way a product comes, like Size M in Blue. A missing price means the product's own. */
+export interface Variant { id: string; choices: string[]; priceMinor: number | null; stock: number | null }
 export interface ShopView {
   id: string;
   name: string;
@@ -14,6 +18,7 @@ export interface ShopView {
   profile: {
     headline: string; description: string; phone: string; email: string; address: string; city: string; region: string; color: string;
     logoId: string | null; coverId: string | null; announcement: string; delivery: string; returns: string; instagram: string;
+    hours: Hours | null;
   };
   country: { currencyDecimals: number; locale: string; dialCode: string };
   products: Product[];
@@ -35,14 +40,14 @@ export const sectionsOf = (products: Pick<Product, "section">[]) => [...new Set(
 
 export function pick(products: Product[], { q, section, sort }: { q: string; section: string; sort: string }) {
   const words = plain(q).split(/\s+/).filter(Boolean);
-  const found = products.filter((p) => (!section || p.section === section) && words.every((w) => plain(`${p.name} ${p.section} ${p.description}`).includes(w)));
+  const found = products.filter((p) => (!section || p.section === section) && words.every((w) => plain(`${p.name} ${p.section} ${p.tags.join(" ")} ${p.description}`).includes(w)));
   if (sort === "low") return found.sort((a, b) => a.priceMinor - b.priceMinor);
   if (sort === "high") return found.sort((a, b) => b.priceMinor - a.priceMinor);
   if (sort === "new") return found.sort((a, b) => +b.createdAt - +a.createdAt);
   return found.sort((a, b) => Number(b.featured) - Number(a.featured));
 }
 
-/** Links that reach the seller. Checkout arrives in a later phase, so an order is a message with the details filled in. */
+/** Links that reach the seller. */
 export function reach(shop: ShopView) {
   const tel = shop.profile.phone.replace(/[^\d+]/g, "");
   const chat = tel.startsWith("+") ? tel.slice(1) : tel.startsWith("0") ? shop.country.dialCode.slice(1) + tel.slice(1) : tel;
@@ -67,7 +72,15 @@ export function Picture({ shop, media, p, className, first }: Props & { p: Produ
 export const Mark = ({ shop, media, className }: Props & { className: string }) =>
   shop.profile.logoId ? <img src={src(media, shop.profile.logoId)} alt="" className={`${className} shrink-0 object-contain`} /> : null;
 
+/** The lowest and highest price a product comes at. */
+export function range(p: Product): [number, number] {
+  const all = p.variants.length ? p.variants.map((v) => v.priceMinor ?? p.priceMinor) : [p.priceMinor];
+  return [Math.min(...all), Math.max(...all)];
+}
 export function Price({ shop, p, className = "" }: { shop: ShopView; p: Product; className?: string }) {
+  const [low, high] = range(p);
+  if (low !== high) return <p className={`tabular-nums ${className}`}>From {price(shop, low, p.currency)}</p>;
+  p = { ...p, priceMinor: low, wasPriceMinor: p.wasPriceMinor && p.wasPriceMinor > low ? p.wasPriceMinor : null };
   return (
     <p className={`flex flex-wrap items-baseline gap-x-2 tabular-nums ${className}`}>
       <span>{price(shop, p.priceMinor, p.currency)}</span>
@@ -77,9 +90,17 @@ export function Price({ shop, p, className = "" }: { shop: ShopView; p: Product;
 }
 
 export function Flag({ p }: { p: Product }) {
-  const text = p.stock === 0 ? "Sold out" : p.wasPriceMinor ? `${off(p)}% off` : "";
+  const text = p.stock === 0 ? "Sold out" : p.wasPriceMinor && range(p)[0] === range(p)[1] ? `${off(p)}% off` : "";
   return text ? <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[13px] font-semibold leading-none ${p.stock === 0 ? "bg-white text-black" : "bg-(--shop) text-(--shop-on)"}`}>{text}</span> : null;
 }
+
+/** Adds a product to the bag, or opens it first when there is a size or colour to choose. */
+export const Add = ({ p, base, className, children }: { p: Product; base: string; className: string; children?: ReactNode }) =>
+  p.variants.length ? (
+    <a href={base + productPath(p)} aria-label={`Choose ${p.options.join(" and ").toLowerCase()} for ${p.name}`} className={className}>
+      {children ? `Choose ${p.options.join(" and ").toLowerCase()}` : <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}
+    </a>
+  ) : <AddButton id={p.id} name={p.name} className={className}>{children}</AddButton>;
 
 /** One product in a grid. The whole card opens the product; the round button adds it to the bag. */
 export function Card(props: Props & { p: Product; ratio?: string; first?: boolean; big?: boolean }) {
@@ -89,7 +110,7 @@ export function Card(props: Props & { p: Product; ratio?: string; first?: boolea
       <div className={`relative overflow-hidden rounded-(--card-r) bg-(--tile) ${ratio}`}>
         <Picture {...props} first={first} className="h-full w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
         <Flag p={p} />
-        {p.stock !== 0 && <AddButton id={p.id} name={p.name} className="absolute bottom-2.5 right-2.5 z-10 grid h-11 w-11 place-items-center rounded-full bg-(--ink) text-(--page) hover:bg-(--shop-strong) hover:text-white" />}
+        {p.stock !== 0 && <Add p={p} base={base} className="absolute bottom-2.5 right-2.5 z-10 grid h-11 w-11 place-items-center rounded-full bg-(--ink) text-(--page) hover:bg-(--shop-strong) hover:text-white" />}
       </div>
       <div className="px-0.5 pt-3">
         <h3 className={`line-clamp-2 break-words !font-medium !leading-snug !tracking-normal ${big ? "text-xl" : "text-[15px] sm:text-base"}`}>

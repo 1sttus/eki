@@ -2,8 +2,11 @@
 import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { asAdmin, asPerson, asPublic, asStore, asAuth, type Tx } from "@/db/client";
-import { assets, auditLog, productPhotos, products, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
+import { asAdmin, asCheckout, asPerson, asPublic, asStore, asAuth, type Tx } from "@/db/client";
+import { assets, auditLog, customers, deliveryAreas, discounts, notices, orderEvents, orderLines, orders, payments, productPhotos, products, productVariants, refunds, stockMoves, storeInvites, storeSettings, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
+import { placeOrder } from "@/modules/orders/checkout";
+import { confirmMoney, writeRefund } from "@/modules/orders/manage";
+import { invite } from "@/modules/stores/team";
 import { createStore, listMyStores, memberRole, setSlug, slugIsFree } from "@/modules/stores/service";
 
 const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -11,6 +14,8 @@ const tag = crypto.randomUUID().slice(0, 8);
 let a: { person: string; store: string };
 let b: { person: string; store: string };
 const productB = crypto.randomUUID();
+const sizedB = crypto.randomUUID();
+let orderB: { key: string; id: string };
 const assetB = crypto.randomUUID();
 const photoB = crypto.randomUUID();
 /** The seller's own photo and the cut-out, kept behind a studio version. Neither is for visitors. */
@@ -35,11 +40,26 @@ beforeAll(async () => {
       await tx.insert(assets).values({ id, storeId: b.store, kind, mime: "image/webp", width: 1, height: 1, bytes: Buffer.from("y") });
     await tx.insert(productPhotos).values({ id: photoB, storeId: b.store, productId: productB, assetId: assetB, originalId: behind.original, cutoutId: behind.cutout, scene: "tint" });
     await setSlug(tx, b.store, b.person, `bayo-${tag}`);
+    await tx.insert(products).values({ id: sizedB, storeId: b.store, name: "Secret soup", description: "", priceMinor: 100, currency: "NGN", options: ["Size"] });
+    await tx.insert(productVariants).values({ id: crypto.randomUUID(), storeId: b.store, productId: sizedB, choices: ["Big"], stock: 5 });
+    await tx.insert(deliveryAreas).values({ id: crypto.randomUUID(), storeId: b.store, name: "Ikeja", feeMinor: 0 });
+    await tx.insert(discounts).values({ id: crypto.randomUUID(), storeId: b.store, code: "SECRET", kind: "percent", value: 10 });
+    await tx.update(products).set({ stock: 9 }).where(eq(products.id, productB));
+    await tx.update(storeSettings).set({ pickup: true, payTransfer: true, bankName: "Test Bank", bankAccountNumber: "0123456789", bankAccountName: "Bayo" });
+    await tx.update(stores).set({ publishedAt: sql`now()` });
   });
+  // One paid and partly refunded order, so every table has something in it to steal.
+  const placed = await placeOrder({ storeId: b.store, attempt: crypto.randomUUID(), wanted: [{ product: productB, variant: null, quantity: 1 }], method: "transfer", pickup: true, area: null, address: "", name: "Private Person", phone: "08031234567", email: "", note: "", code: "", expectedMinor: 100, visitor: null });
+  orderB = { key: placed.key, id: (await owner.query("select id from orders where key = $1", [placed.key])).rows[0].id };
+  const who = { storeId: b.store, personId: b.person, role: "owner" as const };
+  await confirmMoney(who, orderB.id);
+  await writeRefund(who, orderB.id, 50, "test");
+  await invite(b.store, b.person, "new@example.com", "order_manager");
+  await asStore(b.store, (tx) => tx.update(stores).set({ publishedAt: null }));
 });
 afterAll(() => owner.end());
 
-const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog };
+const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog, storeSettings, productVariants, customers, deliveryAreas, discounts, orders, orderLines, orderEvents, stockMoves, payments, refunds, notices, storeInvites };
 
 describe("one shop against another", () => {
   test.each(Object.entries(tenantTables))("reads only its own %s", async (_, table) => {
@@ -78,6 +98,41 @@ describe("one shop against another", () => {
     const slug = `race-${tag}`;
     const results = await Promise.allSettled([a, b].map((s) => asStore(s.store, (tx) => setSlug(tx, s.store, s.person, slug))));
     expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+});
+
+describe("orders and customers", () => {
+  test("every table that belongs to a shop is in the list above", async () => {
+    const { rows } = await owner.query(`select distinct table_name from information_schema.columns where table_schema = 'public' and column_name = 'store_id' and table_name in (select tablename from pg_tables where schemaname = 'public') order by 1`);
+    const listed = Object.keys(tenantTables).map((n) => n.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
+    expect(rows.map((r) => r.table_name).filter((n) => !listed.includes(n))).toEqual([]);
+  });
+  test("a customer's key opens that order and nothing else", async () => {
+    const see = (store: string, key: string) => asCheckout(store, key, async (tx) => [(await tx.select().from(orders)).length, (await tx.select().from(orderLines)).length, (await tx.select().from(payments)).length]);
+    expect(await see(b.store, orderB.key)).toEqual([1, 1, 1]);
+    expect(await see(b.store, "")).toEqual([0, 0, 0]);
+    expect(await see(b.store, "x".repeat(32))).toEqual([0, 0, 0]);
+    expect(await see(a.store, orderB.key)).toEqual([0, 0, 0]);
+  });
+  test("the checkout cannot read customers, the team or invitations, or change a price", async () => {
+    for (const table of [customers, storeInvites, storeMembers]) await refused(asCheckout(b.store, orderB.key, (tx) => tx.select().from(table)), /permission denied/);
+    await refused(asCheckout(b.store, orderB.key, (tx) => tx.update(products).set({ priceMinor: 1 })), /permission denied/);
+    await refused(asCheckout(b.store, orderB.key, (tx) => tx.update(orders).set({ totalMinor: 1 })), /permission denied/);
+  });
+  test("a shop cannot make up an order or change what one cost", async () => {
+    await refused(asStore(b.store, (tx) => tx.update(orders).set({ totalMinor: 1 })), /permission denied/);
+    await refused(asStore(b.store, (tx) => tx.delete(orders)), /permission denied/);
+    await refused(asStore(b.store, (tx) => tx.update(orderEvents).set({ what: "x" })), /permission denied/);
+    await refused(asStore(b.store, (tx) => tx.update(payments).set({ amountMinor: 1 })), /permission denied/);
+  });
+  test("visitors cannot read orders, customers or bank details", async () => {
+    for (const table of [orders, orderLines, customers, payments, discounts, notices]) await refused(asPublic((tx) => tx.select().from(table)), /permission denied/);
+    await refused(asPublic((tx) => tx.select({ x: storeSettings.bankAccountNumber }).from(storeSettings)), /permission denied/);
+  });
+  test("one shop cannot move or refund another shop's order", async () => {
+    const thief = { storeId: a.store, personId: a.person, role: "owner" as const };
+    await expect(confirmMoney(thief, orderB.id)).rejects.toThrow(/could not be found/);
+    await expect(writeRefund(thief, orderB.id, 10, "")).rejects.toThrow(/could not be found/);
   });
 });
 

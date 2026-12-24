@@ -2,8 +2,9 @@ import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { asPerson, asStore, type Tx } from "@/db/client";
-import { auditLog, categories, countries, products, storeDomains, storeMembers, storeProfiles, stores } from "@/db/schema";
+import { auditLog, categories, countries, products, productVariants, storeDomains, storeMembers, storeProfiles, stores } from "@/db/schema";
 import { requirePerson } from "@/modules/accounts/session";
+import { withVariants } from "@/modules/storefront/service";
 import { can, type Permission } from "./permissions";
 import { slugProblem } from "./slug";
 
@@ -77,6 +78,7 @@ export async function createStore(personId: string, input: { category: string; c
     await tx.execute(sql`insert into stores (id, name, category, country, currency, template, created_by)
       values (${id}, ${input.name.trim().slice(0, 60)}, ${category.key}, ${country.code}, ${country.currency}, ${category.suggestedTemplate}, ${personId})`);
     await tx.execute(sql`insert into store_profiles (store_id) values (${id})`);
+    await tx.execute(sql`insert into store_settings (store_id) values (${id})`);
     await tx.insert(storeMembers).values({ storeId: id, userId: personId, role: "owner" });
     await record(tx, id, personId, "store.created", { category: category.key, country: country.code });
   });
@@ -128,5 +130,7 @@ export function missingForPublish({ store, profile, slug }: Awaited<ReturnType<t
   return missing;
 }
 
-export const listProducts = (tx: Tx) =>
-  tx.select().from(products).where(isNull(products.deletedAt)).orderBy(asc(products.createdAt)).limit(500);
+export async function listProducts(tx: Tx) {
+  const items = await tx.select().from(products).where(isNull(products.deletedAt)).orderBy(asc(products.createdAt)).limit(1000);
+  return withVariants(items, await tx.select().from(productVariants).where(isNull(productVariants.removedAt)).orderBy(asc(productVariants.sort)));
+}

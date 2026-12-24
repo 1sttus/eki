@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Tile } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 
-interface Item { id: string; name: string; priceMinor: number; currency: string; stock: number | null; imageId: string | null }
+interface Item { id: string; name: string; priceMinor: number; currency: string; stock: number | null; imageId: string | null; hidden: boolean; variants: { choices: string[] }[] }
 
-export function ProductList({ storeId, products, country }: { storeId: string; products: Item[]; country: { currencyDecimals: number; locale: string } }) {
+export function ProductList({ storeId, products, country, edit = true }: { edit?: boolean; storeId: string; products: Item[]; country: { currencyDecimals: number; locale: string } }) {
   if (!products.length) return null;
   return (
     <ul className="mb-8 divide-y-2 divide-line border-y-2 border-line">
@@ -13,9 +13,9 @@ export function ProductList({ storeId, products, country }: { storeId: string; p
           {p.imageId ? <img src={`/stores/${storeId}/media/${p.imageId}`} alt="" className="h-14 w-14 rounded-md object-cover" /> : <Tile name={p.name} className="h-14 w-14 rounded-md" />}
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{p.name}</p>
-            <p className="text-soft">{formatMoney(p.priceMinor, p.currency, country.currencyDecimals, country.locale)}{p.stock !== null && `, ${p.stock} in stock`}</p>
+            <p className="text-soft">{formatMoney(p.priceMinor, p.currency, country.currencyDecimals, country.locale)}{p.stock !== null && (p.stock ? `, ${p.stock} in stock` : ", sold out")}{p.variants.length > 0 && `, ${p.variants.length} choices`}{p.hidden && <strong className="text-ink">, hidden</strong>}</p>
           </div>
-          <Link className="link py-2" href={`/stores/${storeId}/products/${p.id}`} aria-label={`Edit ${p.name}`}>Edit</Link>
+          {edit && <Link className="link py-2" href={`/stores/${storeId}/products/${p.id}`} aria-label={`Edit ${p.name}`}>Edit</Link>}
         </li>
       ))}
     </ul>

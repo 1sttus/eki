@@ -16,6 +16,10 @@ const names: Record<string, string> = {
   "store.reinstated": "Reinstated the shop", "address.set": "Set the address", "details.updated": "Changed business details", "template.set": "Changed the design",
   "look.updated": "Changed the look", "logo.set": "Uploaded a logo", "category.set": "Changed the category", "product.added": "Added a product",
   "product.updated": "Changed a product", "product.deleted": "Deleted a product", "admin.granted": "Made someone an administrator",
+  "order.moved": "Moved an order on", "order.paid": "Confirmed a payment", "order.cancelled": "Cancelled an order", "order.refunded": "Refunded an order",
+  "stock.set": "Changed stock", "products.imported": "Added products from a spreadsheet", "customer.updated": "Changed a customer's details", "customer.forgotten": "Removed a customer's details",
+  "discount.added": "Made a discount code", "discount.on": "Turned on a discount code", "discount.off": "Turned off a discount code", "data.downloaded": "Downloaded records",
+  "team.invited": "Invited someone", "team.joined": "Joined the team", "team.role": "Changed someone's role", "team.removed": "Removed someone from the team", "settings.updated": "Changed settings",
 };
 export const ActivityTable = ({ rows, shops = true }: { rows: Awaited<ReturnType<typeof activity>>; shops?: boolean }) =>
   rows.length ? (

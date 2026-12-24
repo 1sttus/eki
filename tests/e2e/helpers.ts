@@ -12,9 +12,9 @@ export const password = `ukwu ${unique()} ${unique()}`;
 export const address = (name: string) => `${name}-${unique()}+clerk_test@example.com`;
 export const emailCode = "424242";
 
-export async function signUp(page: Page, name: string, email: string, shop = "") {
+export async function signUp(page: Page, name: string, email: string, shop = "", query = shop ? `?shop=${encodeURIComponent(shop)}` : "") {
   await setupClerkTestingToken({ page });
-  await page.goto(url("app", `/sign-up${shop ? `?shop=${encodeURIComponent(shop)}` : ""}`));
+  await page.goto(url("app", `/sign-up${query}`));
   await page.getByLabel("Your name").fill(name);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Phone number").fill("08031234567");

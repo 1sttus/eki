@@ -16,7 +16,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   await requireStore(id, "store.view");
   const { current, own } = await asStore(id, async (tx) => ({ current: await readStore(tx), own: await listProducts(tx) }));
   const { store, profile, country } = current;
-  const products = own.length ? own : samplesFor(store.category, store.currency, country.currencyDecimals);
+  const shownGoods = own.filter((p) => !p.hidden);
+  const products = own.length ? shownGoods : samplesFor(store.category, store.currency, country.currencyDecimals);
   const view = await readView(path, query, products, async (product) => (own.length ? (await asStore(id, (tx) => listPhotos(tx, product))).map((p) => p.assetId) : []));
   if (!view) notFound();
 

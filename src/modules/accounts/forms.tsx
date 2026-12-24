@@ -97,11 +97,11 @@ function SendAgain({ send, disabled }: { send: Step; disabled: boolean }) {
   return <p><button type="button" className="link" disabled={disabled} onClick={() => void again()}>Send a new code</button> {note && <span role="status">{note}</span>}</p>;
 }
 
-export function SignUpForm({ shop }: { shop: string }) {
+export function SignUpForm({ shop, join }: { shop: string; join: string | null }) {
   const { signUp } = useSignUp();
   const { off, busy, setBusy, error, run } = useSubmit();
   // Spaces as "+", the way Clerk's test mode writes them. It rewrites any other form while loading, which cancels a save in progress.
-  const next = shop ? `/new?${new URLSearchParams({ shop })}` : "/new";
+  const next = join ? join : shop ? `/new?${new URLSearchParams({ shop })}` : "/new";
 
   // Clerk remembers a half-finished sign-up, so a refresh comes back to the code.
   if (signUp.status === "missing_requirements" && signUp.emailAddress && signUp.unverifiedFields.includes("email_address") && !signUp.missingFields.length)
@@ -142,17 +142,18 @@ export function SignUpForm({ shop }: { shop: string }) {
         {/* Clerk draws its bot check here when it needs one. */}
         <div id="clerk-captcha" />
         <button className="btn w-full" disabled={off}>{busy ? "Creating account" : "Create account"}</button>
-        <p>Already have one? <Link className="link" href="/sign-in">Sign in</Link></p>
+        <p>Already have one? <Link className="link" href={`/sign-in${carry(join)}`}>Sign in</Link></p>
       </form>
     </AuthFrame>
   );
 }
 
-export function SignInForm({ signUp }: { signUp: boolean }) {
+const carry = (join: string | null) => (join ? `?join=${join.slice(6)}` : "");
+export function SignInForm({ signUp, join = null }: { signUp: boolean; join?: string | null }) {
   const { signIn } = useSignIn();
   const { off, busy, setBusy, error, setError, run } = useSubmit();
   const [code, setCode] = useState(false);
-  const finish = () => signIn.finalize(goTo("/"));
+  const finish = () => signIn.finalize(goTo(join ?? "/"));
 
   if (code)
     return (
@@ -184,7 +185,7 @@ export function SignInForm({ signUp }: { signUp: boolean }) {
       <button className="btn w-full" disabled={off}>{busy ? "Signing in" : "Sign in"}</button>
       {signUp && (
         <div className="flex flex-wrap justify-between gap-3">
-          <Link className="link" href="/sign-up">Create an account</Link>
+          <Link className="link" href={`/sign-up${carry(join)}`}>Create an account</Link>
           <Link className="link" href="/forgot-password">Forgot password</Link>
         </div>
       )}

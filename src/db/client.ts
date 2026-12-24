@@ -44,13 +44,14 @@ export async function asAuth<T>(work: (db: pg.PoolClient) => Promise<T>): Promis
 }
 
 export type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
-type Role = "eki_account" | "eki_tenant" | "eki_public" | "eki_admin";
+type Role = "eki_account" | "eki_tenant" | "eki_public" | "eki_admin" | "eki_checkout";
+type Setting = "app.store_id" | "app.user_id" | "app.order_key";
 
-function as<T>(role: Role, setting: "app.store_id" | "app.user_id" | null, value: string, work: (tx: Tx) => Promise<T>) {
+function as<T>(role: Role, settings: Partial<Record<Setting, string>>, work: (tx: Tx) => Promise<T>) {
   return db().transaction(async (tx) => {
-    // "local" ends both with the transaction, so a pooled connection never carries them over.
+    // "local" ends these with the transaction, so a pooled connection never carries them over.
     await tx.execute(sql`select set_config('role', ${role}, true)`);
-    if (setting) await tx.execute(sql`select set_config(${setting}, ${value}, true)`);
+    for (const [name, value] of Object.entries(settings)) await tx.execute(sql`select set_config(${name}, ${value}, true)`);
     return work(tx);
   });
 }
@@ -59,8 +60,10 @@ function as<T>(role: Role, setting: "app.store_id" | "app.user_id" | null, value
  * Work on one shop's data. The database hides every other shop's rows.
  * Call requireStore() first: this trusts that the person belongs to the shop.
  */
-export const asStore = <T>(storeId: string, work: (tx: Tx) => Promise<T>) => as("eki_tenant", "app.store_id", storeId, work);
-export const asPerson = <T>(userId: string, work: (tx: Tx) => Promise<T>) => as("eki_account", "app.user_id", userId, work);
-export const asPublic = <T>(work: (tx: Tx) => Promise<T>) => as("eki_public", null, "", work);
+export const asStore = <T>(storeId: string, work: (tx: Tx) => Promise<T>) => as("eki_tenant", { "app.store_id": storeId }, work);
+export const asPerson = <T>(userId: string, work: (tx: Tx) => Promise<T>) => as("eki_account", { "app.user_id": userId }, work);
+export const asPublic = <T>(work: (tx: Tx) => Promise<T>) => as("eki_public", {}, work);
 /** Call requireAdmin() first. */
-export const asAdmin = <T>(work: (tx: Tx) => Promise<T>) => as("eki_admin", null, "", work);
+export const asAdmin = <T>(work: (tx: Tx) => Promise<T>) => as("eki_admin", {}, work);
+/** Placing or following one order. The key is the secret in the customer's link, and no other order can be read. */
+export const asCheckout = <T>(storeId: string, orderKey: string, work: (tx: Tx) => Promise<T>) => as("eki_checkout", { "app.store_id": storeId, "app.order_key": orderKey }, work);
