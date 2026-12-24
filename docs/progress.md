@@ -4,7 +4,7 @@ A feature is marked done only when it works end to end and a test covers it.
 
 | Phase | State |
 | --- | --- |
-| 1. Foundation | Built and tested locally. Not online yet |
+| 1. Foundation | Built and tested. Landing page live at eki.space. Sign-in waits for Clerk's live key |
 | 2. Storefront engine | Not started |
 | 3. Business management and checkout | Not started |
 | 4. Subscriptions | Not started |
@@ -27,17 +27,20 @@ Phases 1 to 5 make the first release.
 - Keeping shops apart, at the page, database and key level
 - Administration: totals, search, suspend and reinstate, activity log, compulsory two-step sign-in with backup codes
 
+**Live and checked:** the app runs on Vercel in Frankfurt, reaches the Supabase database, and serves eki.space over HTTPS.
+
 **Not tested**
 - An email landing in a real inbox. The tests use Clerk's test addresses, which send nothing
-- The app talking to Supabase. The database is set up there and passed the shop separation checks, but the app has only run against a local PostgreSQL
-- Clerk's live version, its DNS records, its bot check and its lock after repeated tries
-- Hosting (no host is chosen), the live domain and its certificates
+- Signing up on the live site, which needs Clerk's live secret key in Vercel
+- Shop addresses on the live site, which need a wildcard certificate. See step 3 in deployment.md
+- Clerk's bot check and its lock after repeated tries
 - Behaviour under heavy traffic
 
 **Known limits**
 - Shops show products but cannot take orders. That is Phase 3
 - Staff roles are enforced, but there is no screen to invite staff. That is Phase 3
 - Three of the six planned designs exist. The rest come in Phase 2
+- Uploads are limited to 4 MB because Vercel refuses more than 4.5 MB. The browser shrinks larger photos first
 - Photos are stored in the database until object storage is set up
 - Clerk's test instance allows 100 accounts and shows a warning in the browser console. The live one does neither
 - There is no background worker yet. Nothing in Phase 1 needs one
