@@ -11,7 +11,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
     <>
       <header className="bg-ink text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-7 gap-y-3 px-5 py-4">
-          <Logo />
+          <Logo light />
           <nav className="flex gap-6 font-semibold"><Link href="/shops">Shops</Link><Link href="/people">People</Link><Link href="/activity">Activity</Link></nav>
           <div className="ml-auto [&_button]:text-white"><SignOut /></div>
         </div>

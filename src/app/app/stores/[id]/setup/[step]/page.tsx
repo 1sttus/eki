@@ -39,7 +39,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
     case 3:
       return <SetupFrame {...frame} title="Claim your address" lead="Put it on your WhatsApp, your receipts and your shop sign."><AddressForm id={id} base={env.baseDomain.replace(/:\d+$/, "")} shopName={store.name} current={slug} open={done} cta={cta} /></SetupFrame>;
     case 4:
-      return <SetupFrame {...frame} title="Choose a design" lead="Switch any time. Your products and details stay as they are."><TemplateForm id={id} chosen={store.template} color={profile.color} cta={cta} /></SetupFrame>;
+      return <SetupFrame {...frame} title="Choose a design" lead="Switch any time. Your products and details stay as they are. The pictures show sample goods."><TemplateForm id={id} chosen={store.template} cta={cta} /></SetupFrame>;
     case 5:
       return <SetupFrame {...frame} title="Make it yours" lead="Upload your logo and we will suggest a colour from it."><LookForm id={id} initial={profile} logoId={profile.logoId} shopName={store.name} cta={cta} /></SetupFrame>;
     case 6:

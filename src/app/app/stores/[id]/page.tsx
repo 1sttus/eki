@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { asStore } from "@/db/client";
-import { Notice, Weave } from "@/components/ui";
+import { Notice } from "@/components/ui";
+import { shopColors } from "@/lib/color";
 import { env } from "@/lib/env";
 import { urlFor } from "@/lib/hosts";
 import { can } from "@/modules/stores/permissions";
@@ -37,11 +38,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <Link className="link" href="/">All shops</Link>
       {(saved || (opened && live)) && <div className="mt-5"><Notice tone="good">{opened ? "Your shop is open. Share the address below." : "Saved"}</Notice></div>}
       {store.suspendedAt && <div className="mt-5"><Notice tone="bad">EKI has suspended this shop, so customers cannot see it. Reason: {store.suspendedReason}</Notice></div>}
-      <section className="mt-5 overflow-hidden rounded-lg border-2 border-ink">
-        <Weave color={profile.color} className="h-20 md:h-28" />
+      <section className="mt-5 overflow-hidden rounded-lg bg-sheet">
+        <h1 className="break-words px-5 pb-5 pt-16 text-[clamp(2.25rem,9vw,4rem)] leading-none md:px-7 md:pt-24" style={{ background: profile.color, color: shopColors(profile.color).onColor }}>{store.name || "Unnamed shop"}</h1>
         <div className="p-5 md:p-7">
-          <h1 className="break-words text-4xl">{store.name || "Unnamed shop"}</h1>
-          {live ? <a className="link mt-2 inline-block break-all text-lg" href={address!}>{address!.replace(/^https?:\/\//, "")}</a> : <p className="mt-2 text-lg text-soft">{store.suspendedAt ? "Suspended" : "Not open to customers yet"}</p>}
+          {live ? <a className="link inline-block break-all text-lg" href={address!}>{address!.replace(/^https?:\/\//, "")}</a> : <p className="text-lg text-soft">{store.suspendedAt ? "Suspended" : "Not open to customers yet"}</p>}
           {!live && !store.suspendedAt && (
             <div className="mt-5 flex flex-wrap items-start gap-3">
               {missing.length ? <Link className="btn" href={`/stores/${id}/setup/${missing[0]!.step}`}>{missing[0]!.text}</Link> : can(role, "store.publish") && <PublishForm id={id} open label="Open my shop" />}
@@ -50,11 +50,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           )}
         </div>
       </section>
-      <ul className="mt-8 divide-y-2 divide-line border-y-2 border-line">
+      <ul className="mt-6 divide-y divide-line">
         {rows.map(([title, detail, href]) => (
           <li key={title}>
-            <Link href={href} className="flex min-h-16 flex-col justify-center py-3 hover:bg-sheet sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-              <span className="font-display text-xl font-semibold">{title}</span><span className="min-w-0 break-words text-soft">{detail}</span>
+            <Link href={href} className="flex min-h-16 flex-col justify-center rounded-md px-3 py-3 hover:bg-sheet sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+              <span className="font-display text-lg font-medium">{title}</span><span className="min-w-0 break-words text-soft">{detail}</span>
             </Link>
           </li>
         ))}

@@ -24,7 +24,7 @@ export function shopColors(color: string) {
   let strong = color;
   while (contrast(strong, "#FFFFFF") < 4.6) strong = toHex(parseHex(strong).map((v) => v * 0.92));
   const tint = toHex(parseHex(color).map((v) => v + (255 - v) * 0.9));
-  return { color, strong, tint, onColor: contrast(color, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#12163A" };
+  return { color, strong, tint, onColor: contrast(color, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#0E1240" };
 }
 
 /** The most used strong colour in raw RGB pixels, or null for a grey or black and white image. */

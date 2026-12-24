@@ -23,7 +23,7 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 | --- | --- |
 | `accounts` | The link to Clerk, EKI's record of each person, administrators' two-step sign-in |
 | `stores` | Shops, addresses, roles, setup steps, products |
-| `storefront` | What visitors see, and the three designs |
+| `storefront` | What visitors see, and the six designs |
 | `media` | Photo checks, resizing and storage |
 | `administration` | Platform staff tools |
 

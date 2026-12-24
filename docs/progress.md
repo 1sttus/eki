@@ -22,7 +22,7 @@ Phases 1 to 5 make the first release.
 - Accounts through Clerk: sign-up, email confirmation by code, sign-in, an extra code on a new device, sign-out, password reset. Tested against Clerk's real test instance
 - Setup in eight steps (the account, then seven steps for the shop) that saves progress and can be resumed
 - Shop addresses: live availability check, reserved names, and a 90-day redirect after a change
-- Three designs, logo upload with a suggested colour, and basic products with photos
+- Six designs (Glow, Lounge, Gallery, Atelier, Counter, Aisle), logo upload with a suggested colour, and basic products with photos
 - Public shop pages, preview, opening and closing a shop
 - Keeping shops apart, at the page, database and key level
 - Administration: totals, search, suspend and reinstate, activity log, compulsory two-step sign-in with backup codes
@@ -39,7 +39,8 @@ Phases 1 to 5 make the first release.
 **Known limits**
 - Shops show products but cannot take orders. That is Phase 3
 - Staff roles are enforced, but there is no screen to invite staff. That is Phase 3
-- Three of the six planned designs exist. The rest come in Phase 2
+- The visual editor and separate cover photos come in Phase 2. Glow opens on the first product photo until then
+- Order buttons open WhatsApp (or email) with the product and price written in. Nothing is recorded in EKI until checkout exists in Phase 3
 - Uploads are limited to 4 MB because Vercel refuses more than 4.5 MB. The browser shrinks larger photos first
 - Photos are stored in the database until object storage is set up
 - Clerk's test instance allows 100 accounts and shows a warning in the browser console. The live one does neither

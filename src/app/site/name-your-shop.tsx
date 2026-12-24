@@ -1,41 +1,32 @@
 "use client";
 import { useState } from "react";
-import { Weave } from "@/components/ui";
 import { suggestSlug } from "@/modules/stores/slug";
+import stall from "./stall.webp";
 
-const dyes = ["#1D2FB8", "#0B7043", "#B3186D", "#C2410C", "#6D28B8", "#0E6E8C"];
-const dyeFor = (slug: string) => dyes[[...slug].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % dyes.length]!;
-
+/** The opening: a market stall whose sign carries whatever name the visitor types. */
 export function NameYourShop({ base, signUp }: { base: string; signUp: string }) {
   const [name, setName] = useState("");
   const slug = suggestSlug(name);
+  const sign = name.trim() || "Your shop";
   return (
-    <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-8 md:grid-cols-[1.1fr_1fr] md:pb-24 md:pt-14">
-      <div>
-        <h1 className="text-[clamp(2.75rem,9vw,5.25rem)] font-extrabold leading-[0.95] tracking-[-0.03em]">Put your shop where the world can find it</h1>
-        <p className="mt-6 max-w-md text-xl text-soft">Name it, dress it in your colours and share one address with every customer.</p>
-        <form action={signUp} className="mt-8 max-w-md">
-          <label htmlFor="shop" className="mb-1.5 block font-semibold">What is your shop called?</label>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <input id="shop" name="shop" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="organization" placeholder="Mama Tega Fabrics" className="input" />
-            <button className="btn shrink-0">Open your shop</button>
-          </div>
-        </form>
-      </div>
-      <div className="relative mx-auto w-full max-w-md pt-16" aria-hidden>
-        {[22, 58].map((left) => (
-          <div key={left} className="absolute top-0 h-20 w-[20%] rounded-t-full border-[10px] border-b-0 border-ink" style={{ left: `${left}%` }} />
-        ))}
-        <div className="relative">
-          <Weave color={slug ? dyeFor(slug) : undefined} scale={1.35} className="aspect-[5/4] w-full rounded-lg rounded-t-sm" />
-          <div className="absolute inset-x-0 top-0 h-3 rounded-t-sm bg-ink" />
-          <div key={slug ? "named" : "empty"} className="swing absolute left-1/2 top-3 -ml-[42%] w-[84%]">
-            <div className="mx-auto h-10 w-0.5 bg-ink" />
-            <div className="rounded-md bg-white px-5 pb-5 pt-3 shadow-[0_6px_0_#12163a]">
-              <div className="mx-auto mb-3 h-3 w-3 rounded-full bg-ink" />
-              <p className="truncate font-display text-2xl font-bold">{name.trim() || "Your shop"}</p>
-              <p className="break-all text-lg text-soft">{slug || "your-shop"}.{base}</p>
+    <section className="relative mx-2.5 overflow-hidden rounded-[1.75rem] text-white md:mx-4 md:rounded-[2.5rem]" style={{ background: "linear-gradient(#1626cc, #2336ff 38%, #7d97ff)" }}>
+      <div className="mx-auto grid max-w-7xl grid-cols-1 lg:min-h-[min(48rem,calc(100svh-6.5rem))] lg:gap-4 lg:pl-10 lg:grid-cols-[35.5rem_minmax(0,1fr)]">
+        <div className="px-5 pt-9 md:px-10 md:pt-14 lg:self-center lg:px-0 lg:pb-28 lg:pt-10">
+          <h1 className="text-[clamp(2.5rem,10.5vw,4.6rem)] leading-[0.98] tracking-[-0.045em]">Put your shop where the world can find it</h1>
+          <form action={signUp} className="mt-7 max-w-lg">
+            <label htmlFor="shop" className="mb-2 block text-lg">What is your shop called?</label>
+            <div className="flex flex-col gap-2 rounded-[1.75rem] bg-white p-1.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-mango sm:flex-row sm:rounded-full">
+              <input id="shop" name="shop" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="organization" placeholder="Mama Tega Fabrics" className="min-h-12 w-full min-w-0 flex-1 rounded-full px-5 text-lg text-ink placeholder:text-soft focus:outline-none" />
+              <button className="btn-dark shrink-0">Open your shop</button>
             </div>
+          </form>
+        </div>
+        <div className="relative mx-auto w-full max-w-[52rem] self-end [container-type:inline-size]" aria-hidden>
+          <div className="absolute bottom-0 left-1/2 h-[15.4%] w-[300vw] -translate-x-1/2 bg-gradient-to-b from-[#e4e9ff] to-[#c3ceff]" />
+          <img src={stall.src} width={stall.width} height={stall.height} alt="" className="relative block h-auto w-full [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_95.5%,transparent)]" fetchPriority="high" />
+          <div className="absolute flex flex-col items-center justify-center text-center text-ink" style={{ left: "22%", top: "9.9%", width: "56%", height: "15.9%" }}>
+            <p className="max-w-full truncate px-[1cqw] font-semibold leading-[1.15] tracking-[-0.035em]" style={{ fontSize: `${Math.max(2.9, Math.min(6.4, 84 / sign.length))}cqw` }}>{sign}</p>
+            <p className="max-w-full truncate px-[1cqw] leading-tight text-cobalt" style={{ fontSize: `${Math.max(1.9, Math.min(2.7, 82 / (slug.length + base.length + 1)))}cqw` }}>{slug || "your-shop"}.{base}</p>
           </div>
         </div>
       </div>

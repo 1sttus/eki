@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Logo, Weave } from "@/components/ui";
+import { Logo } from "@/components/ui";
 import { SignOut } from "@/modules/accounts/forms";
 
 const steps = ["What you sell", "Your business", "Address", "Design", "Your look", "Products", "Open"];
 
-/** During first setup the woven strip grows with each step. Later the same pages work as settings. */
+/** During first setup a bar in the shop's colour grows with each step. Later the same pages work as settings. */
 export function SetupFrame({ step, title, lead, storeId, done, color, children }: { step: number; title: string; lead: string; storeId?: string; done?: boolean; color?: string; children: ReactNode }) {
   return (
     <>
@@ -14,9 +14,9 @@ export function SetupFrame({ step, title, lead, storeId, done, color, children }
         {storeId ? <Link className="link" href={done ? `/stores/${storeId}` : "/"}>{done ? "Back to shop" : "Finish later"}</Link> : <SignOut />}
       </header>
       {!done && (
-        <div className="bg-sheet" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={7} aria-valuenow={step} aria-valuetext={`Step ${step} of 7, ${steps[step - 1]}`}>
-          <div style={{ width: `${(step / 7) * 100}%` }}><Weave color={color} scale={0.5} className="h-5" /></div>
-        </div>
+        <div className="mx-auto max-w-2xl px-5"><div className="h-3 overflow-hidden rounded-full bg-sheet" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={7} aria-valuenow={step} aria-valuetext={`Step ${step} of 7, ${steps[step - 1]}`}>
+          <div className="h-full rounded-full bg-coral" style={{ width: `${(step / 7) * 100}%`, ...(color && { background: color }) }} />
+        </div></div>
       )}
       <main className="mx-auto max-w-2xl px-5 py-8 md:py-12">
         {!done && (

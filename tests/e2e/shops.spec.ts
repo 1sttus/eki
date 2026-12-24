@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, openShop, password, photo, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
 
 test("two people open shops, stay apart, and an administrator can suspend one", async ({ page: ada, browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   const id = unique();
   const people = { ada: address("ada"), bayo: address("bayo") };
   const problems: string[] = [];
@@ -79,6 +79,22 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(ada.getByText("Saved")).toBeVisible();
   await visitor.goto(url(`ada-${id}`));
   await expect(visitor).toHaveURL(url(`new-${id}`));
+
+  // Every design shows the same shop, and an order opens WhatsApp with the product and price written in.
+  for (const design of ["Glow", "Lounge", "Gallery", "Atelier"]) {
+    await ada.goto(url("app", `/stores/${shopA}/setup/4`));
+    await ada.getByText(design, { exact: true }).click();
+    await ada.getByRole("button", { name: "Save changes" }).click();
+    await expect(ada.getByText("Saved")).toBeVisible();
+    await visitor.goto(url(`new-${id}`));
+    await expect(visitor.getByRole("heading", { name: "Ankara gown" })).toBeVisible();
+    await expect(visitor.getByText("₦12,500").first()).toBeVisible();
+    if (design === "Atelier") continue;
+    const order = new URL((await visitor.getByRole("link", { name: "Order Ankara gown" }).getAttribute("href"))!);
+    expect(order.origin + order.pathname, design).toBe("https://wa.me/2348031234567");
+    expect(order.searchParams.get("text")).toBe("Hello Ada Fabrics, I would like to order: Ankara gown (₦12,500).");
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${design} scrolls sideways`).toBeLessThanOrEqual(0);
+  }
 
   // Administration: closed to others, needs two-step sign-in, can suspend.
   const office = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, isMobile: false })).newPage();

@@ -1,9 +1,10 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { Field, Notice, Weave } from "@/components/ui";
+import { Field, Notice } from "@/components/ui";
 import { Submit } from "@/components/submit";
-import { contrast } from "@/lib/color";
+import { contrast, shopColors } from "@/lib/color";
 import { templates } from "@/modules/storefront/catalogue";
+import { previews } from "@/modules/storefront/previews";
 import { checkAddress, saveAddress, saveBusiness, saveCategory, saveLook, saveTemplate, setPublished, startStore, uploadLogo, type FormState } from "@/modules/stores/actions";
 import { suggestSlug } from "@/modules/stores/slug";
 import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
@@ -14,8 +15,8 @@ const Problem = ({ state }: { state: FormState }) => (state.error ? <Notice tone
 
 function Choice({ name, value, label, checked }: { name: string; value: string; label: string; checked?: boolean }) {
   return (
-    <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-md border-2 border-line px-4 py-2 font-semibold hover:border-ink has-checked:border-indigo has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-indigo">
-      <input type="radio" name={name} value={value} defaultChecked={checked} required className="h-5 w-5 accent-indigo" />
+    <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-md border-2 border-line px-4 py-2 font-semibold hover:border-ink has-checked:border-cobalt has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-cobalt">
+      <input type="radio" name={name} value={value} defaultChecked={checked} required className="h-5 w-5 accent-cobalt" />
       {label}
     </label>
   );
@@ -95,7 +96,7 @@ export function AddressForm({ id, base, shopName, current, open, cta }: { id: st
       <Problem state={state} />
       <div>
         <label htmlFor="slug" className="mb-1.5 block font-semibold">Your shop&apos;s address</label>
-        <div className="flex items-stretch rounded-md border-2 border-line focus-within:border-indigo">
+        <div className="flex items-stretch rounded-md border-2 border-line focus-within:border-cobalt">
           <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, "-"))} className="min-h-14 min-w-0 flex-1 rounded-l-md px-3.5 text-right font-display text-xl font-semibold focus:outline-none" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} required aria-describedby="slug-status" />
           <span className="flex items-center rounded-r-md bg-sheet px-3.5 font-display text-xl text-soft">.{base}</span>
         </div>
@@ -109,30 +110,18 @@ export function AddressForm({ id, base, shopName, current, open, cta }: { id: st
   );
 }
 
-/** A small drawing of each layout, in the shop's colour. */
-function Sketch({ layout, color }: { layout: string; color: string }) {
-  const block = <Weave color={color} scale={0.35} className="h-full w-full" />;
-  return (
-    <div aria-hidden className="h-44 overflow-hidden border-b-2 border-line bg-white p-3">
-      {layout === "atelier" && <div className="flex h-full flex-col gap-2"><div className="h-24">{block}</div><div className="h-3 w-2/3 bg-ink" /><div className="grid flex-1 grid-cols-[2fr_1fr] gap-2"><div>{block}</div><div className="mt-3">{block}</div></div></div>}
-      {layout === "counter" && <div className="space-y-2.5"><div className="h-9">{block}</div>{[70, 48, 62, 55, 40].map((w) => <div key={w} className="flex items-end gap-2"><div className="h-2.5 bg-ink" style={{ width: `${w}%` }} /><div className="flex-1 border-b-2 border-dotted border-soft" /><div className="h-2.5 w-7" style={{ background: color }} /></div>)}</div>}
-      {layout === "aisle" && <div className="space-y-2"><div className="h-4" style={{ background: color }} /><div className="grid grid-cols-3 gap-2">{Array.from({ length: 6 }, (_, i) => <div key={i}><div className="h-10">{block}</div><div className="mt-1 h-1.5 w-3/4 bg-ink" /></div>)}</div></div>}
-    </div>
-  );
-}
-
-export function TemplateForm({ id, chosen, color, cta }: { id: string; chosen: string; color: string; cta: string }) {
+export function TemplateForm({ id, chosen, cta }: { id: string; chosen: string; cta: string }) {
   const [state, action] = useActionState(saveTemplate.bind(null, id), none);
   return (
     <form action={action} className="space-y-6">
       <Problem state={state} />
-      <fieldset className="grid gap-4 sm:grid-cols-3">
+      <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <legend className="sr-only">Design</legend>
         {templates.map((t) => (
-          <label key={t.key} className="cursor-pointer overflow-hidden rounded-lg border-2 border-line hover:border-ink has-checked:border-indigo has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-indigo">
-            <Sketch layout={t.key} color={color} />
-            <span className="block p-4">
-              <span className="flex items-center gap-2.5 font-display text-xl font-bold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-indigo" />{t.name}</span>
+          <label key={t.key} className="cursor-pointer overflow-hidden rounded-lg border-2 border-line hover:border-ink has-checked:border-cobalt has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-cobalt">
+            <img src={previews[t.key].src} width={previews[t.key].width} height={previews[t.key].height} alt="" className="block aspect-[4/5] w-full border-b-2 border-line object-cover object-top" />
+            <span className="block p-3 sm:p-4">
+              <span className="flex items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-cobalt" />{t.name}</span>
               <span className="mt-1.5 block text-[15px] leading-snug text-soft">{t.text}</span>
             </span>
           </label>
@@ -170,10 +159,9 @@ export function LookForm({ id, initial, logoId, shopName, cta }: { id: string; i
     <form action={action} className="space-y-7">
       <Problem state={state} />
       <div className="overflow-hidden rounded-lg border-2 border-line">
-        <Weave color={color} className="h-24" />
-        <div className="flex items-center gap-4 p-4">
-          {logo && <img src={`/stores/${id}/media/${logo}`} alt="Your logo" className="h-14 w-14 rounded-md object-contain" />}
-          <p className="min-w-0 truncate font-display text-2xl font-bold">{shopName}</p>
+        <div className="flex min-h-32 items-end gap-4 p-5" style={{ background: color, color: shopColors(color).onColor }}>
+          {logo && <img src={`/stores/${id}/media/${logo}`} alt="Your logo" className="h-14 w-14 rounded-md bg-white object-contain p-1" />}
+          <p className="min-w-0 truncate font-display text-3xl font-semibold">{shopName}</p>
         </div>
       </div>
       <div>
