@@ -4,7 +4,7 @@ None of this has been done yet. Each step names what to check.
 
 ## 1. Domain
 
-Confirm that eki.store is registered in your Hostinger account and shows as active.
+Confirm that eki.space is registered in your Hostinger account and shows as active.
 
 ## 2. Hosting
 
@@ -16,7 +16,7 @@ The first deploy creates database roles. If it stops with "permission denied to 
 
 ## 3. Connect the domain
 
-In Render, open the service's Settings, then Custom Domains, and add `eki.store` and `*.eki.store`. Render shows the exact values for your service. In Hostinger's DNS editor for eki.store, delete the parking `A`, `AAAA` and `www` records, then add:
+In Render, open the service's Settings, then Custom Domains, and add `eki.space` and `*.eki.space`. Render shows the exact values for your service. In Hostinger's DNS editor for eki.space, delete the parking `A`, `AAAA` and `www` records, then add:
 
 | Type | Name | Value |
 | --- | --- | --- |
@@ -31,13 +31,13 @@ Then choose Verify in Render. Keep any `MX` and `TXT` records you use for email.
 
 The EKI app in Clerk has a test instance only. Creating the live one needs a domain you own, and it cannot be undone.
 
-1. In [Clerk](https://dashboard.clerk.com), open EKI, choose Development at the top, then Create production instance. Copy the development settings and enter `eki.store`.
+1. In [Clerk](https://dashboard.clerk.com), open EKI, choose Development at the top, then Create production instance. Copy the development settings and enter `eki.space`.
 2. Open Domains. Clerk lists its own `CNAME` records, usually five. Add them in Hostinger **as well as** the four above. They do not clash with `*`, because an exact name wins.
 3. In Domains, turn on Allowed subdomains and list only `app` and `admin`. Without this, any shop address may call sign-in.
 4. In Attack protection, turn on bot sign-up protection.
 5. Copy the two live keys (`pk_live_`, `sk_live_`) into Render, then deploy again.
 
-Clerk emails the codes from eki.store. No other email service is needed until EKI sends order emails in Phase 3.
+Clerk emails the codes from eki.space. No other email service is needed until EKI sends order emails in Phase 3.
 
 ## 5. Check before inviting anyone
 
@@ -45,5 +45,5 @@ Clerk emails the codes from eki.store. No other email service is needed until EK
 - Open a test shop and visit it from a phone.
 - Enter a wrong password ten times on a spare account. Clerk should lock it for an hour.
 - Check that the code arrives in Gmail and Yahoo, not in spam.
-- In Render's Shell, run `npm run admin:grant -- your@email`, then sign in at `admin.eki.store` and turn on two-step sign-in.
+- In Render's Shell, run `npm run admin:grant -- your@email`, then sign in at `admin.eki.space` and turn on two-step sign-in.
 - Turn on database backups and restore one into a spare database.

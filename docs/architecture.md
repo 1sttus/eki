@@ -8,10 +8,10 @@ One Next.js application and one PostgreSQL database.
 
 | Host | Folder |
 | --- | --- |
-| `eki.store` | `src/app/site` |
-| `app.eki.store` | `src/app/app` |
-| `admin.eki.store` | `src/app/admin` |
-| `<shop>.eki.store` | `src/app/shop/[slug]` |
+| `eki.space` | `src/app/site` |
+| `app.eki.space` | `src/app/app` |
+| `admin.eki.space` | `src/app/admin` |
+| `<shop>.eki.space` | `src/app/shop/[slug]` |
 
 The base domain is the `BASE_DOMAIN` setting. The database stores only the shop's part of the address, so the domain can change without touching data.
 

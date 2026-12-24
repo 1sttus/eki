@@ -1,5 +1,5 @@
 # Hosting on Render. Create it from the Render dashboard: New, Blueprint, then choose this repository.
-# Add eki.store and *.eki.store as custom domains afterwards. See docs/deployment.md.
+# Add eki.space and *.eki.space as custom domains afterwards. See docs/deployment.md.
 services:
   - type: web
     name: eki
@@ -15,7 +15,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: BASE_DOMAIN
-        value: eki.store
+        value: eki.space
       - key: DATABASE_URL
         fromDatabase: { name: eki-db, property: connectionString }
       - key: APP_DB_PASSWORD

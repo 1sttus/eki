@@ -7,22 +7,22 @@ import { slugProblem, suggestSlug } from "@/modules/stores/slug";
 
 describe("hosts", () => {
   test.each([
-    ["eki.store", { kind: "marketplace" }],
-    ["EKI.store", { kind: "marketplace" }],
-    ["www.eki.store", { kind: "www" }],
-    ["app.eki.store", { kind: "app" }],
-    ["admin.eki.store", { kind: "admin" }],
-    ["tega.eki.store", { kind: "shop", slug: "tega" }],
-    ["admin.tega.eki.store", { kind: "unknown" }],
-    ["evil-eki.store", { kind: "unknown" }],
-    ["eki.store.evil.com", { kind: "unknown" }],
-    ["eki.store:444", { kind: "unknown" }],
-    ["-x-.eki.store", { kind: "unknown" }],
+    ["eki.space", { kind: "marketplace" }],
+    ["EKI.space", { kind: "marketplace" }],
+    ["www.eki.space", { kind: "www" }],
+    ["app.eki.space", { kind: "app" }],
+    ["admin.eki.space", { kind: "admin" }],
+    ["tega.eki.space", { kind: "shop", slug: "tega" }],
+    ["admin.tega.eki.space", { kind: "unknown" }],
+    ["evil-eki.space", { kind: "unknown" }],
+    ["eki.space.evil.com", { kind: "unknown" }],
+    ["eki.space:444", { kind: "unknown" }],
+    ["-x-.eki.space", { kind: "unknown" }],
     ["", { kind: "unknown" }],
     [null, { kind: "unknown" }],
-  ])("%s", (host, expected) => expect(resolveHost(host, "eki.store")).toEqual(expected));
+  ])("%s", (host, expected) => expect(resolveHost(host, "eki.space")).toEqual(expected));
   test("addresses use https except on a local machine", () => {
-    expect(urlFor("eki.store", "tega")).toBe("https://tega.eki.store/");
+    expect(urlFor("eki.space", "tega")).toBe("https://tega.eki.space/");
     expect(urlFor("localhost:3000", "app", "/new")).toBe("http://app.localhost:3000/new");
   });
 });
