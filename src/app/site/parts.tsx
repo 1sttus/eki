@@ -21,7 +21,7 @@ export function Market({ search, q = "", children }: { search?: boolean; q?: str
         )}
         <nav aria-label="EKI" className="-mr-2 ml-auto flex items-center">
           <a className={`${link} max-sm:hidden`} href="/shops">Shops</a>
-          <a className={link} href="/sell">Sell on EKI</a>
+          <a className="mx-1 whitespace-nowrap rounded-full bg-cobalt px-4 py-2.5 font-medium text-white hover:bg-cobalt-deep" href="/sell">Open a free shop</a>
           <a className={link} href={appUrl()}><span className="sm:hidden">Account</span><span className="max-sm:hidden">Your account</span></a>
         </nav>
       </header>
@@ -30,7 +30,7 @@ export function Market({ search, q = "", children }: { search?: boolean; q?: str
         <div className={`${page} flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-line py-9 text-soft`}>
           <Logo className="h-8" />
           <p className="mr-auto">Your market. Your world.</p>
-          {[["/shops", "Shops"], ["/sell", "Sell on EKI"], [appUrl(), "Your orders"], ["/credits", "Photo credits"]].map(([href, text]) => <a key={href} href={href} className="py-1 underline-offset-4 hover:underline">{text}</a>)}
+          {[["/shops", "Shops"], ["/sell", "Sell on EKI"], [appUrl(), "Your orders"], ["/credits", "Credits"]].map(([href, text]) => <a key={href} href={href} className="py-1 underline-offset-4 hover:underline">{text}</a>)}
         </div>
       </footer>
     </div>

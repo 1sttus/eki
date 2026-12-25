@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Field, Notice } from "@/components/ui";
 import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
 import { saveDesign, uploadCover } from "@/modules/stores/actions";
-import { templates } from "@/modules/storefront/catalogue";
+import { Captions } from "@/modules/storefront/caption-picker";
+import { captionsFor } from "@/modules/storefront/captions";
+import { templatesFor } from "@/modules/storefront/catalogue";
 import { previews } from "@/modules/storefront/previews";
 
 type Draft = Record<"template" | "color" | "headline" | "description" | "announcement" | "delivery" | "returns" | "instagram" | "coverId", string>;
 const swatches = ["#2336FF", "#0B7043", "#C2185B", "#FF5A1F", "#FFC22E", "#FFC2D4", "#6A3FD1", "#8A6A4A", "#1F1F1F"];
 
-export function Editor({ storeId, saved, live }: { storeId: string; saved: Draft; live: string | null }) {
+export function Editor({ storeId, category, saved, live }: { storeId: string; category: string; saved: Draft; live: string | null }) {
   const [draft, setDraft] = useState(saved);
   const [kept, setKept] = useState(saved);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -84,11 +86,11 @@ export function Editor({ storeId, saved, live }: { storeId: string; saved: Draft
           <fieldset>
             <legend className="mb-3 font-display text-xl font-semibold">Design</legend>
             <div className="grid grid-cols-3 gap-3">
-              {templates.map((t) => (
+              {templatesFor(category).map((t) => (
                 <label key={t.key} className="cursor-pointer font-medium leading-tight">
                   <input type="radio" name="template" value={t.key} checked={draft.template === t.key} onChange={() => set("template", t.key)} className="peer sr-only" />
                   <img src={previews[t.key].src} alt="" className="mb-1.5 aspect-[4/5] w-full rounded-md bg-sheet object-cover object-top outline-offset-2 peer-checked:outline-3 peer-checked:outline-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
-                  {t.name}
+                  {t.name}{t.trade === category && <span className="block text-[15px] font-normal text-cobalt">For your trade</span>}
                 </label>
               ))}
             </div>
@@ -113,7 +115,8 @@ export function Editor({ storeId, saved, live }: { storeId: string; saved: Draft
           </section>
           <section className="space-y-5">
             <h2 className="text-xl">Words</h2>
-            <Field label="Headline" name="headline" error={errors.headline} hint="The first line visitors read."><input {...field("headline")} maxLength={90} className="input" /></Field>
+            <Field label="Caption" name="headline" error={errors.headline} hint="The first words visitors read, in large letters. Write your own or tap one below."><input {...field("headline")} maxLength={90} placeholder={captionsFor(category)[0]} className="input" /></Field>
+            <Captions captions={captionsFor(category)} chosen={draft.headline} choose={(c) => set("headline", c)} />
             <Field label="About your shop" name="description" error={errors.description}><textarea {...field("description")} rows={3} maxLength={500} className="input" /></Field>
             <Field label="Strip at the top" name="announcement" error={errors.announcement} hint="News worth a line, like: Free delivery in Yaba this week."><input {...field("announcement")} maxLength={90} className="input" /></Field>
           </section>

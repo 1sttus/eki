@@ -3,7 +3,9 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { Field, Notice } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { contrast, shopColors } from "@/lib/color";
-import { templates } from "@/modules/storefront/catalogue";
+import { useTyped } from "@/components/typed";
+import { Captions } from "@/modules/storefront/caption-picker";
+import { templatesFor } from "@/modules/storefront/catalogue";
 import { previews } from "@/modules/storefront/previews";
 import { checkAddress, saveAddress, saveBusiness, saveCategory, saveLook, saveTemplate, setPublished, startStore, uploadLogo, type FormState } from "@/modules/stores/actions";
 import { suggestSlug } from "@/modules/stores/slug";
@@ -111,18 +113,19 @@ export function AddressForm({ id, around, shopName, current, open, cta }: { id: 
   );
 }
 
-export function TemplateForm({ id, chosen, cta }: { id: string; chosen: string; cta: string }) {
+export function TemplateForm({ id, category, chosen, cta }: { id: string; category: string; chosen: string; cta: string }) {
   const [state, action] = useActionState(saveTemplate.bind(null, id), none);
   return (
     <form action={action} className="space-y-6">
       <Problem state={state} />
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <legend className="sr-only">Design</legend>
-        {templates.map((t) => (
+        {templatesFor(category).map((t) => (
           <label key={t.key} className="cursor-pointer overflow-hidden rounded-lg border-2 border-line hover:border-ink has-checked:border-cobalt has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-cobalt">
             <img src={previews[t.key].src} width={previews[t.key].width} height={previews[t.key].height} alt="" className="block aspect-[4/5] w-full border-b-2 border-line object-cover object-top" />
             <span className="block p-3 sm:p-4">
               <span className="flex items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-cobalt" />{t.name}</span>
+              {t.trade === category && <span className="mt-1.5 block font-medium text-cobalt">Made for your kind of shop</span>}
               <span className="mt-1.5 block text-[15px] leading-snug text-soft">{t.text}</span>
             </span>
           </label>
@@ -133,9 +136,10 @@ export function TemplateForm({ id, chosen, cta }: { id: string; chosen: string; 
   );
 }
 
-export function LookForm({ id, initial, logoId, shopName, cta }: { id: string; initial: { color: string; headline: string }; logoId: string | null; shopName: string; cta: string }) {
+export function LookForm({ id, captions, initial, logoId, shopName, cta }: { id: string; captions: string[]; initial: { color: string; headline: string }; logoId: string | null; shopName: string; cta: string }) {
   const [state, action] = useActionState(saveLook.bind(null, id), none);
   const [color, setColor] = useState(initial.color);
+  const [caption, setCaption, box] = useTyped(initial.headline || captions[0]!);
   const [logo, setLogo] = useState(logoId);
   const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [uploading, start] = useTransition();
@@ -174,7 +178,10 @@ export function LookForm({ id, initial, logoId, shopName, cta }: { id: string; i
       <Field label="Your colour" name="color" error={state.fields?.color} hint={contrast(color, "#FFFFFF") < 4.5 ? "This one is light, so text in it will be darkened to stay readable." : undefined}>
         <input id="color" name="color" type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="block h-14 w-28 rounded-md border-2 border-line bg-white p-1" />
       </Field>
-      <Field label="Headline (optional)" name="headline" defaultValue={state.values?.headline ?? initial.headline} error={state.fields?.headline} maxLength={90} hint="The first line visitors read, like: Ankara cut to fit, ready in five days." />
+      <Field label="Your caption" name="headline" error={state.fields?.headline} hint="The first words visitors read, in large letters. Write your own or tap one below.">
+        <input ref={box} id="headline" name="headline" value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={90} className="input" />
+      </Field>
+      <Captions captions={captions} chosen={caption} choose={setCaption} />
       <Submit busy="Saving">{cta}</Submit>
     </form>
   );

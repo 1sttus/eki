@@ -11,5 +11,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   // The form for naming a shop sends its box even when it is empty.
   const next = afterSignIn(query) ?? (shop === "" ? "/new" : null);
   if (await getPerson()) redirect(next ?? (shop ? `/new?${new URLSearchParams({ shop })}` : "/"));
-  return <SignUpForm shop={shop ?? ""} join={next} />;
+  return <SignUpForm shop={shop ?? ""} join={next} buying={Boolean(next?.startsWith("/buy/"))} />;
 }

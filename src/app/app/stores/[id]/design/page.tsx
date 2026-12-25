@@ -10,5 +10,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { store, profile, slug } = await asStore(id, readStore);
   const { color, headline, description, announcement, delivery, returns, instagram, coverId } = profile;
   const live = store.publishedAt && !store.suspendedAt && slug ? shopUrl(slug) : null;
-  return <Editor storeId={id} live={live} saved={{ template: store.template, color, headline, description, announcement, delivery, returns, instagram, coverId: coverId ?? "" }} />;
+  return <Editor storeId={id} category={store.category} live={live} saved={{ template: store.template, color, headline, description, announcement, delivery, returns, instagram, coverId: coverId ?? "" }} />;
 }

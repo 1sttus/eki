@@ -3,25 +3,34 @@ import type { Hours } from "@/db/schema";
 import { shopColors } from "@/lib/color";
 import { marketUrl } from "@/lib/shop-url";
 import { BagButton, BagProvider, type BagItem } from "./bag";
+import { captionOf } from "./captions";
 import { homes } from "./homes";
 import { Listing, ProductPage } from "./pages";
 import { Icon, Mark, reach, sectionPath, sectionsOf, src, wide, type Product, type Props, type View } from "./parts";
 
-interface Design { display: string; text: string; page?: string; ink?: string; muted?: string; line?: string; tile?: string; radius: string; center?: boolean; search?: boolean; look?: string }
+interface Design { display: string; text: string; page?: string; ink?: string; muted?: string; line?: string; tile?: string; radius: string; center?: boolean; light?: boolean; search?: boolean; look?: string; bar?: string; barInk?: string }
 const designs: Record<string, Design> = {
   glow: { display: "Archivo Variable", text: "Archivo Variable", radius: "1.5rem", look: "[&_:is(h1,h2)]:[font-stretch:118%]" },
   lounge: { display: "Gabarito Variable", text: "Lexend Variable", radius: "1.5rem", page: "var(--shop-tint)", tile: "#ffffff", line: "color-mix(in srgb, var(--shop-strong) 24%, var(--shop-tint))" },
   gallery: { display: "Libre Caslon Condensed Variable", text: "Familjen Grotesk Variable", radius: "0px", page: "#000000", ink: "#ffffff", muted: "#b9b9b9", line: "#454545", tile: "#1b1b1b", look: "[&_:is(h1,h2)]:!font-normal" },
-  atelier: { display: "Hanken Grotesk Variable", text: "Hanken Grotesk Variable", radius: "0px", ink: "#000000", muted: "#5c5c5c", line: "#d9d9d9", tile: "#f0f0f0", center: true, look: "[&_h2]:!font-normal" },
+  atelier: { display: "Hanken Grotesk Variable", text: "Hanken Grotesk Variable", radius: "0px", ink: "#000000", muted: "#5c5c5c", line: "#d9d9d9", tile: "#f0f0f0", center: true, light: true, look: "[&_h2]:!font-normal" },
   counter: { display: "Gabarito Variable", text: "Familjen Grotesk Variable", radius: "1.4rem" },
   aisle: { display: "Gabarito Variable", text: "Familjen Grotesk Variable", radius: "1rem", search: true },
+  runway: { display: "Schibsted Grotesk Variable", text: "Host Grotesk Variable", radius: "0px", ink: "#111111", muted: "#6b6b6b", line: "#e3e3e3", tile: "#f2f2f2" },
+  oven: { display: "Bricolage Grotesque Variable", text: "Host Grotesk Variable", radius: "1.25rem", ink: "#0e0b16", tile: "#ffffff" },
+  grill: { display: "Bricolage Grotesque Variable", text: "Host Grotesk Variable", radius: "0px", ink: "#131510", center: true, bar: "var(--glow)", barInk: "var(--night)" },
+  harvest: { display: "Host Grotesk Variable", text: "Host Grotesk Variable", radius: "0px", ink: "#131512", muted: "#5c6257", line: "#d5d8d0", tile: "#f1f3ee", bar: "var(--shop)", barInk: "var(--shop-on)", look: "[&_:is(h1,h2)]:!tracking-[-0.04em]" },
+  signal: { display: "Host Grotesk Variable", text: "Host Grotesk Variable", radius: "1.5rem", page: "#dfe2e6", ink: "#121316", muted: "#565b62", line: "#bfc4cb", tile: "#ffffff" },
+  remedy: { display: "Gabarito Variable", text: "Instrument Sans Variable", radius: "0px", page: "#e2e2e0", ink: "#131313", muted: "#575757", line: "#bdbdba", tile: "#f0f4f7", center: true },
+  locket: { display: "Source Serif 4 Variable", text: "Instrument Sans Variable", radius: "1.5rem", page: "#eeeef1", ink: "#121014", muted: "#5b5a63", line: "#cfced6", tile: "#ffffff", center: true, light: true },
+  depot: { display: "Host Grotesk Variable", text: "Host Grotesk Variable", radius: "0px", ink: "#211d1e", muted: "#66605b", line: "#dcd9d6", tile: "#f3f2f1", search: true },
 };
 
 function Header({ design, ...props }: Props & { design: Design }) {
   const { shop, base } = props;
   const names = sectionsOf(shop.products);
   const link = "whitespace-nowrap py-2 font-medium decoration-2 underline-offset-8 hover:underline";
-  const icon = "grid h-11 w-11 place-items-center rounded-full hover:bg-(--tile)";
+  const icon = "grid h-11 w-11 place-items-center rounded-full hover:bg-current/10";
   const nav = (
     <ul className="flex gap-6">
       <li><a href={`${base}/shop`} className={link}>Shop all</a></li>
@@ -31,12 +40,12 @@ function Header({ design, ...props }: Props & { design: Design }) {
   return (
     <>
       {shop.profile.announcement && <p className="bg-(--shop) px-4 py-2 text-center text-[15px] font-medium leading-snug text-(--shop-on)">{shop.profile.announcement}</p>}
-      <header className="sticky top-0 z-20 bg-(--page)">
+      <header className="sticky top-0 z-20 bg-(--bar) text-(--bar-ink)">
         <div className={`flex h-16 items-center gap-3 px-4 md:px-6 ${design.center ? "md:grid md:grid-cols-[1fr_auto_1fr]" : ""}`}>
           {design.center && <nav aria-label="Sections" className="max-md:hidden">{nav}</nav>}
           <a href={base || "/"} className="flex min-w-0 items-center gap-2.5 max-md:flex-1">
             <Mark {...props} className="h-10 w-10 rounded-[min(var(--card-r),0.6rem)]" />
-            <span className={`truncate font-display leading-none tracking-[-0.03em] ${design.center ? "text-3xl font-light" : "text-2xl font-bold"}`}>{shop.name}</span>
+            <span className={`truncate font-display leading-none tracking-[-0.03em] ${design.light ? "text-3xl font-light" : "text-2xl font-bold"}`}>{shop.name}</span>
           </a>
           {!design.center && !design.search && <nav aria-label="Sections" className="ml-8 max-lg:hidden">{nav}</nav>}
           {design.search && <Search {...props} className="mx-auto max-w-xl max-md:hidden" />}
@@ -73,7 +82,7 @@ function Footer({ market, ...props }: Props & { market: string }) {
   const { shop, base } = props;
   const { phone, address, city, region, delivery, returns, instagram, hours } = shop.profile;
   const { chat, call, email } = reach(shop);
-  const place = [address, city, region].filter(Boolean).join(", ");
+  const place = [...new Set([address, city, region])].filter(Boolean).join(", ");
   const names = sectionsOf(shop.products).slice(0, 6);
   const link = "inline-block py-1 underline-offset-4 hover:underline";
   return (
@@ -116,6 +125,7 @@ export function Look({ color, template, children }: { color: string; template: s
   const style = {
     "--shop": c.color, "--shop-strong": c.strong, "--shop-tint": c.tint, "--shop-on": c.onColor,
     "--page": design.page ?? "#ffffff", "--ink": design.ink ?? "#0e1240", "--muted": design.muted ?? "#5a5e7c", "--line": design.line ?? "#dcdeea", "--tile": design.tile ?? "#f2f3f8", "--card-r": design.radius,
+    "--night": `color-mix(in srgb, ${c.strong} 34%, #0a0c08)`, "--glow": `color-mix(in srgb, ${c.color} 42%, #ffffff)`, "--bar": design.bar ?? "var(--page)", "--bar-ink": design.barInk ?? "var(--ink)",
     "--font-display": `"${design.display}", sans-serif`, "--font-sans": `"${design.text}", sans-serif`,
   } as CSSProperties;
   return <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-(--ink) ${design.look ?? ""}`}>{children}</div>;
@@ -136,8 +146,10 @@ export const DemoNote = ({ children }: { children?: ReactNode }) => (
 );
 
 /** `checkout` is where orders are placed. It is null while a shop has no way to be paid or to deliver, and orders then go by message. */
-export function Storefront({ view, checkout = null, demo = false, ...props }: Props & { view: View; checkout?: string | null; demo?: boolean }) {
-  const { shop, media } = props;
+export function Storefront({ view, checkout = null, demo = false, category, ...given }: Props & { view: View; category: string; checkout?: string | null; demo?: boolean }) {
+  const { media } = given;
+  const shop = { ...given.shop, profile: { ...given.shop.profile, headline: captionOf(given.shop.profile.headline, category) } };
+  const props = { ...given, shop };
   const design = designs[shop.template] ?? designs.aisle!;
   const Home = homes[shop.template] ?? homes.aisle!;
   const { chat, email } = reach(shop);

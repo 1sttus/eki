@@ -1,5 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, password, photo, send, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
+
+/** Taps the picture of a design, as a person would. A tap that lands before the page is ready does nothing, so it tries again. */
+async function pickDesign(page: Page, design: string) {
+  const radio = page.locator(`input[value="${design}"]`);
+  await expect(async () => {
+    await page.locator("label", { has: radio }).locator("img").click({ timeout: 2000 });
+    await expect(radio).toBeChecked({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+}
 
 test("two people open shops, stay apart, and an administrator can suspend one", async ({ page: ada, browser }) => {
   test.setTimeout(180_000);
@@ -13,6 +22,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   // From the landing page to an open shop.
   await ada.goto(url(null));
   await ada.getByRole("link", { name: "Sell on EKI" }).first().click();
+  await expect(ada).toHaveURL(/\/sell$/);
   await ada.getByLabel("What is your shop called?").fill("Ada Fabrics");
   await expect(ada.getByText("localhost/shop/ada-fabrics")).toBeVisible();
   await ada.getByRole("button", { name: "Open your shop" }).click();
@@ -84,9 +94,9 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(visitor).toHaveURL(url(null, `/shop/new-${id}`));
 
   // Every design shows the same shop.
-  for (const design of ["glow", "lounge", "gallery", "counter", "aisle"]) {
+  for (const design of ["glow", "lounge", "gallery", "counter", "aisle", "runway", "oven", "grill", "harvest", "signal", "remedy", "locket", "depot"]) {
     await ada.goto(url("app", `/stores/${shopA}/design`));
-    await ada.locator(`input[value="${design}"]`).check({ force: true });
+    await pickDesign(ada, design);
     await ada.getByRole("button", { name: "Save changes" }).click();
     await expect(ada.getByText("Saved. Your shop is updated.")).toBeVisible();
     await visitor.goto(url(`new-${id}`));
@@ -199,8 +209,8 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
 
   // The preview follows the editor before anything is saved.
   await page.goto(url("app", `/stores/${shop}/design`));
-  await page.locator('input[value="glow"]').check({ force: true });
-  await page.getByLabel("Headline").fill("Skin that drinks up the morning");
+  await pickDesign(page, "glow");
+  await page.getByLabel("Caption").fill("Skin that drinks up the morning");
   await page.getByLabel("Delivery").fill("Lagos in two days, ₦2,500.");
   await page.getByLabel("Cover photo file").setInputFiles({ name: "c.png", mimeType: "image/png", buffer: await photo("#C2185B") });
   await expect(page.getByAltText("Your cover")).toBeVisible();

@@ -22,7 +22,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!bag) redirect(shopUrl(shop.slug));
   if (shop.moved) redirect(`/buy/${shop.slug}?bag=${text}`);
   const person = await getPerson();
-  if (!person) redirect(`/sign-in${carry(`/buy/${slug}?bag=${text}`)}`);
+  if (!person) redirect(`/sign-up${carry(`/buy/${slug}?bag=${text}`)}`);
   await tidyShop(shop.id);
   const options = await checkoutOptions(shop.id);
   if (!options.open) redirect(shopUrl(shop.slug));

@@ -19,7 +19,7 @@ export const getOpenShop = cache((slug: string) =>
     if (!found) return null;
     const [shop] = await tx
       .select({
-        id: stores.id, name: stores.name, template: stores.template, currency: stores.currency, demo: stores.demo, publishedAt: stores.publishedAt,
+        id: stores.id, name: stores.name, category: stores.category, template: stores.template, currency: stores.currency, demo: stores.demo, publishedAt: stores.publishedAt,
         profile: getTableColumns(storeProfiles), country: getTableColumns(countries), slug: storeDomains.slug,
       })
       .from(stores)

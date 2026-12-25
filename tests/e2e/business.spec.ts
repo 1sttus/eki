@@ -76,8 +76,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await buyer.getByRole("button", { name: /^Add to bag/ }).click();
   await buyer.getByRole("link", { name: "Check out" }).click();
   // Ordering needs an EKI account. The bag is still there after making one.
-  await expect(buyer.getByRole("heading", { name: "Sign in to order" })).toBeVisible();
-  await buyer.getByRole("link", { name: "Create an account" }).click();
+  await expect(buyer.getByRole("heading", { name: "Create your free account to order" })).toBeVisible();
   await expect(buyer).toHaveURL(/sign-up\?next=/);
   await signUp(buyer, "Tola Ade", address("tola"), "", new URL(buyer.url()).search);
   await confirmEmail(buyer, "Check out");

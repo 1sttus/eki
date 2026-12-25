@@ -1,67 +1,7 @@
 import type { JSX } from "react";
-import { Add, Block, Card, Flag, Grid, Picture, Price, productPath, reach, sectionPath, sectionsOf, Shelf, src, wide, type Product, type Props } from "./parts";
-
-const all = { href: "/shop", text: "Shop all" };
-const newest = (items: Product[]) => [...items].sort((a, b) => +b.createdAt - +a.createdAt);
-/** What the seller chose to show first, or else what has a photo, or else anything. */
-const leads = (items: Product[]) => [...items].sort((a, b) => Number(b.featured) - Number(a.featured) || Number(Boolean(b.imageId)) - Number(Boolean(a.imageId)) || Number(b.stock !== 0) - Number(a.stock !== 0));
-const Cover = ({ shop, media, className }: Props & { className: string }) => (shop.profile.coverId ? <img src={src(media, shop.profile.coverId)} alt="" className={`${className} object-cover`} /> : null);
-
-function Empty(props: Props) {
-  const { chat, email } = reach(props.shop);
-  return (
-    <div className={`${wide} py-16`}>
-      <p className="max-w-md font-display text-2xl font-semibold leading-snug">The shelves are being filled.</p>
-      <p className="mt-2 max-w-md text-(--muted)">Ask {props.shop.name} what is available today.</p>
-      {(chat || email) && <a href={chat ?? `mailto:${email}`} rel="noreferrer" className="shop-btn mt-6">{chat ? "Message on WhatsApp" : "Send an email"}</a>}
-    </div>
-  );
-}
-
-/** Each section, shown by one of its own products. */
-function Sections({ round, ...props }: Props & { round?: boolean }) {
-  const names = sectionsOf(props.shop.products).slice(0, 8);
-  if (names.length < 2) return null;
-  const lead = (name: string) => leads(props.shop.products.filter((p) => p.section === name))[0]!;
-  return round ? (
-    <ul className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] md:gap-7">
-      {names.map((name) => (
-        <li key={name} className="w-20 shrink-0 md:w-28">
-          <a href={props.base + sectionPath(name)} className="block text-center text-[15px] font-medium leading-tight hover:underline"><Picture {...props} p={{ ...lead(name), name }} className="mb-2 aspect-square w-full rounded-full bg-(--tile)" />{name}</a>
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <ul className={`grid grid-cols-2 gap-3 md:gap-5 ${names.length % 3 === 0 ? "md:grid-cols-3" : names.length % 4 === 0 ? "md:grid-cols-4" : ""}`}>
-      {names.map((name) => (
-        <li key={name}>
-          <a href={props.base + sectionPath(name)} className="group relative block overflow-hidden rounded-(--card-r) bg-(--tile)">
-            <Picture {...props} p={{ ...lead(name), name }} className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none md:aspect-[4/3]" />
-            <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-1.25rem)] truncate rounded-full bg-white px-4 py-2 font-display font-semibold text-black md:bottom-4 md:left-4 md:text-lg">{name}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const About = ({ shop }: Props) =>
-  shop.profile.description ? <section className={`${wide} pt-16 md:pt-24`}><p className="max-w-3xl whitespace-pre-line font-display text-[clamp(1.4rem,3.4vw,2.25rem)] font-medium leading-snug tracking-[-0.015em]">{shop.profile.description}</p></section> : null;
-
-/** The shelves under every opening: sale, sections, new, everything. A short range skips straight to everything. */
-function Shelves({ sections = "tiles", ratio, cols, ...props }: Props & { sections?: "tiles" | "none"; ratio?: string; cols?: string }) {
-  const items = props.shop.products;
-  const sale = items.filter((p) => p.wasPriceMinor && p.stock !== 0);
-  const few = items.length <= 8;
-  return (
-    <>
-      {sections === "tiles" && sectionsOf(items).length > 1 && <section className={`${wide} pt-10 md:pt-14`}><Sections {...props} /></section>}
-      {!few && <Block title="New in" more={{ href: "/shop?sort=new", text: "See all new" }} base={props.base}><Shelf {...props} ratio={ratio} items={newest(items).slice(0, 8)} /></Block>}
-      {!few && sale.length > 2 && <Block title="Prices down" base={props.base}><Shelf {...props} ratio={ratio} items={sale.slice(0, 8)} /></Block>}
-      <Block title={few ? "The collection" : "Shop everything"} more={items.length > 12 ? all : undefined} base={props.base}><Grid {...props} ratio={ratio} cols={cols} items={leads(items).slice(0, 12)} /></Block>
-    </>
-  );
-}
+import { Add, Block, Card, Flag, Grid, Shelf, Picture, Price, productPath, sectionsOf, src, wide, type Props } from "./parts";
+import { About, all, Cover, Empty, leads, Sections, Shelves } from "./shelves";
+import { Depot, Grill, Harvest, Locket, Oven, Remedy, Runway, Signal } from "./trades";
 
 /** A photo fills the stage and three products float on it. With no cover photo, the lead product takes the right-hand side. */
 function Glow(props: Props) {
@@ -151,6 +91,7 @@ function Gallery(props: Props) {
     <main>
       {!items.length && <Empty {...props} />}
       {shop.profile.coverId && <div className="relative"><Cover {...props} className="h-[70svh] w-full" /><h1 className="absolute inset-x-0 bottom-0 max-w-4xl p-4 text-[clamp(2.75rem,8vw,6rem)] !leading-[0.95] text-white [text-shadow:0_0_2rem_rgb(0_0_0/0.45)] md:p-8">{shop.profile.headline || shop.name}</h1></div>}
+      {!shop.profile.coverId && <h1 className="max-w-5xl px-4 pb-8 pt-6 text-[clamp(2.75rem,8vw,6rem)] !leading-[0.95] md:px-8 md:pb-12 md:pt-10">{shop.profile.headline || shop.name}</h1>}
       {shown.map((p, i) => (
         <section key={p.id} className="relative flex min-h-[calc(100svh-4rem)] flex-col justify-end overflow-hidden md:grid md:grid-cols-[3fr_2fr]">
           <Picture {...props} p={p} first={i === 0} className="absolute inset-x-0 top-0 h-[calc(100%-11rem)] w-full md:relative md:h-[calc(100svh-4rem)]" />
@@ -291,4 +232,4 @@ function Aisle(props: Props) {
   );
 }
 
-export const homes: Record<string, (props: Props) => JSX.Element> = { glow: Glow, lounge: Lounge, gallery: Gallery, atelier: Atelier, counter: Counter, aisle: Aisle };
+export const homes: Record<string, (props: Props) => JSX.Element> = { glow: Glow, lounge: Lounge, gallery: Gallery, atelier: Atelier, counter: Counter, aisle: Aisle, runway: Runway, oven: Oven, grill: Grill, harvest: Harvest, signal: Signal, remedy: Remedy, locket: Locket, depot: Depot };

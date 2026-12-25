@@ -57,7 +57,7 @@ export default async function Page(props: Props) {
   return (
     <>
       {view.kind === "product" && !shop.demo && <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: facts(shop, view) }} />}
-      <Storefront shop={shop} media={`${base}/media/`} base={base} view={view} demo={shop.demo} checkout={(await checkoutOptions(shop.id)).open ? appUrl(`/buy/${shop.slug}`) : null} />
+      <Storefront category={shop.category} shop={shop} media={`${base}/media/`} base={base} view={view} demo={shop.demo} checkout={(await checkoutOptions(shop.id)).open ? appUrl(`/buy/${shop.slug}`) : null} />
     </>
   );
 }

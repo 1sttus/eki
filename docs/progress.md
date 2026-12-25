@@ -98,6 +98,11 @@ Brought forward before subscriptions.
 - Riders: the shop delivers and names its rider, or lets customers send their own and name them
 - Demo shops, marked on every page, card and receipt. They come after real shops and do not use up their owner's five
 
+- New buyers create an account as the first step of checking out, with signing in one tap away
+- The front page advertises a free shop with its own address, and carries the name typed there into sign-up
+- Fourteen shop designs, eight of them new and made for one trade each. A new shop is offered its trade's design first
+- Every shop opens with a caption, suggested by trade until its owner writes one
+
 **Written, but tested only against a stand-in**
 - The shopping assistant. The tests check that it shows only products its search found, stops after a few rounds and keeps to its limits. Without it, the same box is a plain search and says so
 

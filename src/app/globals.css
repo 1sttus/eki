@@ -6,6 +6,11 @@
 @import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/libre-caslon-condensed";
 @import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+@import "@fontsource-variable/host-grotesk";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/source-serif-4";
+@import "@fontsource-variable/instrument-sans";
 
 @theme {
   --color-*: initial;

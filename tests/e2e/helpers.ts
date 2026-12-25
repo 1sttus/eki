@@ -84,7 +84,7 @@ export async function openShop(page: Page, o: { name: string; slug: string; cate
   await chooseLogo(page, { name: "logo.png", mimeType: "image/png", buffer: await photo("#0B7043") });
   await expect(page.getByText("We picked this colour from it.")).toBeVisible();
   await expect(page.getByLabel("Your colour")).toHaveValue("#0b7043");
-  await page.getByLabel("Headline (optional)").fill("Cut to fit in five days");
+  await page.getByLabel("Your caption").fill("Cut to fit in five days");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Product name").fill(o.product);
   await page.getByLabel(/^Price/).fill(o.price);

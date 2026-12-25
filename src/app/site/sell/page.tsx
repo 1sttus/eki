@@ -1,16 +1,13 @@
 import { Symbol } from "@/components/ui";
 import { addressParts, appUrl, marketUrl } from "@/lib/shop-url";
+import { templates } from "@/modules/storefront/catalogue";
 import { previews } from "@/modules/storefront/previews";
 import { Market } from "../parts";
 import { NameYourShop } from "./name-your-shop";
 
-export const metadata = { title: "Sell on EKI", description: "Open your own online shop. Your market, your world.", alternates: { canonical: marketUrl("/sell") } };
+export const metadata = { title: "Open a free shop on EKI", description: "Get your own online shop on EKI, free, with your own address and a design made for your trade.", alternates: { canonical: marketUrl("/sell") } };
 
-const looks = [
-  { ...previews.glow, name: "Glow", text: "One full photo, with your products floating over it.", ground: "#cfe4ff" },
-  { ...previews.lounge, name: "Lounge", text: "Your colour everywhere, and big cards to swipe.", ground: "#ffd3c2" },
-  { ...previews.gallery, name: "Gallery", text: "Dark and quiet, one piece at a time.", ground: "#d8cdbf" },
-];
+const grounds = ["#ffd3c2", "#cfe4ff", "#ffe08f", "#d8cdf5"];
 
 export default function Landing() {
   const signUp = appUrl("/sign-up");
@@ -21,21 +18,21 @@ export default function Landing() {
 
         <section id="designs" className="mx-auto max-w-7xl scroll-mt-4 px-2.5 pt-20 md:px-4 md:pt-28">
           <div className="px-2.5 md:flex md:items-end md:justify-between md:gap-12 md:px-4">
-            <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">Dress it to match what you sell</h2>
+            <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">A design made for what you sell</h2>
             <p className="mt-4 max-w-sm text-lg text-soft md:mt-0">Pick a design now and swap it any day. Your products stay where they are.</p>
           </div>
-          <ul className="mt-9 grid gap-2.5 md:mt-12 md:grid-cols-3 md:gap-4">
-            {looks.map((look) => (
-              <li key={look.name} className="flex flex-col overflow-hidden rounded-[1.75rem] px-6 pt-7 md:rounded-[2.25rem] md:px-8 md:pt-9" style={{ background: look.ground }}>
-                <h3 className="text-3xl">{look.name}</h3>
-                <p className="mb-8 mt-2 max-w-xs">{look.text}</p>
-                <div className="mx-auto mt-auto aspect-[10/13] w-full max-w-[19rem] overflow-hidden rounded-t-[2.25rem] border-x-[7px] border-t-[7px] border-ink bg-ink">
-                  <img src={look.src} width={look.width} height={look.height} alt={`A sample shop in the ${look.name} design`} loading="lazy" className="block h-auto w-full rounded-t-[1.8rem]" />
+          <ul className="mt-9 grid grid-cols-2 gap-2.5 md:mt-12 md:gap-4 lg:grid-cols-5">
+            {templates.filter((t) => t.trade).map((look, i) => (
+              <li key={look.key} className="flex flex-col overflow-hidden rounded-[1.5rem] px-3.5 pt-5 md:rounded-[2rem] md:px-5 md:pt-7" style={{ background: grounds[i % 4] }}>
+                <h3 className="text-2xl md:text-3xl">{look.name}</h3>
+                <p className="mb-5 mt-1.5 max-md:text-[15px] max-md:leading-snug">{look.text}</p>
+                <div className="mt-auto aspect-[10/13] w-full overflow-hidden rounded-t-[1.4rem] border-x-[5px] border-t-[5px] border-ink bg-ink md:rounded-t-[1.75rem]">
+                  <img src={previews[look.key].src} width={previews[look.key].width} height={previews[look.key].height} alt={`A sample shop in the ${look.name} design`} loading="lazy" className="block h-auto w-full rounded-t-[1rem] md:rounded-t-[1.35rem]" />
                 </div>
               </li>
             ))}
           </ul>
-          <p className="mt-4 px-2.5 text-soft md:px-4">These are sample shops with sample goods. Three more designs, Atelier, Counter and Aisle, are ready too.</p>
+          <p className="mt-4 px-2.5 text-soft md:px-4">These are sample shops with sample goods. Four more designs, {templates.filter((t) => !t.trade).map((t) => t.name).join(", ").replace(/, (?!.*, )/, " and ")}, suit any trade.</p>
         </section>
 
         <section id="how" className="mx-auto max-w-7xl scroll-mt-4 px-5 py-20 md:px-8 md:py-28">

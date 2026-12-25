@@ -5,7 +5,15 @@ import counter from "./previews/counter.webp";
 import gallery from "./previews/gallery.webp";
 import glow from "./previews/glow.webp";
 import lounge from "./previews/lounge.webp";
+import runway from "./previews/runway.webp";
+import grill from "./previews/grill.webp";
+import oven from "./previews/oven.webp";
+import harvest from "./previews/harvest.webp";
+import signal from "./previews/signal.webp";
+import remedy from "./previews/remedy.webp";
+import locket from "./previews/locket.webp";
+import depot from "./previews/depot.webp";
 import type { TemplateKey } from "./catalogue";
 
 /** Pictures of the real designs, filled with sample goods. */
-export const previews: Record<TemplateKey, StaticImageData> = { glow, lounge, gallery, atelier, counter, aisle };
+export const previews: Record<TemplateKey, StaticImageData> = { glow, lounge, gallery, atelier, counter, aisle, runway, grill, oven, harvest, signal, remedy, locket, depot };
