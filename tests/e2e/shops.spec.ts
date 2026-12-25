@@ -12,8 +12,9 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
 
   // From the landing page to an open shop.
   await ada.goto(url(null));
+  await ada.getByRole("link", { name: "Sell on EKI" }).first().click();
   await ada.getByLabel("What is your shop called?").fill("Ada Fabrics");
-  await expect(ada.getByText("ada-fabrics.localhost")).toBeVisible();
+  await expect(ada.getByText("localhost/shop/ada-fabrics")).toBeVisible();
   await ada.getByRole("button", { name: "Open your shop" }).click();
   await expect(ada).toHaveURL(/app\.localhost.*shop=Ada/);
   await signUp(ada, "Ada Obi", people.ada, "Ada Fabrics");
@@ -49,7 +50,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(visitor.getByRole("heading", { name: "Jollof rice" })).toBeVisible();
 
   // Bayo tries every page of Ada's shop.
-  for (const path of ["", "/setup/1", "/setup/2", "/setup/3", "/setup/4", "/setup/5", "/orders", "/products", "/products/import", "/stock", "/customers", "/discounts", "/team", "/settings", "/export/orders", "/export/customers", "/design", "/preview", "/preview/shop", `/media/${photoPath!.split("/").pop()}`])
+  for (const path of ["", "/setup/1", "/setup/2", "/setup/3", "/setup/4", "/setup/5", "/orders", "/orders/new", "/products", "/products/import", "/stock", "/customers", "/discounts", "/team", "/settings", "/export/orders", "/export/customers", "/design", "/preview", "/preview/shop", `/media/${photoPath!.split("/").pop()}`])
     expect((await bayo.goto(url("app", `/stores/${shopA}${path}`)))!.status(), path).toBe(404);
 
   // Bayo replays a real save with Ada's shop id put in place of his own.
@@ -78,7 +79,9 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await ada.getByRole("button", { name: "Save changes" }).click();
   await expect(ada.getByText("Saved")).toBeVisible();
   await visitor.goto(url(`ada-${id}`));
-  await expect(visitor).toHaveURL(url(`new-${id}`));
+  await expect(visitor).toHaveURL(url(null, `/shop/new-${id}`));
+  await visitor.goto(url(null, `/shop/ada-${id}`));
+  await expect(visitor).toHaveURL(url(null, `/shop/new-${id}`));
 
   // Every design shows the same shop.
   for (const design of ["glow", "lounge", "gallery", "counter", "aisle"]) {
@@ -277,13 +280,13 @@ test("sign-in rules and password reset", async ({ page, browser }) => {
   await expect(page.getByText("data breach")).toBeVisible();
   await page.getByLabel("New password").fill(changed);
   await page.getByRole("button", { name: "Save password" }).click();
-  await expect(page.getByRole("heading", { name: "What do you sell?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hello, Chi" })).toBeVisible();
 
   const elsewhere = await (await browser.newContext()).newPage();
   await signIn(elsewhere, email);
   await expect(elsewhere.getByText("do not match an account")).toBeVisible();
   await signInOnNewDevice(elsewhere, email, changed);
-  await expect(elsewhere.getByRole("heading", { name: "What do you sell?" })).toBeVisible();
+  await expect(elsewhere.getByRole("heading", { name: "Hello, Chi" })).toBeVisible();
 });
 
 test("setup saves progress and explains mistakes", async ({ page }) => {
@@ -326,7 +329,7 @@ test("setup saves progress and explains mistakes", async ({ page }) => {
 });
 
 test("surfaces do not mix", async ({ page }) => {
-  for (const [sub, path] of [[null, "/app"], [null, "/admin/shops"], [null, "/sign-in"], ["app", "/shops"], ["app", "/admin"], ["admin", "/new"], ["admin", "/sign-up"], ["nobody-here", "/"], [null, "/api/auth/get-session"], ["nobody-here", "/api/auth/get-session"]] as const)
+  for (const [sub, path] of [[null, "/app"], [null, "/admin/shops"], [null, "/sign-in"], ["app", "/shops"], [null, "/buy/x"], ["app", "/ask"], ["nobody-here", "/find"], ["app", "/admin"], ["admin", "/new"], ["admin", "/sign-up"], ["nobody-here", "/"], [null, "/api/auth/get-session"], ["nobody-here", "/api/auth/get-session"]] as const)
     expect((await page.goto(url(sub, path)))!.status(), `${sub} ${path}`).toBe(404);
   // Whichever of the two addresses the host makes the main one, the page opens and never bounces back.
   for (const sub of [null, "www"]) {

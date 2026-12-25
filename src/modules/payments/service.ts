@@ -3,7 +3,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { asCheckout, asStore, type Tx } from "@/db/client";
 import { notices, orderEvents, orderLines, orders, paymentMessages, payments, refunds } from "@/db/schema";
 import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { shopUrl } from "@/lib/shop-url";
 import { CheckoutProblem, expireOrder, moneyIn, orderForCustomer, readShop, release } from "@/modules/orders/checkout";
 import { OutOfStock, takeStock } from "@/modules/orders/stock";
 import { tell } from "@/modules/orders/messages";
@@ -21,7 +21,7 @@ export async function startPayment(storeId: string, key: string): Promise<string
   try {
     const url = await paystack.initialize({
       email: order.email, amountMinor: order.totalMinor, currency: order.currency, reference: payment.reference, orderNumber: order.number,
-      subaccount: shop.settings.paystackSubaccount, callbackUrl: urlFor(env.baseDomain, shop.slug, `/order/${key}`),
+      subaccount: shop.settings.paystackSubaccount, callbackUrl: shopUrl(shop.slug, `/order/${key}`),
     });
     await asCheckout(storeId, key, (tx) => tx.update(payments).set({ url }).where(eq(payments.id, payment.id)));
     return url;

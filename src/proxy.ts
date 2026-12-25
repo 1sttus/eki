@@ -49,10 +49,14 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   headers.set("Content-Security-Policy", csp);
 
   headers.set("x-nonce", nonce);
+  // Shops open at eki.space/shop/name as well as at name.eki.space. The pages need to know which, to write their links.
+  const shop = surface.kind === "marketplace" || surface.kind === "www" ? /^\/shop\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?=\/|$)/.exec(pathname) : null;
+  headers.delete("x-eki-base");
+  if (shop) headers.set("x-eki-base", shop[0]);
 
   const respond = () => {
     const url = request.nextUrl.clone();
-    url.pathname = (surface.kind === "shop" ? `/shop/${surface.slug}` : folders[surface.kind]) + (pathname === "/" ? "" : pathname);
+    if (!shop) url.pathname = (surface.kind === "shop" ? `/shop/${surface.slug}` : folders[surface.kind]) + (pathname === "/" ? "" : pathname);
     const response = NextResponse.rewrite(url, { request: { headers } });
     response.headers.set("Content-Security-Policy", csp);
     return response;
@@ -62,4 +66,4 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   return clerkMiddleware(respond, { authorizedParties: [urlFor(base, surface.kind, "")], signInUrl: "/sign-in" })(request, event);
 }
 
-export const config = { matcher: "/((?!_next/static/|_next/image|icon.svg|apple-icon.png).*)" };
+export const config = { matcher: "/((?!_next/static/|_next/image|icon.svg|apple-icon.png|demo/[a-z0-9-]+\\.webp$).*)" };

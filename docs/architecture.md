@@ -78,6 +78,18 @@ Whole numbers of the smallest unit (kobo) with a currency code. Currency, decima
 - **`/hooks/check` runs every ten minutes** and settles anything a lost message left behind.
 - **Orders cannot be edited or deleted by a shop.** The database allows changes to an order's state, not its contents.
 
+## The marketplace
+
+Shops open in two places: `eki.space/shop/name`, and `name.eki.space` once there is a wildcard certificate. `src/proxy.ts` tells the pages which one they are on, and `src/lib/shop-url.ts` writes every link. Set `SHOP_SUBDOMAINS=yes` to make the second form the main one.
+
+Only the `app` address has sign-in. So the bag travels there in the link, as product ids and numbers only, and the server looks up every name and price again. `accounts/join.ts` lists the only places a sign-in link may lead to.
+
+A shop can write down a sale it made in person. The database accepts one only if it is marked as such, finished and dated now, so a shop cannot make up an online order.
+
+The assistant (`marketplace/assistant.ts`) searches with the same rights as any visitor. It can only point to products its own searches returned, and the page shows their real names and prices from the database. What sellers write is given to it as information, never as instructions. It answers 20 questions an hour for one visitor and `ASSISTANT_DAILY` for everyone, 100 unless set.
+
+Demo shops are marked `demo` in the database, which no shop can change. `scripts/demo` makes them.
+
 ## Photo studio
 
 `cutout.ts` runs Silueta, a small open model from the U-2-Net family (Apache 2.0), on our own server, so photos are not sent to anyone and a picture costs nothing. It takes a second or two and about 800 MB of memory, so only `/stores/[id]/studio/[photo]` loads it. `compose.ts` draws the scene behind the cut-out each time and never redraws the product. The cut-out and the seller's own photo are private: visitors can read only pictures on show.

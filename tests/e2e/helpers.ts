@@ -13,7 +13,7 @@ export const password = `ukwu ${unique()} ${unique()}`;
 export const address = (name: string) => `${name}-${unique()}+clerk_test@example.com`;
 export const emailCode = "424242";
 
-export async function signUp(page: Page, name: string, email: string, shop = "", query = shop ? `?shop=${encodeURIComponent(shop)}` : "") {
+export async function signUp(page: Page, name: string, email: string, shop = "", query = shop ? `?shop=${encodeURIComponent(shop)}` : "?next=/new") {
   await setupClerkTestingToken({ page });
   await page.goto(url("app", `/sign-up${query}`));
   await page.getByLabel("Your name").fill(name);
@@ -24,10 +24,10 @@ export async function signUp(page: Page, name: string, email: string, shop = "",
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 }
 
-export async function confirmEmail(page: Page) {
+export async function confirmEmail(page: Page, then = "What do you sell?") {
   await page.getByLabel("Code from the email").fill(emailCode);
   await page.getByRole("button", { name: "Confirm email" }).click();
-  await expect(page.getByRole("heading", { name: "What do you sell?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: then })).toBeVisible();
 }
 
 export async function signIn(page: Page, email: string, secret = password, sub = "app") {

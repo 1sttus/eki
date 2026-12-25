@@ -4,19 +4,18 @@ import type { ReactNode } from "react";
 import { Form, Input, Tick } from "@/components/form";
 import { Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
-import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { shopUrl } from "@/lib/shop-url";
 import { moneyIn } from "@/modules/orders/checkout";
 import { readOrder } from "@/modules/orders/manage";
 import { isOpen, methodName, needsManager, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
-import { confirmMoney, moveOrder, notReceived, refundOrder, stopOrder } from "@/modules/stores/business-actions";
+import { confirmMoney, moveOrder, notReceived, refundOrder, saveRider, stopOrder } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 import { listTeam } from "@/modules/stores/team";
 import { dateIn, Manage, Status } from "../../manage";
 
 export const metadata = { title: "Order" };
-const happened: Record<string, string> = { placed: "Order placed", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made" };
+const happened: Record<string, string> = { placed: "Order placed", sold: "Sold in person", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made" };
 const refundName = { pending: "on its way", done: "done", failed: "failed", attention: "needs the customer's bank details, which Paystack will ask for" };
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="rounded-lg bg-sheet p-5"><h2 className="mb-3 text-xl">{title}</h2>{children}</section>;
 
@@ -33,12 +32,14 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
   const plain = (minor: number) => (minor / 10 ** country.currencyDecimals).toFixed(country.currencyDecimals).replace(/\.0+$/, "");
   const digits = o.phone.replace(/\D/g, "");
   const chat = o.phone.startsWith("+") ? digits : digits.startsWith("0") ? country.dialCode.slice(1) + digits.slice(1) : digits;
-  const page = slug && urlFor(env.baseDomain, slug, `/order/${o.key}`);
+  const counter = o.source === "counter";
+  const page = !counter && slug && shopUrl(slug, `/order/${o.key}`);
   const hello = encodeURIComponent(`Hello ${o.name.split(" ")[0]}, this is ${store.name} about your order ${o.number}.${page ? ` ${page}` : ""}`);
   const paid = payments.find((p) => p.status === "paid");
   const odd = payments.find((p) => p.status === "review");
   const canStop = edit && isOpen(o.status) && (!needsManager(o) || manager);
   const waitMoney = o.method === "transfer" && o.payment !== "paid" && (isOpen(o.status) || o.status === "expired");
+  const riderForm = <Form action={saveRider.bind(null, id, o.id)} button="Save rider" look="btn-quiet"><Input label="Rider's name" name="name" maxLength={80} initial={o.riderName} /><Input label="Rider's phone" name="phone" type="tel" maxLength={20} initial={o.riderPhone} /></Form>;
   return (
     <Manage id={id} title={`Order ${o.number}`} active="Orders" back={{ href: `/stores/${id}/orders`, text: "Back to orders" }} aside={<Status status={o.status}>{statusName(o)}</Status>}>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
@@ -71,7 +72,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
             <dl className="mt-3 space-y-1 tabular-nums [&>div]:flex [&>div]:justify-between">
               <div><dt>Goods</dt><dd>{money(o.subtotalMinor)}</dd></div>
               {o.discountMinor > 0 && <div><dt>Discount ({o.discountCode})</dt><dd>-{money(o.discountMinor)}</dd></div>}
-              <div><dt>Delivery</dt><dd>{o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>
+              {!o.pickup && <div><dt>Delivery</dt><dd>{o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>}
               <div className="pt-1 font-display text-xl font-semibold"><dt>Total</dt><dd>{money(o.totalMinor)}</dd></div>
               {o.refundedMinor > 0 && <div><dt>Refunded</dt><dd>-{money(o.refundedMinor)}</dd></div>}
             </dl>
@@ -108,7 +109,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
         </div>
 
         <div className="space-y-5">
-          <Card title={o.pickup ? "Collecting" : "Delivering"}>
+          <Card title={counter ? "Customer" : o.riderBy === "customer" ? "Sending a rider" : o.pickup ? "Collecting" : "Delivering"}>
             {contacts ? (
               <>
                 <p className="break-words font-medium">{o.name}</p>
@@ -119,8 +120,15 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
                 {digits && <p className="mt-3 flex flex-wrap gap-x-5"><a className="link py-1" href={`https://wa.me/${chat}?text=${hello}`} target="_blank" rel="noreferrer">WhatsApp</a><a className="link py-1" href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}>Call</a>{o.email && <a className="link py-1" href={`mailto:${o.email}?subject=${encodeURIComponent(`Your order ${o.number}`)}`}>Email</a>}</p>}
                 {o.customerId && can(role, "customers.view") && <p className="mt-1"><Link className="link py-1" href={`/stores/${id}/customers/${o.customerId}`}>Their other orders</Link></p>}
               </>
-            ) : <p>{o.pickup ? "The customer collects it." : o.area}</p>}
+            ) : <p>{counter ? "Sold in person." : o.riderBy === "customer" ? "The customer sends a rider." : o.pickup ? "The customer collects it." : o.area}</p>}
           </Card>
+          {o.riderBy && (o.riderName || (isOpen(o.status) && contacts)) && (
+            <Card title="Dispatch rider">
+              {o.riderName && <p><span className="block break-words font-medium">{o.riderName}</span><a className="link py-1" href={`tel:${o.riderPhone.replace(/[^\d+]/g, "")}`}>{o.riderPhone}</a></p>}
+              {o.riderBy === "customer" ? <p className="mt-1 text-soft">{o.riderName ? "Booked by the customer. Check the name before you hand the order over." : "The customer books the rider, and their details show here once they add them."}</p>
+                : edit && isOpen(o.status) && (o.riderName ? <details className="mt-2"><summary className="link cursor-pointer">Change rider</summary><div className="mt-3">{riderForm}</div></details> : <><p className="mb-4 text-soft">You book the rider. Add who it is and your customer sees it on their order page.</p>{riderForm}</>)}
+            </Card>
+          )}
           <Card title="Payment">
             <p className="font-medium">{paymentName(o)}</p>
             <p className="text-soft">{o.totalMinor === 0 ? "Nothing to pay" : methodName[o.method]}</p>

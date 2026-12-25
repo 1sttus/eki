@@ -1,4 +1,5 @@
 "use client";
+import { carry } from "./join";
 import { useClerk, useSignIn, useSignUp } from "@clerk/nextjs";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -101,7 +102,7 @@ export function SignUpForm({ shop, join }: { shop: string; join: string | null }
   const { signUp } = useSignUp();
   const { off, busy, setBusy, error, run } = useSubmit();
   // Spaces as "+", the way Clerk's test mode writes them. It rewrites any other form while loading, which cancels a save in progress.
-  const next = join ? join : shop ? `/new?${new URLSearchParams({ shop })}` : "/new";
+  const next = join ?? (shop ? `/new?${new URLSearchParams({ shop })}` : "/");
 
   // Clerk remembers a half-finished sign-up, so a refresh comes back to the code.
   if (signUp.status === "missing_requirements" && signUp.emailAddress && signUp.unverifiedFields.includes("email_address") && !signUp.missingFields.length)
@@ -148,7 +149,6 @@ export function SignUpForm({ shop, join }: { shop: string; join: string | null }
   );
 }
 
-const carry = (join: string | null) => (join ? `?join=${join.slice(6)}` : "");
 export function SignInForm({ signUp, join = null }: { signUp: boolean; join?: string | null }) {
   const { signIn } = useSignIn();
   const { off, busy, setBusy, error, setError, run } = useSubmit();

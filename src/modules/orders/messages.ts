@@ -1,5 +1,5 @@
 import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { appUrl, shopUrl } from "@/lib/shop-url";
 import { sendMail } from "@/modules/mail/send";
 import { moneyIn, orderForCustomer } from "./checkout";
 
@@ -28,10 +28,10 @@ export async function tell(storeId: string, key: string, moment: Moment) {
     const words = say[moment];
     const jobs: Promise<unknown>[] = [];
     if (words && o.email && shop.settings.emailCustomers)
-      jobs.push(sendMail({ from: shop.store.name, replyTo: shop.profile.email || undefined, to: o.email, subject: words[0], lines: [`Hello ${o.name},`, words[1], list, `Total: ${total}`], link: { text: "See your order", url: urlFor(env.baseDomain, shop.slug, `/order/${key}`) } }));
+      jobs.push(sendMail({ from: shop.store.name, replyTo: shop.profile.email || undefined, to: o.email, subject: words[0], lines: [`Hello ${o.name},`, words[1], list, `Total: ${total}`], link: { text: "See your order", url: shopUrl(shop.slug, `/order/${key}`) } }));
     const news = moment === "paid" && o.method === "paystack" ? "New paid order" : moment === "placed" ? "New order" : null;
     if (news && shop.profile.email && shop.settings.emailOrders)
-      jobs.push(sendMail({ to: shop.profile.email, subject: `${news} ${o.number}, ${total}`, lines: [`${o.name} ordered from ${shop.store.name}.`, list, `Total: ${total}`], link: { text: "Open the order", url: urlFor(env.baseDomain, "app", `/stores/${storeId}/orders/${o.id}`) } }));
+      jobs.push(sendMail({ to: shop.profile.email, subject: `${news} ${o.number}, ${total}`, lines: [`${o.name} ordered from ${shop.store.name}.`, list, `Total: ${total}`], link: { text: "Open the order", url: appUrl(`/stores/${storeId}/orders/${o.id}`) } }));
     await Promise.all(jobs);
   } catch (error) {
     console.error("Could not send order emails:", error);

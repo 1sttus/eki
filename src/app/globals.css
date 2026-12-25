@@ -62,3 +62,11 @@
 .studio-busy { animation: studio-busy 1.6s ease-in-out infinite alternate; }
 @keyframes studio-busy { from { filter: none; } to { filter: grayscale(1) brightness(1.15) contrast(0.8); } }
 @media (prefers-reduced-motion: reduce) { .studio-busy { animation: none; } }
+
+/* A market stall's awning in the shop's own colour. Each stripe ends in its own scallop. */
+.awning {
+  --w: 2.25rem;
+  height: 3.75rem;
+  background: repeating-linear-gradient(90deg, var(--awning) 0 var(--w), #ffffff var(--w) calc(var(--w) * 2));
+  mask: radial-gradient(calc(var(--w) / 2) at 50% calc(100% - var(--w) / 2), #000 97%, transparent) 0 0 / var(--w) 100%, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--w) / 2) no-repeat;
+}

@@ -19,7 +19,7 @@ import { acceptInvite, changeMember, invite, listTeam } from "@/modules/stores/t
 
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const tag = crypto.randomUUID().slice(0, 8);
-let shop = "", owner = "", ikeja = "";
+let shop = "", owner = "", ikeja = "", buyer = "";
 const who = () => ({ storeId: shop, personId: owner, role: "owner" as const });
 const newPerson = async (name: string) => {
   const email = `${name}-${tag}@example.com`;
@@ -28,7 +28,7 @@ const newPerson = async (name: string) => {
 const add = (o: Partial<Parameters<typeof writeProduct>[3]> = {}) =>
   asStore(shop, (tx) => writeProduct(tx, { storeId: shop, personId: owner, currency: "NGN" }, null, { name: `Thing ${crypto.randomUUID().slice(0, 6)}`, description: "", priceMinor: 500_000, wasPriceMinor: null, section: "", featured: false, hidden: false, tags: [], options: [], variants: [], stock: 5, ...o }));
 const order = (product: string, o: Partial<Placing> = {}) =>
-  placeOrder({ storeId: shop, attempt: crypto.randomUUID(), wanted: [{ product, variant: null, quantity: 1 }], method: "transfer", pickup: true, area: null, address: "", name: "Chidi Okafor", phone: "0803 555 1234", email: "chidi@example.com", note: "", code: "", expectedMinor: 500_000, visitor: null, ...o });
+  placeOrder({ storeId: shop, buyerId: buyer, attempt: crypto.randomUUID(), wanted: [{ product, variant: null, quantity: 1 }], method: "transfer", pickup: true, area: null, address: "", name: "Chidi Okafor", phone: "0803 555 1234", email: "chidi@example.com", note: "", code: "", expectedMinor: 500_000, visitor: null, ...o });
 const read = async (key: string) => (await asStore(shop, (tx) => tx.select().from(orders).where(eq(orders.key, key))))[0]!;
 const stockOf = async (id: string) => (await asStore(shop, (tx) => tx.select({ stock: products.stock }).from(products).where(eq(products.id, id))))[0]!.stock;
 
@@ -36,6 +36,7 @@ const stockOf = async (id: string) => (await asStore(shop, (tx) => tx.select({ s
 const bank = { payments: new Map<string, object>(), refunds: new Map<string, { status: string; amount: number }>(), sent: [] as string[], down: false };
 beforeAll(async () => {
   owner = (await newPerson("seller")).id;
+  buyer = (await newPerson("buyer")).id;
   shop = await createStore(owner, { category: "fashion", country: "NG", name: "Orders" });
   ikeja = crypto.randomUUID();
   await asStore(shop, async (tx) => {

@@ -1,5 +1,6 @@
 export type Status = "waiting" | "new" | "accepted" | "preparing" | "ready" | "sent" | "completed" | "cancelled" | "expired";
-export type Method = "paystack" | "transfer" | "delivery";
+/** Cash and card are for sales the shop makes in person. */
+export type Method = "paystack" | "transfer" | "delivery" | "cash" | "card";
 interface Order { status: Status; pickup: boolean; payment: string; method: Method; totalMinor: number; refundedMinor: number }
 
 /** The one step an order can take next. Anything else is refused, whatever a browser sends. */
@@ -35,4 +36,5 @@ export const paymentName = (o: Order) =>
   : o.payment === "paid" ? "Paid"
   : o.payment === "claimed" ? "Customer says it is paid"
   : o.method === "delivery" ? (o.pickup ? "Pays on collection" : "Pays on delivery") : "Not paid";
-export const methodName: Record<Method, string> = { paystack: "Card, bank or USSD", transfer: "Bank transfer", delivery: "Pay on delivery" };
+export const methodName: Record<Method, string> = { paystack: "Card, bank or USSD", transfer: "Bank transfer", delivery: "Pay on delivery", cash: "Cash", card: "Card machine" };
+export const counterMethods = ["cash", "transfer", "card"] as const satisfies Method[];

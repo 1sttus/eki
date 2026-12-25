@@ -62,6 +62,14 @@ export const readImage = (tx: Tx, id: string) =>
 export const readPublicImage = (storeId: string, id: string) =>
   asPublic((tx) => tx.select(columns).from(assets).where(and(eq(assets.storeId, storeId), eq(assets.id, id)))).then((r) => r[0] ?? null);
 
+/** A picture on show in the open shop at this address. One small query, because a page of products asks for many. */
+export const readShopImage = (slug: string, id: string) =>
+  asPublic(async (tx) => (await tx.execute<{ bytes: Buffer; mime: string; width: number }>(sql`select a.bytes, a.mime, a.width from assets a join store_domains d on d.store_id = a.store_id
+    where a.id = ${id} and d.slug = ${slug} and (d.expires_at is null or d.expires_at > now())`)).rows[0] ?? null);
+/** A smaller copy for lists of products, so a page of them stays light on mobile data. */
+export const smaller = async (image: { bytes: Buffer; mime: string; width: number } | null, width: number) =>
+  image && (image.width > width ? { bytes: await sharp(image.bytes).resize({ width }).webp({ quality: 78 }).toBuffer(), mime: "image/webp" } : image);
+
 export const imageResponse = (image: { bytes: Buffer; mime: string } | null, cache: string) =>
   image
     ? new Response(new Uint8Array(image.bytes), {

@@ -1,10 +1,11 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
+import { writeBag } from "@/modules/orders/bag-link";
 
 /** `id` is the product, or the product and its chosen size or colour as "product.variant". */
 export interface BagItem { id: string; product: string; variant: string | null; name: string; choices: string; priceMinor: number; currency: string; stock: number | null; image: string | null }
-interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null }
+interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null; demo?: boolean }
 export interface BagLine { item: BagItem; quantity: number }
 interface Bag { count: number; lines: BagLine[]; clear: () => void; add: (id: string, quantity?: number) => void; open: () => void; ready: boolean }
 
@@ -24,8 +25,12 @@ export function orderText(shop: Pick<Shop, "name" | "decimals" | "locale">, line
   ].join("\n");
 }
 
-/** Holds what a visitor has picked. Only ids and quantities are stored, so names and prices always come from the shop. */
-export function BagProvider({ shop, items, children }: { shop: Shop; items: BagItem[]; children: ReactNode }) {
+/**
+ * Holds what a visitor has picked. `start` is a bag brought from the shop to the checkout, which is on another address
+ * and so cannot read what the shop saved. Only ids and quantities are stored, so names and
+ * prices always come from the shop.
+ */
+export function BagProvider({ shop, items, start, children }: { shop: Shop; items: BagItem[]; start?: Record<string, number>; children: ReactNode }) {
   const key = `bag:${shop.id}`;
   const [held, setHeld] = useState<Record<string, number>>({});
   const [ready, setReady] = useState(false);
@@ -33,6 +38,7 @@ export function BagProvider({ shop, items, children }: { shop: Shop; items: BagI
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    if (start) { setHeld(start); setReady(true); return; }
     const read = () => {
       try {
         const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
@@ -44,7 +50,7 @@ export function BagProvider({ shop, items, children }: { shop: Shop; items: BagI
     const other = (e: StorageEvent) => e.key === key && read();
     addEventListener("storage", other);
     return () => removeEventListener("storage", other);
-  }, [key]);
+  }, [key, start]);
 
   const lines = useMemo(() => items.flatMap((item) => {
     const quantity = Math.min(held[item.id] ?? 0, item.stock ?? MOST);
@@ -61,10 +67,10 @@ export function BagProvider({ shop, items, children }: { shop: Shop; items: BagI
     setHeld((now) => {
       const next = { ...now, [id]: Math.max(0, Math.min(to(Math.min(now[id] ?? 0, stock)), stock, MOST)) };
       if (!next[id]) delete next[id];
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Private browsing. The bag lasts until the page closes. */ }
+      if (!start) try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Private browsing. The bag lasts until the page closes. */ }
       return next;
     });
-  }, [items, key]);
+  }, [items, key, start]);
   const open = useCallback(() => dialog.current?.showModal(), []);
   const add = useCallback((id: string, quantity = 1) => { change(id, (n) => n + quantity); open(); }, [change, open]);
   const bag = useMemo(() => ({ count, lines, clear, add, open, ready }), [count, lines, clear, add, open, ready]);
@@ -116,7 +122,7 @@ export function BagProvider({ shop, items, children }: { shop: Shop; items: BagI
                   <input id="bag-where" value={where} onChange={(e) => setWhere(e.target.value)} maxLength={200} autoComplete="street-address" className="mt-1.5 block min-h-12 w-full rounded-xl border border-(--line) bg-transparent px-3.5" />
                 </>}
                 <p className="mt-4 flex justify-between font-display text-xl font-semibold tabular-nums"><span>Total</span><span>{money(lines.reduce((s, l) => s + l.item.priceMinor * l.quantity, 0), lines[0]!.item.currency)}</span></p>
-                {shop.checkout && <a href={shop.checkout} className="shop-btn mt-4 w-full">Check out</a>}
+                {shop.checkout && <a href={`${shop.checkout}?bag=${writeBag(lines.map((l) => [l.item.id, l.quantity]))}`} className="shop-btn mt-4 w-full">Check out</a>}
                 {send && <a href={send} rel="noreferrer" className={`${shop.checkout ? "shop-btn-quiet mt-2.5" : "shop-btn mt-4"} w-full`}>{shop.chat ? "Send order on WhatsApp" : "Send order by email"}</a>}
                 <p className="mt-3 text-[15px] leading-snug text-(--muted)">{shop.checkout ? "You see the delivery cost before you pay." : `${shop.name} will confirm delivery and how to pay.`}</p>
               </div>

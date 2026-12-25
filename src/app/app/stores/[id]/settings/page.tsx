@@ -9,7 +9,7 @@ import { deliveryAreas, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
 import { moneyIn } from "@/modules/orders/checkout";
 import { listBanks, type Bank } from "@/modules/payments/paystack";
-import { addArea, removeArea, saveBank, saveHours, saveNotices, savePayOnDelivery, savePickup, saveSearch, switchOnline } from "@/modules/stores/business-actions";
+import { addArea, removeArea, saveBank, saveHours, saveNotices, savePayOnDelivery, saveCustomerRider, savePickup, saveSearch, switchOnline } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 import { Manage } from "../manage";
@@ -39,13 +39,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {([["Business details", "Name, phone, email and address", "2"], ["Shop address", "The link customers visit", "3"], ["Logo and colour", "Shown across your shop", "5"], ["Category", "What customers find you under", "1"]] as const).map(([title, text, step]) => <li key={title}><Link href={`${base}/setup/${step}`} className="flex min-h-14 flex-wrap items-center justify-between gap-x-5 px-1 py-2.5 hover:bg-sheet"><span className="font-display font-medium text-cobalt underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}
         </ul>
 
-        <Part id="delivery" title="Delivery and collection" lead="You arrange delivery yourself. Customers see these prices before they pay.">
+        <Part id="delivery" title="Delivery and collection" lead="Agree with your customers who books the dispatch rider. For the areas you list here, you do, and they see your price before they pay.">
           {areas.length > 0 && <ul className="mb-6 divide-y divide-line border-y border-line">{areas.map((a) => <li key={a.id} className="flex items-center justify-between gap-4 px-1 py-2.5"><span className="min-w-0"><span className="font-medium">{a.name}</span>{a.note && <span className="block text-[15px] text-soft">{a.note}</span>}</span><span className="flex shrink-0 items-center gap-5 tabular-nums">{a.feeMinor ? money(a.feeMinor) : "Free"}<form action={removeArea.bind(null, id, a.id)}><Submit busy="Removing" className="link">Remove<span className="sr-only"> {a.name}</span></Submit></form></span></li>)}</ul>}
           <Form action={addArea.bind(null, id)} button="Add area" look="btn-quiet">
             <div className="grid gap-5 sm:grid-cols-2"><Input label="Where do you deliver?" name="name" maxLength={60} hint="Like: Ikeja, or Outside Lagos." /><Input label={`Delivery price (${store.currency})`} name="fee" inputMode="decimal" /></div>
             <Input label="How long does it take? (optional)" name="note" maxLength={100} hint="Like: 1 to 2 days." />
           </Form>
           <div className="mt-8"><Form action={savePickup.bind(null, id)} button="Save collection" look="btn-quiet"><Tick name="pickup" initial={s.pickup}>Customers can collect from me</Tick><Area label="Where and when to collect (optional)" name="note" rows={2} maxLength={300} initial={s.pickupNote} /></Form></div>
+          <div className="mt-8"><Form action={saveCustomerRider.bind(null, id)} button="Save rider choice" look="btn-quiet"><Tick name="rider" initial={s.customerRider}>Customers can send their own rider</Tick><p className="text-soft">They book and pay the rider, and tell you who is coming. The rider collects from the place above.</p></Form></div>
         </Part>
 
         <Part id="payment" title="Getting paid" lead="Checkout opens once one of these is on and you have a way to deliver.">

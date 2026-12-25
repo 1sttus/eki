@@ -1,8 +1,8 @@
 # EKI
 
-Your market. Your world. A platform where small businesses open their own online shops, each at its own address.
+Your market. Your world. A platform where small businesses open their own online shops, and everyone can shop from all of them in one place.
 
-Phase 1 (Foundation) is built. [docs/progress.md](docs/progress.md) says what works, what was tested and what is missing.
+[docs/progress.md](docs/progress.md) says what works, what was tested and what is missing.
 
 ## Run it on your computer
 
@@ -20,12 +20,14 @@ npm run dev
 
 | Address | What it is |
 | --- | --- |
-| http://localhost:3000 | Landing page |
+| http://localhost:3000 | The marketplace |
 | http://app.localhost:3000 | Sign-up, setup and shop dashboards |
 | http://admin.localhost:3000 | Administration |
-| http://your-shop.localhost:3000 | A shop |
+| http://localhost:3000/shop/your-shop | A shop. http://your-shop.localhost:3000 works too |
 
 Sign-up needs the test keys of the EKI app in [Clerk](https://dashboard.clerk.com). To try it without real email, use an address like `ada+clerk_test@example.com`. Clerk sends nothing to those, and the code is always 424242.
+
+To fill an empty database with five demo shops: `node scripts/demo/seed-local.mjs $DATABASE_URL`
 
 To make an account an administrator: `npm run admin:grant -- person@example.com`
 

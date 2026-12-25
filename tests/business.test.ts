@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { readCsv, writeCsv } from "@/lib/csv";
-import { afterSignIn } from "@/modules/accounts/join";
+import { afterSignIn, carry } from "@/modules/accounts/join";
+import { readBag, writeBag } from "@/modules/orders/bag-link";
 import { nextStep, type Status } from "@/modules/orders/workflow";
 import { readPeriod } from "@/modules/stores/figures";
 import { can, roles, type Permission } from "@/modules/stores/permissions";
@@ -39,9 +40,22 @@ test("dates follow the shop's own day, and nonsense falls back", () => {
     expect(readPeriod({ days: "custom", ...bad }, "Africa/Lagos", now).key).toBe("30");
 });
 
-test("after signing in, a link leads only to an invitation", () => {
-  expect(afterSignIn("a".repeat(32))).toBe(`/join/${"a".repeat(32)}`);
-  for (const bad of ["//evil.example", "https://evil.example", "../x", "", undefined, ["a"]]) expect(afterSignIn(bad)).toBeNull();
+test("after signing in, a link leads only to an invitation, a new shop or a checkout", () => {
+  const bag = writeBag([[crypto.randomUUID(), 2], [`${crypto.randomUUID()}.${crypto.randomUUID()}`, 1]]);
+  expect(afterSignIn({ join: "a".repeat(32) })).toBe(`/join/${"a".repeat(32)}`);
+  for (const good of ["/new", `/buy/ada-fabrics?bag=${bag}`]) {
+    expect(afterSignIn({ next: good })).toBe(good);
+    // It survives the trip from the sign-in page to the sign-up page.
+    expect(afterSignIn(Object.fromEntries(new URLSearchParams(carry(good).slice(1))))).toBe(good);
+  }
+  for (const bad of ["//evil.example", "https://evil.example", "../x", "", undefined, ["a"], "/new?x=1", "/stores/1", `/buy/ada?bag=${bag}&next=//evil.example`, `/buy/../stores?bag=${bag}`, `/buy//evil.example?bag=${bag}`, "/buy/ada?bag=", `/buy/ada?bag=${bag}\n`])
+    expect([afterSignIn({ join: bad }), afterSignIn({ next: bad })], String(bad)).toEqual([null, null]);
+});
+
+test("a bag in a link is read back exactly, or not at all", () => {
+  const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+  expect(readBag(writeBag([[a, 3], [`${a}.${b}`, 99]]))).toEqual({ [a]: 3, [`${a}.${b}`]: 99 });
+  for (const bad of [undefined, "", a, `${a}~0`, `${a}~100`, `${a}~1,`, `x~1`, `${a}~1;drop`, Array(51).fill(`${a}~1`).join(",")]) expect(readBag(bad)).toBeNull();
 });
 
 describe("the product form", () => {

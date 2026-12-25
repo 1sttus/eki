@@ -8,7 +8,7 @@ A feature is marked done only when it works end to end and a test covers it.
 | 2. Storefront engine | Built and tested |
 | 3. Business management and checkout | Built. Online payment waits for a Paystack account |
 | 4. Subscriptions | Not started |
-| 5. Marketplace, part one | Not started |
+| 5. Marketplace, part one | Built and tested, except the assistant's own answers. See below |
 | 6. Marketplace, part two | Not started |
 | 7. Dispatch | Not started |
 | 8. Adverts | Not started |
@@ -43,7 +43,7 @@ Phases 1 to 5 make the first release.
 **Not tested**
 - The photo studio on a wide range of real product photos. Thin, see-through and shiny things are the hardest to cut out
 - An email landing in a real inbox. The tests use Clerk's test addresses, which send nothing
-- Shop addresses on the live site, which need a wildcard certificate. See step 3 in deployment.md
+- Shop addresses like name.eki.space on the live site, which need a wildcard certificate. See step 3 in deployment.md. Shops also open at eki.space/shop/name, which needs nothing
 - Clerk's bot check and its lock after repeated tries
 - Behaviour under heavy traffic
 
@@ -60,7 +60,7 @@ Phases 1 to 5 make the first release.
 ## Phase 3: Business management and checkout
 
 **Works and tested**
-- Checkout without an account: delivery areas or collection, discount codes, bank transfer and pay on delivery. The server works out every total
+- Checkout: delivery areas or collection, discount codes, bank transfer and pay on delivery. The server works out every total
 - Stock is held when an order is placed, so the last item sells once. Unpaid orders give it back
 - Orders from new to completed, with cancelling, recording refunds, invoices and receipts
 - An order page for the customer, reached by a private link
@@ -82,5 +82,26 @@ Phases 1 to 5 make the first release.
 **Not built**
 - Checking a seller's phone number before they take online payments
 - Moving sections around on the shop's home page, and choosing the menu
-- Customer accounts, flash sales and campaigns
+- Flash sales and campaigns
 - Letting a customer download their own data without asking the shop
+
+## Phase 5: Marketplace, part one
+
+Brought forward before subscriptions.
+
+**Works and tested**
+- The front page of EKI: newest products, at most four from each shop, then the shops themselves, and search across all of them
+- Every shop also opens at eki.space/shop/name. The old landing page for sellers is at /sell
+- One account for everyone. Looking around needs none, ordering does, and the bag survives signing up. The database refuses an order that does not belong to the person placing it
+- "Your orders" across every shop
+- Receipts: the customer's own once an order is paid, and one for sales made in person, which take stock and count in the figures. Print, save as PDF or send by WhatsApp
+- Riders: the shop delivers and names its rider, or lets customers send their own and name them
+- Demo shops, marked on every page, card and receipt. They come after real shops and do not use up their owner's five
+
+**Written, but tested only against a stand-in**
+- The shopping assistant. The tests check that it shows only products its search found, stops after a few rounds and keeps to its limits. Without it, the same box is a plain search and says so
+
+**Not built**
+- Paid and premium places on the front page
+- Booking and tracking riders inside EKI, which is phase 7
+- Reviews, favourites and following a shop

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { address, confirmEmail, openShop, signUp, unique, url } from "./helpers";
+import { address, confirmEmail, openShop, send, signUp, unique, url } from "./helpers";
 
 const settle = (page: Page, text: string) => expect(page.getByText(text).first()).toBeVisible();
 const noSideways = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} scrolls sideways`).toBeLessThanOrEqual(0);
@@ -40,7 +40,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   // Until there is a way to pay, the shop has no checkout.
   const buyer = await (await browser.newContext()).newPage();
   await buyer.goto(url(`nkem-${id}`, "/checkout"));
-  await expect(buyer.getByRole("heading", { name: "Check out" })).toHaveCount(0);
+  await expect(buyer).toHaveURL(url(null, `/shop/nkem-${id}`));
   await go("/settings");
   await page.getByLabel("Where do you deliver?").fill("Ikeja");
   await page.getByLabel(/^Delivery price/).fill("1500");
@@ -65,14 +65,22 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await settle(page, "WELCOME10 is ready to use.");
 
   // The customer picks a size, uses the code and pays by transfer.
-  await buyer.goto(url(`nkem-${id}`, "/shop"));
-  await buyer.getByRole("link", { name: "Adire shirt" }).first().click();
+  // They find it on the marketplace, and shop at EKI's own address.
+  await buyer.goto(url(null, `/find?q=adire+shirt`));
+  await buyer.getByRole("listitem").filter({ hasText: "Nkem Wears" }).getByRole("link", { name: "Adire shirt" }).first().click();
+  await expect(buyer).toHaveURL(new RegExp(`/shop/nkem-${id}/products/`));
   await expect(buyer.getByText("₦10,000").first()).toBeVisible();
   await buyer.getByRole("radio", { name: "Large" }).check();
   await buyer.getByRole("radio", { name: "Red" }).check();
   await expect(buyer.getByText("₦12,000").first()).toBeVisible();
   await buyer.getByRole("button", { name: /^Add to bag/ }).click();
   await buyer.getByRole("link", { name: "Check out" }).click();
+  // Ordering needs an EKI account. The bag is still there after making one.
+  await expect(buyer.getByRole("heading", { name: "Sign in to order" })).toBeVisible();
+  await buyer.getByRole("link", { name: "Create an account" }).click();
+  await expect(buyer).toHaveURL(/sign-up\?next=/);
+  await signUp(buyer, "Tola Ade", address("tola"), "", new URL(buyer.url()).search);
+  await confirmEmail(buyer, "Check out");
   await expect(buyer.getByRole("heading", { name: "Check out" })).toBeVisible();
   await buyer.getByText("Deliver to Ikeja").click();
   await buyer.getByLabel("Discount code").fill("wrong");
@@ -82,6 +90,8 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await buyer.getByRole("button", { name: "Use", exact: true }).click();
   await expect(buyer.getByText("WELCOME10 is applied.")).toBeVisible();
   await expect(buyer.getByText("₦12,300")).toBeVisible();
+  await expect(buyer.getByLabel("Your name")).toHaveValue("Tola Ade");
+  await buyer.getByLabel("Your name").fill("");
   await buyer.getByRole("button", { name: "Place order" }).click();
   await expect(buyer.getByText("Enter your name.")).toBeVisible();
   await buyer.getByLabel("Delivery address").fill("12 Allen Avenue");
@@ -94,7 +104,16 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await buyer.getByRole("button", { name: "Place order" }).click();
   await expect(buyer.getByRole("heading", { name: "Thank you, Tola" })).toBeVisible();
   await expect(buyer.getByText("0123456789")).toBeVisible();
+  await expect(buyer).toHaveURL(/order\/[\w-]{32}$/);
   const link = buyer.url();
+  // The bag is empty now, and the order is listed in the account.
+  await buyer.goto(url(null, `/shop/nkem-${id}`));
+  await expect(buyer.getByRole("button", { name: "Bag, empty" }).or(buyer.getByRole("button", { name: /^Bag, 0/ })).or(buyer.getByRole("button", { name: "Bag", exact: true }))).toBeVisible();
+  await buyer.goto(url("app"));
+  await buyer.getByRole("link", { name: "Nkem Wears" }).click();
+  await expect(buyer).toHaveURL(link);
+  expect((await buyer.goto(`${link}/receipt`))!.status(), "no receipt before the money").toBe(404);
+  await buyer.goto(link);
   await buyer.getByRole("button", { name: /sent/i }).click();
   await expect(buyer.getByText("is checking for your transfer")).toBeVisible();
 
@@ -105,11 +124,20 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await page.getByRole("link", { name: "1001" }).click();
   await page.getByRole("button", { name: "The money is in my account" }).click();
   await settle(page, "Payment received");
+  await page.getByLabel("Rider's name").fill("Musa Bello");
+  await page.getByLabel("Rider's phone").fill("08039998888");
+  await page.getByRole("button", { name: "Save rider" }).click();
+  await settle(page, "Musa Bello");
   for (const step of ["Accept order", "Start preparing", "Mark as ready", "Send it out", "Mark as delivered"]) await page.getByRole("button", { name: step }).click();
   await expect(page.getByText("Refund this order")).toBeVisible();
   await noSideways(page, "order");
   await buyer.goto(link);
   await expect(buyer.getByRole("heading", { name: "All done" })).toBeVisible();
+  await expect(buyer.getByText("Musa Bello")).toBeVisible();
+  await buyer.getByRole("link", { name: "Get your receipt" }).click();
+  await expect(buyer.getByRole("heading", { name: "Receipt" })).toBeVisible();
+  await expect(buyer.getByText("Paid. Bank transfer")).toBeVisible();
+  await noSideways(buyer, "receipt");
   await page.getByText("Refund this order").click();
   await page.getByLabel(/^Amount/).fill("99999");
   await page.getByRole("button", { name: "Record refund" }).click();
@@ -134,6 +162,23 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await page.getByRole("button", { name: "Save stock" }).click();
   await settle(page, "Stock saved");
 
+  // A sale across the counter makes a receipt and leaves the stock right.
+  await go("/orders/new");
+  await page.getByRole("button", { name: "One more Adire shirt, Large, Red" }).click();
+  await page.getByRole("button", { name: "One more Adire shirt, Large, Red" }).click();
+  await page.getByLabel("Customer's name").fill("Uche");
+  await noSideways(page, "new receipt");
+  await page.getByRole("button", { name: "Save and make receipt" }).click();
+  await settle(page, "Sale saved.");
+  await settle(page, "₦24,000");
+  const shared = new URL((await page.getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href"))!).searchParams.get("text")!.match(/http\S+/)![0];
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(shared);
+  await expect(guest.getByRole("heading", { name: "Receipt" })).toBeVisible();
+  await expect(guest.getByText("Paid. Cash")).toBeVisible();
+  await go("/stock");
+  await expect(page.getByLabel("Stock of Adire shirt, Large, Red")).toHaveValue("7");
+
   // A second person helps with stock, and only stock.
   const helperEmail = address("helper");
   await go("/team");
@@ -153,7 +198,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await expect(helper.getByRole("heading", { name: "Join Nkem Wears" })).toBeVisible();
   await helper.getByRole("button", { name: "Join the team" }).click();
   await expect(helper.getByRole("heading", { name: "Nkem Wears", exact: true })).toBeVisible();
-  for (const [path, status] of [["/stock", 200], ["/orders", 200], ["/customers", 404], ["/discounts", 404], ["/team", 404], ["/settings", 404], ["/design", 404], ["/export/orders", 404], ["/export/customers", 404]] as const)
+  for (const [path, status] of [["/stock", 200], ["/orders", 200], ["/orders/new", 404], ["/customers", 404], ["/discounts", 404], ["/team", 404], ["/settings", 404], ["/design", 404], ["/export/orders", 404], ["/export/customers", 404]] as const)
     expect((await helper.goto(url("app", base + path)))!.status(), path).toBe(status);
   await helper.goto(url("app", `${base}/orders?show=all`));
   await helper.getByRole("link", { name: "1001" }).click();
@@ -185,8 +230,12 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
   await page.getByLabel("Accept payment on delivery").check();
   await page.getByRole("button", { name: "Save pay on delivery" }).click();
   await expect(page.getByText("Saved").nth(1)).toBeVisible();
+  await page.getByLabel("Customers can send their own rider").check();
+  await page.getByRole("button", { name: "Save rider choice" }).click();
+  await expect(page.getByText("Saved").nth(2)).toBeVisible();
 
-  const buyer = await (await browser.newContext({ viewport: { width: 1200, height: 800 }, isMobile: false, hasTouch: false })).newPage();
+  // The buyer already has an account. The seller's does: anyone on EKI can buy from any shop.
+  const buyer = await (await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 1200, height: 800 }, isMobile: false, hasTouch: false })).newPage();
   const press = async (name: string | RegExp, role: "link" | "button" | "radio" | "textbox", key = "Enter") => {
     const target = buyer.getByRole(role, { name }).first();
     await expect(target).toBeVisible();
@@ -199,14 +248,47 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
   await press(/^Add to bag/, "button");
   await press("Check out", "link");
   // The total comes slowly, as on a weak connection. Every control still has to be reachable.
-  await buyer.route("**/checkout", async (route) => { if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
-  await press(/Collect it yourself/, "radio", "Space");
+  await buyer.route("**/buy/**", async (route) => { if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  // Tab goes to the group, and the arrow keys move within it.
+  await press(/Collect it yourself/, "radio", "ArrowDown");
+  await expect(buyer.getByRole("radio", { name: /Send my own rider/ })).toBeChecked();
   await press("Your name", "textbox", "");
+  await buyer.keyboard.press("Control+A");
   await buyer.keyboard.type("Sade");
   await press("Phone number", "textbox", "");
+  await buyer.keyboard.press("Control+A");
   await buyer.keyboard.type("08031112222");
   await press("Place order", "button", "");
   await expect(buyer.getByText("Goods", { exact: true })).toBeVisible();
   await buyer.keyboard.press("Enter");
   await expect(buyer.getByRole("heading", { name: "Thank you, Sade" })).toBeVisible();
+  await press("Rider's name", "textbox", "");
+  await buyer.keyboard.type("Ibrahim");
+  await press("Rider's phone", "textbox", "");
+  await buyer.keyboard.type("08037776666");
+  await press("Save rider", "button");
+  await expect(buyer.getByText("Your rider is Ibrahim")).toBeVisible();
+  await page.goto(url("app", `/stores/${shop}`));
+  await settle(page, "Ibrahim is the rider for order 1001");
+});
+
+test("a visitor finds things across shops, and the assistant says when it is only searching", async ({ page }) => {
+  await page.goto(url(null));
+  await expect(page.getByRole("heading", { name: "What are you shopping for today?" })).toBeVisible();
+  await noSideways(page, "the marketplace");
+  await page.getByLabel("What are you looking for?").fill("zzqx nothing sells this");
+  await page.getByRole("button", { name: "Ask EKI" }).click();
+  await expect(page.getByText("Nothing on EKI matches that yet.")).toBeVisible();
+  for (const path of ["/find?q=zzqx", "/find?q=%27%3B--%20%26%7C!()", "/find?category=nope", "/shops", "/sell", "/credits"]) {
+    expect((await page.goto(url(null, path)))!.status(), path).toBe(200);
+    await noSideways(page, path);
+  }
+  // Nobody can spend the assistant's budget from another site.
+  const ask = (headers: Record<string, string>, body: string) => send("localhost:3100", "/ask", "POST", { "content-type": "application/json", ...headers }, body);
+  const good = JSON.stringify({ question: "boots", before: [] });
+  expect((await ask({}, good)).status).toBe(403);
+  expect((await ask({ origin: "https://evil.example" }, good)).status).toBe(403);
+  expect((await ask({ origin: "http://localhost:3100" }, "{")).status).toBe(400);
+  expect((await ask({ origin: "http://localhost:3100" }, JSON.stringify({ question: "x".repeat(301), before: [] }))).status).toBe(400);
+  expect((await ask({ origin: "http://localhost:3100" }, good)).status).toBe(200);
 });

@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { changeMind, payNow, sentMoney } from "@/modules/orders/actions";
+import { changeMind, payNow, sendRider, sentMoney } from "@/modules/orders/actions";
 
 /** Looks again every few seconds while a payment is being confirmed. */
 export function Watch() {
@@ -11,6 +11,16 @@ export function Watch() {
     const timer = setInterval(() => (left-- > 0 ? router.refresh() : clearInterval(timer)), 5000);
     return () => clearInterval(timer);
   }, [router]);
+  return null;
+}
+
+/** The bag is kept by the shop's pages, so it is emptied here once its order exists, and not each time the order is looked at. */
+export function EmptyBag({ storeId }: { storeId: string }) {
+  useEffect(() => {
+    if (window.location.hash !== "#placed") return;
+    try { localStorage.removeItem(`bag:${storeId}`); } catch { /* Private browsing. */ }
+    history.replaceState(history.state, "", window.location.pathname);
+  }, [storeId]);
   return null;
 }
 
@@ -48,5 +58,26 @@ export function CancelButton({ orderKey }: { orderKey: string }) {
       {error && <p role="alert" className="mb-3 font-semibold">{error}</p>}
       <button type="button" disabled={busy} onClick={() => (sure ? void run(() => changeMind(orderKey)) : setSure(true))} className="shop-btn-quiet">{busy ? "Cancelling" : sure ? "Yes, cancel it" : "Cancel this order"}</button>
     </div>
+  );
+}
+
+/** For an order the customer's own rider will fetch. */
+export function RiderForm({ orderKey, name, phone, ready }: { orderKey: string; name: string; phone: string; ready: boolean }) {
+  const { busy, error, run } = useWork();
+  const [open, setOpen] = useState(!name);
+  const box = "block min-h-12 w-full rounded-[min(var(--card-r),0.8rem)] border border-(--line) bg-transparent px-3.5 py-2.5";
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-2 min-h-11 font-medium underline underline-offset-4">Change rider</button>;
+  return (
+    <form className="mt-5 max-w-md space-y-4 rounded-(--card-r) bg-(--tile) p-5" onSubmit={(event) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      void run(async () => { const done = await sendRider(orderKey, String(form.get("rider")), String(form.get("rider-phone"))); if (!done.error) setOpen(false); return done; });
+    }}>
+      <p>{ready ? "Your order is ready. Book your rider and tell the shop who is coming." : "Tell the shop who is coming. Send your rider once this page says the order is ready."}</p>
+      {error && <p role="alert" className="font-semibold">{error}</p>}
+      <div><label htmlFor="rider" className="mb-1.5 block font-medium">Rider&apos;s name</label><input id="rider" name="rider" defaultValue={name} required maxLength={80} autoComplete="off" className={box} /></div>
+      <div><label htmlFor="rider-phone" className="mb-1.5 block font-medium">Rider&apos;s phone</label><input id="rider-phone" name="rider-phone" type="tel" defaultValue={phone} required maxLength={20} autoComplete="off" className={box} /></div>
+      <button className="shop-btn" disabled={busy}>{busy ? "Saving" : "Save rider"}</button>
+    </form>
   );
 }

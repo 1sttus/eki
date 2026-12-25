@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { after } from "next/server";
-import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { appUrl, shopBase, shopUrl } from "@/lib/shop-url";
 import { checkoutOptions } from "@/modules/orders/checkout";
 import { tidyShop } from "@/modules/payments/service";
 import { productPath, range, type View } from "@/modules/storefront/parts";
@@ -30,9 +29,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const image = view.kind === "product" ? view.product.imageId : (shop.profile.coverId ?? shop.products.find((p) => p.imageId)?.imageId);
   return {
     title: { absolute: title }, description,
-    alternates: { canonical: urlFor(env.baseDomain, shop.slug, pathOf(view)) },
-    ...(view.kind === "list" && view.q ? { robots: { index: false } } : {}),
-    openGraph: { title, description, ...(image ? { images: [urlFor(env.baseDomain, shop.slug, `/media/${image}`)] } : {}) },
+    alternates: { canonical: shopUrl(shop.slug, pathOf(view)) },
+    ...(shop.demo || (view.kind === "list" && view.q) ? { robots: { index: false } } : {}),
+    openGraph: { title, description, ...(image ? { images: [shopUrl(shop.slug, `/media/${image}`)] } : {}) },
   };
 }
 
@@ -42,8 +41,8 @@ function facts(shop: OpenShop, view: Extract<View, { kind: "product" }>) {
   const decimals = shop.country.currencyDecimals;
   return JSON.stringify({
     "@context": "https://schema.org", "@type": "Product", name: p.name, description: p.description || undefined,
-    image: photos.map((id) => urlFor(env.baseDomain, shop.slug, `/media/${id}`)),
-    offers: { "@type": "Offer", price: (range(p)[0] / 10 ** decimals).toFixed(decimals), priceCurrency: p.currency, availability: `https://schema.org/${p.stock === 0 ? "OutOfStock" : "InStock"}`, url: urlFor(env.baseDomain, shop.slug, productPath(p)) },
+    image: photos.map((id) => shopUrl(shop.slug, `/media/${id}`)),
+    offers: { "@type": "Offer", price: (range(p)[0] / 10 ** decimals).toFixed(decimals), priceCurrency: p.currency, availability: `https://schema.org/${p.stock === 0 ? "OutOfStock" : "InStock"}`, url: shopUrl(shop.slug, productPath(p)) },
   }).replace(/</g, "\\u003c");
 }
 
@@ -51,13 +50,14 @@ export default async function Page(props: Props) {
   const found = await load(props);
   if (!found) notFound();
   const { shop, view, path } = found;
-  if (shop.moved) permanentRedirect(urlFor(env.baseDomain, shop.slug, path.length ? `/${path.map(encodeURIComponent).join("/")}` : "/"));
+  if (shop.moved) permanentRedirect(shopUrl(shop.slug, path.length ? `/${path.map(encodeURIComponent).join("/")}` : "/"));
   if (!view) notFound();
   after(() => tidyShop(shop.id));
+  const base = await shopBase();
   return (
     <>
-      {view.kind === "product" && <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: facts(shop, view) }} />}
-      <Storefront shop={shop} media="/media/" base="" view={view} checkout={(await checkoutOptions(shop.id)).open} />
+      {view.kind === "product" && !shop.demo && <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: facts(shop, view) }} />}
+      <Storefront shop={shop} media={`${base}/media/`} base={base} view={view} demo={shop.demo} checkout={(await checkoutOptions(shop.id)).open ? appUrl(`/buy/${shop.slug}`) : null} />
     </>
   );
 }

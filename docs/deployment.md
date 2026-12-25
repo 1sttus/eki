@@ -62,6 +62,10 @@ Everything here is off until its setting exists. Bank transfer and pay on delive
 - **Resend:** verify eki.space in Resend, then add `RESEND_API_KEY` and, if wanted, `MAIL_FROM`.
 - **The regular check:** Supabase calls `https://app.eki.space/hooks/check` every ten minutes, using `pg_cron` and `pg_net`. The job is named `eki-check`.
 
+### The shopping assistant
+
+On Vercel it needs no key, only credit in AI Gateway. Elsewhere set `AI_GATEWAY_API_KEY`. Questions are kept by the AI provider for 30 days. `ASSISTANT_DAILY` limits how many it answers in a day. `ASSISTANT_MODEL` changes the model.
+
 ## 6. Check before inviting anyone
 
 - Sign up with a real address and enter the emailed code.

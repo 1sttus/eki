@@ -1,11 +1,13 @@
+import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { asStore, type Tx } from "@/db/client";
 import { orderEvents, orderLines, orders, payments, refunds, stockMoves } from "@/db/schema";
 import { receiveMoney, totalRefunds } from "@/modules/payments/service";
 import { can, type Role } from "@/modules/stores/permissions";
-import { record, StoreProblem } from "@/modules/stores/service";
-import { release } from "./checkout";
-import { isOpen, needsManager, nextStep, statusName } from "./workflow";
+import { readStore, record, StoreProblem } from "@/modules/stores/service";
+import { CheckoutProblem, priceOrder, release, type Wanted } from "./checkout";
+import { OutOfStock, takeStock } from "./stock";
+import { isOpen, needsManager, nextStep, statusName, type counterMethods } from "./workflow";
 
 export const ORDERS_ON_A_PAGE = 30;
 export const filters = {
@@ -80,6 +82,52 @@ async function takeMoney(tx: Tx, who: Actor, order: typeof orders.$inferSelect, 
   });
   return receiveMoney(tx, order, who.personId);
 }
+
+export interface Sale { attempt: string; wanted: Wanted[]; method: (typeof counterMethods)[number]; name: string; phone: string; expectedMinor: number }
+/** Writes down goods sold in person: paid, handed over and out of stock, all at once. Asking twice with one attempt saves one sale. */
+export async function sellInPerson(who: Actor, sale: Sale): Promise<string> {
+  const earlier = () => asStore(who.storeId, async (tx) => (await tx.select({ id: orders.id }).from(orders).where(eq(orders.attempt, sale.attempt)))[0]?.id);
+  const before = await earlier();
+  if (before) return before;
+  const id = crypto.randomUUID();
+  try {
+    await asStore(who.storeId, async (tx) => {
+      const { store, country } = await readStore(tx);
+      const { lines, ...amounts } = await priceOrder(tx, { store, country }, sale.wanted, null, "");
+      if (amounts.totalMinor !== sale.expectedMinor) throw new StoreProblem("A price has changed since you opened this page. Refresh it and check the total.");
+      const [order] = await tx.insert(orders).values({
+        id, storeId: who.storeId, key: randomBytes(24).toString("base64url"), attempt: sale.attempt, source: "counter", status: "completed", payment: "paid", method: sale.method,
+        name: sale.name || "Customer", phone: sale.phone, pickup: true, currency: store.currency, ...amounts, holding: false, paidAt: sql`now()` as never, closedAt: sql`now()` as never,
+      }).returning({ number: orders.number });
+      await tx.insert(orderLines).values(lines.map((l) => ({ ...l, storeId: who.storeId, orderId: id })));
+      await takeStock(tx, who.storeId, id, lines);
+      if (amounts.totalMinor)
+        await tx.insert(payments).values({
+          id: crypto.randomUUID(), storeId: who.storeId, orderId: id, provider: sale.method, reference: `${sale.method}-${crypto.randomUUID()}`,
+          amountMinor: amounts.totalMinor, currency: store.currency, status: "paid", confirmedBy: who.personId, paidAt: sql`now()` as never,
+        });
+      await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: "sold", actorId: who.personId });
+      await record(tx, who.storeId, who.personId, "order.sold", { order: order!.number });
+    });
+  } catch (error) {
+    if (error instanceof OutOfStock || error instanceof CheckoutProblem) throw new StoreProblem(error.message);
+    if ((error as { cause?: { constraint?: string } }).cause?.constraint === "orders_store_id_attempt_key") {
+      const first = await earlier();
+      if (first) return first;
+    }
+    throw error;
+  }
+  return id;
+}
+
+/** Who carries a delivery the shop arranged. The customer sees it on their order page. */
+export const nameRider = (who: Actor, id: string, name: string, phone: string) =>
+  asStore(who.storeId, async (tx) => {
+    const order = await lock(tx, id);
+    if (order.riderBy !== "shop" || !isOpen(order.status)) throw new StoreProblem("The rider for this order can no longer be changed.");
+    await tx.update(orders).set({ riderName: name, riderPhone: phone }).where(eq(orders.id, id));
+    await record(tx, who.storeId, who.personId, "order.rider", { order: order.number });
+  });
 
 /** The shop has seen the money in its own bank or hand. */
 export const confirmMoney = (who: Actor, id: string) =>

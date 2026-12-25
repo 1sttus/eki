@@ -4,9 +4,9 @@ import { suggestSlug } from "@/modules/stores/slug";
 import stall from "./stall.webp";
 
 /** The opening: a market stall whose sign carries whatever name the visitor types. */
-export function NameYourShop({ base, signUp }: { base: string; signUp: string }) {
+export function NameYourShop({ around, signUp }: { around: { before: string; after: string }; signUp: string }) {
   const [name, setName] = useState("");
-  const slug = suggestSlug(name);
+  const address = around.before + (suggestSlug(name) || "your-shop") + around.after;
   const sign = name.trim() || "Your shop";
   return (
     <section className="relative mx-2.5 overflow-hidden rounded-[1.75rem] text-white md:mx-4 md:rounded-[2.5rem]" style={{ background: "linear-gradient(#1626cc, #2336ff 38%, #7d97ff)" }}>
@@ -26,7 +26,7 @@ export function NameYourShop({ base, signUp }: { base: string; signUp: string })
           <img src={stall.src} width={stall.width} height={stall.height} alt="" className="relative block h-auto w-full [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_95.5%,transparent)]" fetchPriority="high" />
           <div className="absolute flex flex-col items-center justify-center text-center text-ink" style={{ left: "22%", top: "9.9%", width: "56%", height: "15.9%" }}>
             <p className="max-w-full truncate px-[1cqw] font-semibold leading-[1.15] tracking-[-0.035em]" style={{ fontSize: `${Math.max(2.9, Math.min(6.4, 84 / sign.length))}cqw` }}>{sign}</p>
-            <p className="max-w-full truncate px-[1cqw] leading-tight text-cobalt" style={{ fontSize: `${Math.max(1.9, Math.min(2.7, 82 / (slug.length + base.length + 1)))}cqw` }}>{slug || "your-shop"}.{base}</p>
+            <p className="max-w-full truncate px-[1cqw] leading-tight text-cobalt" style={{ fontSize: `${Math.max(1.9, Math.min(2.7, 82 / address.length))}cqw` }}>{address}</p>
           </div>
         </div>
       </div>

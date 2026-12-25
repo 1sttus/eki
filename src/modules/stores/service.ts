@@ -37,7 +37,7 @@ export const listMyStores = (personId: string) =>
     tx
       .select({
         id: stores.id, name: stores.name, setupStep: stores.setupStep, publishedAt: stores.publishedAt,
-        suspendedAt: stores.suspendedAt, color: storeProfiles.color, slug: storeDomains.slug, role: storeMembers.role,
+        suspendedAt: stores.suspendedAt, color: storeProfiles.color, slug: storeDomains.slug, role: storeMembers.role, demo: stores.demo,
       })
       .from(stores)
       .innerJoin(storeMembers, eq(storeMembers.storeId, stores.id))
@@ -68,7 +68,7 @@ export class StoreProblem extends Error {}
 
 export async function createStore(personId: string, input: { category: string; country: string; name: string }) {
   const id = crypto.randomUUID();
-  const owned = await asPerson(personId, (tx) => tx.select({ n: count() }).from(storeMembers).where(eq(storeMembers.role, "owner")));
+  const owned = await asPerson(personId, (tx) => tx.select({ n: count() }).from(storeMembers).innerJoin(stores, eq(stores.id, storeMembers.storeId)).where(and(eq(storeMembers.role, "owner"), eq(stores.demo, false))));
   if ((owned[0]?.n ?? 0) >= MAX_STORES_PER_PERSON) throw new StoreProblem(`One account can own up to ${MAX_STORES_PER_PERSON} shops.`);
   await asStore(id, async (tx) => {
     const category = (await listCategories(tx)).find((c) => c.key === input.category);

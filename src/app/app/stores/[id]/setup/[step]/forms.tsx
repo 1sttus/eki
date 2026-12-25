@@ -75,7 +75,7 @@ export function BusinessForm({ id, initial, regionLabel, dialCode, cta }: { id: 
   );
 }
 
-export function AddressForm({ id, base, shopName, current, open, cta }: { id: string; base: string; shopName: string; current: string | null; open: boolean; cta: string }) {
+export function AddressForm({ id, around, shopName, current, open, cta }: { id: string; around: { before: string; after: string }; shopName: string; current: string | null; open: boolean; cta: string }) {
   const [state, action] = useActionState(saveAddress.bind(null, id), none);
   const [slug, setSlug] = useState(current ?? suggestSlug(shopName));
   const [result, setResult] = useState<{ slug: string; ok: boolean; message: string } | null>(null);
@@ -96,9 +96,10 @@ export function AddressForm({ id, base, shopName, current, open, cta }: { id: st
       <Problem state={state} />
       <div>
         <label htmlFor="slug" className="mb-1.5 block font-semibold">Your shop&apos;s address</label>
-        <div className="flex items-stretch rounded-md border-2 border-line focus-within:border-cobalt">
-          <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, "-"))} className="min-h-14 min-w-0 flex-1 rounded-l-md px-3.5 text-right font-display text-xl font-semibold focus:outline-none" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} required aria-describedby="slug-status" />
-          <span className="flex items-center rounded-r-md bg-sheet px-3.5 font-display text-xl text-soft">.{base}</span>
+        <div className="flex items-stretch overflow-hidden rounded-md border-2 border-line focus-within:border-cobalt">
+          {around.before && <span className="flex items-center bg-sheet pl-3.5 pr-2 font-display text-soft sm:text-xl">{around.before}</span>}
+          <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, "-"))} className="min-h-14 min-w-0 flex-1 px-2.5 font-display text-xl font-semibold focus:outline-none" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} required aria-describedby="slug-status" />
+          {around.after && <span className="flex items-center bg-sheet px-3.5 font-display text-xl text-soft">{around.after}</span>}
         </div>
         <p id="slug-status" aria-live="polite" className={`mt-2 min-h-7 font-semibold ${shown?.ok ? "text-leaf" : "text-red"}`}>
           {slug === current ? <span className="text-soft">This is your address now.</span> : shown?.message}

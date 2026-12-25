@@ -49,7 +49,7 @@ beforeAll(async () => {
     await tx.update(stores).set({ publishedAt: sql`now()` });
   });
   // One paid and partly refunded order, so every table has something in it to steal.
-  const placed = await placeOrder({ storeId: b.store, attempt: crypto.randomUUID(), wanted: [{ product: productB, variant: null, quantity: 1 }], method: "transfer", pickup: true, area: null, address: "", name: "Private Person", phone: "08031234567", email: "", note: "", code: "", expectedMinor: 100, visitor: null });
+  const placed = await placeOrder({ storeId: b.store, buyerId: a.person, attempt: crypto.randomUUID(), wanted: [{ product: productB, variant: null, quantity: 1 }], method: "transfer", pickup: true, area: null, address: "", name: "Private Person", phone: "08031234567", email: "", note: "", code: "", expectedMinor: 100, visitor: null });
   orderB = { key: placed.key, id: (await owner.query("select id from orders where key = $1", [placed.key])).rows[0].id };
   const who = { storeId: b.store, personId: b.person, role: "owner" as const };
   await confirmMoney(who, orderB.id);

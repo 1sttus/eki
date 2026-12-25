@@ -9,6 +9,10 @@ export const env = {
   get baseDomain() {
     return (process.env.BASE_DOMAIN || "localhost:3000").toLowerCase();
   },
+  /** True once every shop's own subdomain opens, which needs a certificate for *.the domain. */
+  get shopSubdomains() {
+    return process.env.SHOP_SUBDOMAINS === "yes";
+  },
   get databaseUrl() {
     return required("DATABASE_URL");
   },
@@ -32,6 +36,18 @@ export const env = {
   },
   get paystackWebhookSecret() {
     return process.env.PAYSTACK_WEBHOOK_SECRET || null;
+  },
+  /** Only needed away from Vercel, which signs the app in to its AI Gateway by itself. */
+  get aiKey() {
+    return process.env.AI_GATEWAY_API_KEY || null;
+  },
+  get assistantModel() {
+    return process.env.ASSISTANT_MODEL || "anthropic/claude-opus-5.6";
+  },
+  /** The most questions the assistant answers in a day, which is also the most it can cost. */
+  get assistantDaily() {
+    const n = Number(process.env.ASSISTANT_DAILY ?? 100);
+    return Number.isInteger(n) && n >= 0 ? n : 100;
   },
   /** Null while email is off. */
   get resendKey() {

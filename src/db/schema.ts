@@ -41,6 +41,7 @@ export const stores = pgTable("stores", {
   publishedAt: when("published_at"),
   suspendedAt: when("suspended_at"),
   suspendedReason: text("suspended_reason"),
+  demo: boolean().notNull(),
 });
 
 export const storeProfiles = pgTable("store_profiles", {
@@ -145,6 +146,7 @@ export const storeSettings = pgTable("store_settings", {
   lowStock: integer("low_stock").notNull(),
   pickup: boolean().notNull(),
   pickupNote: text("pickup_note").notNull(),
+  customerRider: boolean("customer_rider").notNull(),
   payTransfer: boolean("pay_transfer").notNull(),
   payOnDelivery: boolean("pay_on_delivery").notNull(),
   payOnline: boolean("pay_online").notNull(),
@@ -239,6 +241,11 @@ export const orders = pgTable("orders", {
   closedAt: when("closed_at"),
   cancelReason: text("cancel_reason").notNull().default(""),
   visitor: text(),
+  buyerId: uuid("buyer_id"),
+  source: text().$type<"online" | "counter">().notNull().default("online"),
+  riderBy: text("rider_by").$type<"shop" | "customer">(),
+  riderName: text("rider_name").notNull().default(""),
+  riderPhone: text("rider_phone").notNull().default(""),
 });
 
 export const orderLines = pgTable("order_lines", {
@@ -280,7 +287,7 @@ export const payments = pgTable("payments", {
   id: uuid().primaryKey(),
   storeId: uuid("store_id").notNull(),
   orderId: uuid("order_id").notNull(),
-  provider: text().$type<"paystack" | "transfer" | "cash">().notNull(),
+  provider: text().$type<"paystack" | "transfer" | "cash" | "card">().notNull(),
   reference: text().notNull(),
   amountMinor: money("amount_minor").notNull(),
   currency: text().notNull(),

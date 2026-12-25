@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { asStore } from "@/db/client";
-import { env } from "@/lib/env";
+import { addressParts, shopLabel } from "@/lib/shop-url";
 import { listCategories, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { finishProducts } from "@/modules/stores/actions";
 import { sectionsOf } from "@/modules/storefront/parts";
@@ -38,7 +38,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
         </SetupFrame>
       );
     case 3:
-      return <SetupFrame {...frame} title="Claim your address" lead="Put it on your WhatsApp, your receipts and your shop sign."><AddressForm id={id} base={env.baseDomain.replace(/:\d+$/, "")} shopName={store.name} current={slug} open={done} cta={cta} /></SetupFrame>;
+      return <SetupFrame {...frame} title="Claim your address" lead="Put it on your WhatsApp, your receipts and your shop sign."><AddressForm id={id} around={addressParts()} shopName={store.name} current={slug} open={done} cta={cta} /></SetupFrame>;
     case 4:
       return <SetupFrame {...frame} title="Choose a design" lead="Switch any time. Your products and details stay as they are. The pictures show sample goods."><TemplateForm id={id} chosen={store.template} cta={cta} /></SetupFrame>;
     case 5:
@@ -56,7 +56,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
     default: {
       const missing = missingForPublish(current);
       return (
-        <SetupFrame {...frame} title={missing.length ? "Almost ready" : "Ready to open"} lead={missing.length ? "Finish these first." : `${store.name} will be live at ${slug}.${env.baseDomain.replace(/:\d+$/, "")}. You can close it again at any time.`}>
+        <SetupFrame {...frame} title={missing.length ? "Almost ready" : "Ready to open"} lead={missing.length ? "Finish these first." : `${store.name} will be live at ${shopLabel(slug!)}. You can close it again at any time.`}>
           {missing.length ? (
             <ul className="space-y-3">{missing.map((m) => <li key={m.text}><Link className="link" href={`/stores/${id}/setup/${m.step}`}>{m.text}</Link></li>)}</ul>
           ) : (

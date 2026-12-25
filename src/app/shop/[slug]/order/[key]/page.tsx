@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
-import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { shopBase, shopUrl } from "@/lib/shop-url";
 import { expireOrder, moneyIn, orderForCustomer, shopOfOrder } from "@/modules/orders/checkout";
 import { methodName, paymentName, statusName } from "@/modules/orders/workflow";
 import { confirmPayment } from "@/modules/payments/service";
-import { Look } from "@/modules/storefront/storefront";
-import { CancelButton, PayButton, SentButton, Watch } from "./buttons";
+import { DemoNote, Look } from "@/modules/storefront/storefront";
+import { CancelButton, EmptyBag, PayButton, RiderForm, SentButton, Watch } from "./buttons";
 
 export const metadata = { title: "Your order", robots: { index: false }, referrer: "no-referrer" as const };
 const load = async (key: string) => {
@@ -22,7 +21,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   let found = await load(key);
   if (!found) notFound();
   // The shop has moved, or this is another shop's address.
-  if (found.shop.slug !== slug) redirect(urlFor(env.baseDomain, found.shop.slug, `/order/${key}`));
+  if (found.shop.slug !== slug) redirect(shopUrl(found.shop.slug, `/order/${key}`));
+  // A sale made in person has nothing to follow, only its receipt.
+  if (found.order.source === "counter") redirect(shopUrl(found.shop.slug, `/order/${key}/receipt`));
+  const base = await shopBase();
   const late = found.order.holdUntil && +found.order.holdUntil < Date.now();
   // Coming back from Paystack proves nothing. Ask Paystack.
   if (found.payment?.status === "started" && (back || late)) await confirmPayment(found.payment.reference);
@@ -46,7 +48,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : [o.status === "new" ? `Thank you, ${o.name.split(" ")[0]}` : statusName(o), o.status === "new" ? `${shop.store.name} has your order.` : ""];
   return (
     <Look color={shop.profile.color} template={shop.store.template}>
-      <header className="mx-auto w-full max-w-3xl px-4 py-5 md:px-6"><a href="/" className="font-display text-2xl font-bold tracking-[-0.03em]">{shop.store.name}</a></header>
+      <EmptyBag storeId={found.storeId} />
+      {shop.store.demo && <DemoNote>Do not send real money. Nothing will be delivered.</DemoNote>}
+      <header className="mx-auto w-full max-w-3xl px-4 py-5 md:px-6"><a href={base || "/"} className="font-display text-2xl font-bold tracking-[-0.03em]">{shop.store.name}</a></header>
       <main className="mx-auto w-full max-w-3xl px-4 pb-20 pt-4 md:px-6">
         <p className="font-medium text-(--muted)">Order {o.number}</p>
         <h1 className="mt-1 text-[clamp(2rem,7vw,3.5rem)]">{title}</h1>
@@ -81,21 +85,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </ul>
           <dl className="mt-4 space-y-1.5 tabular-nums [&>div]:flex [&>div]:justify-between">
             {o.discountMinor > 0 && <div><dt>Discount ({o.discountCode})</dt><dd>-{money(o.discountMinor)}</dd></div>}
-            <div><dt>{o.pickup ? "Collecting it yourself" : `Delivery to ${o.area}`}</dt><dd>{o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>
+            <div><dt>{o.riderBy === "customer" ? "Your own rider" : o.pickup ? "Collecting it yourself" : `Delivery to ${o.area}`}</dt><dd>{o.riderBy === "customer" ? "You pay them" : o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>
             <div className="font-display text-xl font-semibold"><dt>Total</dt><dd>{money(o.totalMinor)}</dd></div>
             <div className="text-(--muted)"><dt>{methodName[o.method]}</dt><dd>{paymentName(o)}</dd></div>
             {refunds.filter((r) => r.status !== "failed").map((r, i) => <div key={i}><dt>{r.status === "done" ? "Refunded" : "Refund on its way"}</dt><dd>{money(r.amountMinor)}</dd></div>)}
           </dl>
         </section>
         <section className="mt-10">
-          <h2 className="text-2xl">{o.pickup ? "Collecting" : "Delivering to"}</h2>
+          <h2 className="text-2xl">{o.riderBy === "customer" ? "Where your rider collects" : o.pickup ? "Collecting" : "Delivering to"}</h2>
           <p className="mt-2 whitespace-pre-line break-words">{o.pickup ? shop.settings.pickupNote || `${shop.store.name} will tell you where and when.` : `${o.name}\n${o.address}\n${o.area}`}</p>
+          {o.riderBy === "shop" && o.riderName && <p className="mt-4">Your rider is <strong className="font-semibold">{o.riderName}</strong>. <a className="font-medium underline underline-offset-4" href={`tel:${o.riderPhone.replace(/[^\d+]/g, "")}`}>Call {o.riderPhone}</a></p>}
+          {o.riderBy === "customer" && o.riderName && <p className="mt-4">Your rider is <strong className="font-semibold">{o.riderName}</strong>, {o.riderPhone}.</p>}
+          {o.riderBy === "customer" && at >= 0 && at < 4 && <RiderForm orderKey={key} name={o.riderName} phone={o.riderPhone} ready={o.status === "ready"} />}
         </section>
         <section className="mt-10">
           <h2 className="text-2xl">What has happened</h2>
           <ul className="mt-3 space-y-1.5">{events.map((x) => <li key={x.id} className="flex flex-wrap justify-between gap-x-4"><span>{names[x.what] ?? statusName({ status: x.what as never, pickup: o.pickup }) ?? x.what}</span><span className="text-(--muted)">{when(x.at)}</span></li>)}</ul>
         </section>
         <div className="mt-10 flex flex-wrap gap-3">
+          {o.payment === "paid" && <a href={`${base}/order/${key}/receipt`} className="shop-btn">Get your receipt</a>}
           {chat && <a href={chat} rel="noreferrer" className="shop-btn-quiet">Message the shop</a>}
           {o.payment === "unpaid" && (o.status === "waiting" || o.status === "new") && !back && <CancelButton orderKey={key} />}
         </div>

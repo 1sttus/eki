@@ -1,6 +1,5 @@
 import { asStore } from "@/db/client";
-import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { shopUrl } from "@/lib/shop-url";
 import { readStore, requireStore } from "@/modules/stores/service";
 import { Editor } from "./editor";
 
@@ -10,6 +9,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   await requireStore(id, "store.edit");
   const { store, profile, slug } = await asStore(id, readStore);
   const { color, headline, description, announcement, delivery, returns, instagram, coverId } = profile;
-  const live = store.publishedAt && !store.suspendedAt && slug ? urlFor(env.baseDomain, slug) : null;
+  const live = store.publishedAt && !store.suspendedAt && slug ? shopUrl(slug) : null;
   return <Editor storeId={id} live={live} saved={{ template: store.template, color, headline, description, announcement, delivery, returns, instagram, coverId: coverId ?? "" }} />;
 }

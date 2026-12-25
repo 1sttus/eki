@@ -4,7 +4,7 @@ import { Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
 import { deliveryAreas, notices, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { shopUrl } from "@/lib/shop-url";
 import { moneyIn } from "@/modules/orders/checkout";
 import { listOrders } from "@/modules/orders/manage";
 import { paymentName, statusName } from "@/modules/orders/workflow";
@@ -37,12 +37,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const base = `/stores/${id}`;
   const missing = missingForPublish(current);
   const live = store.publishedAt && !store.suspendedAt;
-  const address = slug && urlFor(env.baseDomain, slug, "");
+  const address = slug && shopUrl(slug);
   const money = (minor: number) => moneyIn(country, minor, store.currency);
   const pays = settings.payTransfer || settings.payOnDelivery || (settings.payOnline && Boolean(env.paystackKey));
   const todo: [string, string, string][] = !edit ? [] : [
     ...(products.length ? [] : [["Add your first product", "Customers can only buy what they can see.", `${base}/products`] as [string, string, string]]),
-    ...(areas.length || settings.pickup ? [] : [["Say how orders reach people", "Add the areas you deliver to, or let people collect.", `${base}/settings#delivery`] as [string, string, string]]),
+    ...(areas.length || settings.pickup || settings.customerRider ? [] : [["Say how orders reach people", "Add the areas you deliver to, or let people collect.", `${base}/settings#delivery`] as [string, string, string]]),
     ...(pays ? [] : [["Choose how you get paid", "Checkout opens once you do. Until then, orders reach you as messages.", `${base}/settings#payment`] as [string, string, string]]),
   ];
   const tiles: [string, string | number, string?][] = [
@@ -55,7 +55,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="space-y-10">
         {(query.saved || (query.opened && live)) && <Notice tone="good">{query.opened ? "Your shop is open. Share the address below." : "Saved"}</Notice>}
         {store.suspendedAt && <Notice tone="bad">EKI has suspended this shop, so customers cannot see it. Reason: {store.suspendedReason}</Notice>}
-        {live ? <p className="-mt-4"><a className="link break-all text-lg" href={address!}>{address!.replace(/^https?:\/\//, "")}</a></p> : !store.suspendedAt && (
+        {live ? <p className="-mt-4"><a className="link break-all text-lg" href={address!}>{address!.replace(/^https?:\/\/(www\.)?/, "")}</a></p> : !store.suspendedAt && (
           <section className="rounded-lg bg-cobalt p-6 text-white">
             <h2 className="text-2xl">Your shop is not open yet</h2>
             <div className="mt-4 [&_.btn]:bg-white [&_.btn]:text-ink">{missing.length ? edit && <Link className="btn" href={`${base}/setup/${missing[0]!.step}`}>{missing[0]!.text}</Link> : can(role, "store.publish") && <PublishForm id={id} open label="Open my shop" />}</div>

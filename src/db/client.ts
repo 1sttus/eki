@@ -65,5 +65,9 @@ export const asPerson = <T>(userId: string, work: (tx: Tx) => Promise<T>) => as(
 export const asPublic = <T>(work: (tx: Tx) => Promise<T>) => as("eki_public", {}, work);
 /** Call requireAdmin() first. */
 export const asAdmin = <T>(work: (tx: Tx) => Promise<T>) => as("eki_admin", {}, work);
-/** Placing or following one order. The key is the secret in the customer's link, and no other order can be read. */
-export const asCheckout = <T>(storeId: string, orderKey: string, work: (tx: Tx) => Promise<T>) => as("eki_checkout", { "app.store_id": storeId, "app.order_key": orderKey }, work);
+/**
+ * Placing or following one order. The key is the secret in the customer's link, and no other order can be read.
+ * A new order is accepted only for `buyerId`, who must be the person signed in.
+ */
+export const asCheckout = <T>(storeId: string, orderKey: string, work: (tx: Tx) => Promise<T>, buyerId = "") =>
+  as("eki_checkout", { "app.store_id": storeId, "app.order_key": orderKey, "app.user_id": buyerId }, work);

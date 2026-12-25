@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Hours } from "@/db/schema";
 import { shopColors } from "@/lib/color";
+import { marketUrl } from "@/lib/shop-url";
 import { BagButton, BagProvider, type BagItem } from "./bag";
 import { homes } from "./homes";
 import { Listing, ProductPage } from "./pages";
@@ -68,7 +69,7 @@ export function hoursText(hours: Hours) {
   return rows.map((r) => [r.from === r.to ? days[r.from]! : `${days[r.from]} to ${days[r.to]}`, r.text] as const);
 }
 
-function Footer(props: Props) {
+function Footer({ market, ...props }: Props & { market: string }) {
   const { shop, base } = props;
   const { phone, address, city, region, delivery, returns, instagram, hours } = shop.profile;
   const { chat, call, email } = reach(shop);
@@ -102,7 +103,7 @@ function Footer(props: Props) {
             {instagram && <li><a href={`https://www.instagram.com/${instagram}/`} rel="noreferrer" className={link}>Instagram</a></li>}
           </ul>
         </div>
-        <p className={`${wide} pb-8 text-[15px]`}>Made with EKI</p>
+        <p className={`${wide} pb-8 text-[15px]`}><a href={market} className="underline underline-offset-4">More shops on EKI</a></p>
       </div>
     </footer>
   );
@@ -129,18 +130,24 @@ export const bagItems = (products: Product[], media: string): BagItem[] =>
       : [{ ...one, id: p.id, variant: null, choices: "", priceMinor: p.priceMinor, stock: p.stock }];
   });
 
-/** `checkout` is false while a shop has no way to be paid or to deliver. Orders then go by message. */
-export function Storefront({ view, checkout = false, ...props }: Props & { view: View; checkout?: boolean }) {
+/** Shown on every page of a practice shop, so nobody mistakes it for a real one. */
+export const DemoNote = ({ children }: { children?: ReactNode }) => (
+  <p className="bg-mango px-4 py-2.5 text-center text-[15px] font-medium leading-snug text-ink"><strong>Demo shop.</strong> {children ?? "It is here to try EKI out. Nothing you order will be delivered, so do not send real money."}</p>
+);
+
+/** `checkout` is where orders are placed. It is null while a shop has no way to be paid or to deliver, and orders then go by message. */
+export function Storefront({ view, checkout = null, demo = false, ...props }: Props & { view: View; checkout?: string | null; demo?: boolean }) {
   const { shop, media } = props;
   const design = designs[shop.template] ?? designs.aisle!;
   const Home = homes[shop.template] ?? homes.aisle!;
   const { chat, email } = reach(shop);
   return (
     <Look color={shop.profile.color} template={shop.template}>
-      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout: checkout ? "/checkout" : null }} items={bagItems(shop.products, media)}>
+      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout }} items={bagItems(shop.products, media)}>
+        {demo && <DemoNote />}
         <Header {...props} design={design} />
         {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} />}
-        <Footer {...props} />
+        <Footer {...props} market={marketUrl()} />
       </BagProvider>
     </Look>
   );

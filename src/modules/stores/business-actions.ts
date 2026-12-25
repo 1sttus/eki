@@ -55,6 +55,36 @@ export async function notReceived(storeId: string, orderId: string, _: FormState
   return done(form, () => manage.notReceived(who, orderId), "The customer now sees that you have not found it.");
 }
 
+const rider = z.object({ name: z.string().trim().min(2, "Enter the rider's name.").max(80), phone: z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/, "Enter the rider's phone number.") });
+export async function saveRider(storeId: string, orderId: string, _: FormState, form: FormData): Promise<FormState> {
+  const who = await enter(storeId, "orders.edit");
+  const v = values(form);
+  const parsed = rider.safeParse(v);
+  if (!parsed.success) return { fields: fieldErrors(parsed.error), values: v };
+  return done(form, () => manage.nameRider(who, orderId, parsed.data.name, parsed.data.phone), "Saved. Your customer can see it.");
+}
+
+const sale = z.object({
+  attempt: z.uuid(), method: z.enum(["cash", "transfer", "card"]), expectedMinor: z.int().min(0),
+  lines: z.array(z.object({ product: z.uuid(), variant: z.uuid().nullable(), quantity: z.int().min(1).max(99) })).min(1).max(50),
+  name: z.string().trim().max(80, "Use 80 characters or fewer."),
+  phone: z.union([z.literal(""), z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/, "Enter a phone number, like 0803 123 4567, or leave it empty.")]),
+});
+export async function recordSale(storeId: string, input: unknown): Promise<{ go?: string; error?: string; fields?: Record<string, string> }> {
+  const who = await enter(storeId, "orders.edit");
+  const parsed = sale.safeParse(input);
+  if (!parsed.success) return { fields: fieldErrors(parsed.error), error: "Check the details below." };
+  const { lines, ...rest } = parsed.data;
+  try {
+    const id = await manage.sellInPerson(who, { ...rest, wanted: lines });
+    refresh();
+    return { go: `/stores/${storeId}/orders/${id}/print?as=receipt&sold=1` };
+  } catch (error) {
+    if (error instanceof service.StoreProblem) return { error: error.message };
+    throw error;
+  }
+}
+
 async function refundNow(who: Awaited<ReturnType<typeof enter>>, orderId: string, amount: number, reason: string): Promise<FormState> {
   const { key, refundId } = await manage.writeRefund(who, orderId, amount, reason);
   const problem = refundId ? await sendRefund(who.storeId, refundId) : null;
@@ -270,6 +300,11 @@ export async function savePickup(storeId: string, _: FormState, form: FormData):
   const note = String(form.get("note") ?? "").trim();
   if (note.length > 300) return { fields: { note: "Use 300 characters or fewer." }, values: values(form) };
   return done(form, () => saveSettings(storeId, who.personId, { pickup: form.get("pickup") === "on", pickupNote: note }, "collection"));
+}
+
+export async function saveCustomerRider(storeId: string, _: FormState, form: FormData): Promise<FormState> {
+  const who = await enter(storeId, "store.edit");
+  return done(form, () => saveSettings(storeId, who.personId, { customerRider: form.get("rider") === "on" }, "customers' riders"));
 }
 
 /** Where money goes is the owner's alone to change. */

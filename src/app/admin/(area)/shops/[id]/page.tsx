@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { formatDate } from "@/components/ui";
-import { env } from "@/lib/env";
-import { urlFor } from "@/lib/hosts";
+import { shopLabel, shopUrl } from "@/lib/shop-url";
 import { requireAdmin } from "@/modules/accounts/session";
 import { activity, storeDetail } from "@/modules/administration/service";
 import { ActivityTable, status } from "../../parts";
@@ -24,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <h1 className="text-4xl">{shop.name || "Unnamed shop"}</h1>
-      {shop.slug && <a className="link mt-2 inline-block" href={urlFor(env.baseDomain, shop.slug)}>{shop.slug}.{env.baseDomain}</a>}
+      {shop.slug && <a className="link mt-2 inline-block" href={shopUrl(shop.slug)}>{shopLabel(shop.slug)}</a>}
       <dl className="my-8 grid max-w-2xl grid-cols-[9rem_1fr] gap-y-2">{facts.map(([k, v]) => <div key={k} className="contents"><dt className="text-soft">{k}</dt><dd className="break-words">{v}</dd></div>)}</dl>
       <SuspendForm id={shop.id} suspended={Boolean(shop.suspendedAt)} />
       <h2 className="mb-4 mt-12 text-2xl">Activity</h2>

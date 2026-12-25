@@ -23,8 +23,8 @@ export interface Quote {
 export async function readShop(tx: Tx) {
   const [row] = await tx
     .select({
-      store: { id: stores.id, name: stores.name, template: stores.template, currency: stores.currency, publishedAt: stores.publishedAt, suspendedAt: stores.suspendedAt },
-      profile: { phone: storeProfiles.phone, email: storeProfiles.email, color: storeProfiles.color, returns: storeProfiles.returns },
+      store: { id: stores.id, name: stores.name, template: stores.template, currency: stores.currency, demo: stores.demo, publishedAt: stores.publishedAt, suspendedAt: stores.suspendedAt },
+      profile: { phone: storeProfiles.phone, email: storeProfiles.email, address: storeProfiles.address, city: storeProfiles.city, region: storeProfiles.region, color: storeProfiles.color, returns: storeProfiles.returns, logoId: storeProfiles.logoId },
       country: getTableColumns(countries), settings: getTableColumns(storeSettings), slug: storeDomains.slug,
     })
     .from(stores)
@@ -41,16 +41,16 @@ export const moneyIn = (country: Shop["country"], minor: number, currency: strin
 export const checkoutOptions = (storeId: string) =>
   asPublic(async (tx) => {
     const [s] = await tx
-      .select({ pickup: storeSettings.pickup, pickupNote: storeSettings.pickupNote, transfer: storeSettings.payTransfer, delivery: storeSettings.payOnDelivery, online: storeSettings.payOnline })
+      .select({ pickup: storeSettings.pickup, pickupNote: storeSettings.pickupNote, rider: storeSettings.customerRider, transfer: storeSettings.payTransfer, delivery: storeSettings.payOnDelivery, online: storeSettings.payOnline })
       .from(storeSettings).where(eq(storeSettings.storeId, storeId));
     const areas = await tx.select({ id: deliveryAreas.id, name: deliveryAreas.name, feeMinor: deliveryAreas.feeMinor, note: deliveryAreas.note }).from(deliveryAreas)
       .where(eq(deliveryAreas.storeId, storeId)).orderBy(asc(deliveryAreas.sort), asc(deliveryAreas.name));
     const methods: Method[] = [...(s?.online && env.paystackKey ? (["paystack"] as const) : []), ...(s?.transfer ? (["transfer"] as const) : []), ...(s?.delivery ? (["delivery"] as const) : [])];
-    return { open: methods.length > 0 && (Boolean(s?.pickup) || areas.length > 0), methods, areas, pickup: s?.pickup ?? false, pickupNote: s?.pickupNote ?? "" };
+    return { open: methods.length > 0 && (Boolean(s?.pickup || s?.rider) || areas.length > 0), methods, areas, pickup: s?.pickup ?? false, rider: s?.rider ?? false, pickupNote: s?.pickupNote ?? "" };
   });
 
 /** Works out what an order costs from the shop's own records. Nothing the browser says about price is used. */
-export async function priceOrder(tx: Tx, shop: Shop, wanted: Wanted[], area: string | null, code: string): Promise<Quote> {
+export async function priceOrder(tx: Tx, shop: { store: Pick<Shop["store"], "currency">; country: Shop["country"] }, wanted: Wanted[], area: string | null, code: string): Promise<Quote> {
   const together = new Map<string, Wanted>();
   for (const w of wanted) {
     const key = `${w.product}.${w.variant ?? ""}`;
@@ -105,7 +105,9 @@ export const visitorCode = (address: string) =>
   createHmac("sha256", Buffer.from(hkdfSync("sha256", env.twoStepSecret, "", "eki visitors", 32))).update(address).digest("base64url").slice(0, 22);
 
 export interface Placing {
-  storeId: string; attempt: string; wanted: Wanted[]; method: Method; pickup: boolean; area: string | null; address: string;
+  storeId: string; attempt: string; buyerId: string; wanted: Wanted[]; method: Method;
+  /** Collected by the customer or, with `ownRider`, by a rider they send. */
+  pickup: boolean; ownRider?: boolean; area: string | null; address: string;
   name: string; phone: string; email: string; note: string; code: string; expectedMinor: number; visitor: string | null;
 }
 export class PriceChanged extends Error { constructor(readonly quote: Quote) { super("Prices have changed since you opened this page. Check the new total, then place your order."); } }
@@ -121,8 +123,8 @@ export async function placeOrder(input: Placing): Promise<{ key: string; again: 
     return await asCheckout(input.storeId, key, async (tx) => {
       const shop = await openShop(tx);
       const { settings: s, store, country } = shop;
-      if (!{ paystack: s.payOnline && Boolean(env.paystackKey), transfer: s.payTransfer, delivery: s.payOnDelivery }[input.method]) throw new CheckoutProblem("Choose another way to pay.");
-      if (input.pickup ? !s.pickup : !input.area) throw new CheckoutProblem("Choose how you want to get your order.");
+      if (!{ paystack: s.payOnline && Boolean(env.paystackKey), transfer: s.payTransfer, delivery: s.payOnDelivery, cash: false, card: false }[input.method]) throw new CheckoutProblem("Choose another way to pay.");
+      if (input.pickup ? !(input.ownRider ? s.customerRider : s.pickup) : !input.area) throw new CheckoutProblem("Choose how you want to get your order.");
       if (input.visitor) {
         const [recent] = (await tx.execute<{ n: number }>(sql`select recent_orders_from(${store.id}, ${input.visitor}) as n`)).rows;
         if (recent!.n >= MOST_ORDERS_AN_HOUR) throw new CheckoutProblem("Too many orders from this connection. Try again in an hour, or message the shop.");
@@ -139,6 +141,7 @@ export async function placeOrder(input: Placing): Promise<{ key: string; again: 
         id, storeId: store.id, key, attempt: input.attempt, status: online ? "waiting" : "new", payment: free ? "paid" : "unpaid", method: input.method,
         name: input.name, phone: input.phone, email: input.email, pickup: input.pickup, area: place?.name ?? "", address: input.pickup ? "" : input.address, note: input.note,
         currency: store.currency, ...amounts, holdUntil: holdUntil as never, paidAt: free ? (sql`now()` as never) : null, visitor: input.visitor,
+        buyerId: input.buyerId, riderBy: !input.pickup ? "shop" : input.ownRider ? "customer" : null,
       }).returning({ number: orders.number });
       await tx.insert(orderLines).values(lines.map((l) => ({ ...l, storeId: store.id, orderId: id })));
       await takeStock(tx, store.id, id, lines);
@@ -152,7 +155,7 @@ export async function placeOrder(input: Placing): Promise<{ key: string; again: 
       if (reference) await tx.insert(payments).values({ id: crypto.randomUUID(), storeId: store.id, orderId: id, provider: "paystack", reference, amountMinor: quote.totalMinor, currency: store.currency });
       else await tx.insert(notices).values({ storeId: store.id, kind: "order", text: `Order ${order!.number} from ${input.name}, ${moneyIn(country, quote.totalMinor, store.currency)}`, orderId: id });
       return { key, again: false, reference };
-    });
+    }, input.buyerId);
   } catch (error) {
     if (error instanceof OutOfStock) throw new CheckoutProblem(`${error.message} Someone else may have just bought it.`);
     // Two taps at the same moment. The database keeps the first.
@@ -202,6 +205,16 @@ export const cancelByCustomer = (storeId: string, key: string) =>
     if (!order || order.payment !== "unpaid" || (order.status !== "waiting" && order.status !== "new")) return false;
     await release(tx, order, "cancelled", "Cancelled by the customer");
     if (order.status === "new") await tx.insert(notices).values({ storeId, kind: "order", text: `${order.name} cancelled order ${order.number}`, orderId: order.id });
+    return true;
+  });
+
+/** The customer is sending their own rider, and tells the shop who to hand the order to. */
+export const nameRider = (storeId: string, key: string, name: string, phone: string) =>
+  asCheckout(storeId, key, async (tx) => {
+    const [order] = await tx.select().from(orders).for("update");
+    if (order?.riderBy !== "customer" || !["new", "accepted", "preparing", "ready"].includes(order.status)) return false;
+    await tx.update(orders).set({ riderName: name, riderPhone: phone }).where(eq(orders.id, order.id));
+    await tx.insert(notices).values({ storeId, kind: "order", text: `${name} is the rider for order ${order.number}`, orderId: order.id });
     return true;
   });
 

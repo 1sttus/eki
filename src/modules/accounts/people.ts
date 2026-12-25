@@ -5,6 +5,7 @@ export interface Account {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
 }
 
 const REFRESH = 24 * 60 * 60 * 1000;
@@ -12,7 +13,7 @@ const clean = (value: unknown, max: number) => (typeof value === "string" ? valu
 
 /** EKI's own record of a signed-in Clerk user, made on their first visit and refreshed daily. */
 export async function accountFor(clerkId: string): Promise<Account | null> {
-  const found = await asAuth((db) => db.query(`select id, name, email, "updatedAt" from "user" where clerk_id = $1`, [clerkId]));
+  const found = await asAuth((db) => db.query(`select id, name, email, phone, "updatedAt" from "user" where clerk_id = $1`, [clerkId]));
   const known = found.rows[0];
   if (known && Date.now() - known.updatedAt.getTime() < REFRESH) return known;
 
@@ -34,7 +35,7 @@ export async function accountFor(clerkId: string): Promise<Account | null> {
   const { rows } = await asAuth((db) => db.query(
     `insert into "user" (clerk_id, name, email, phone) values ($1, $2, $3, $4)
      on conflict (clerk_id) do update set name = excluded.name, email = excluded.email, phone = excluded.phone, "updatedAt" = now()
-     returning id, name, email`,
+     returning id, name, email, phone`,
     [clerkId, name, email, phone],
   ));
   return rows[0];

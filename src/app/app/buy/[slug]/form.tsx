@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
-import { getQuote, sendOrder, type Placed } from "@/modules/orders/actions";
+import { getQuote, sendOrder, type Placed } from "@/modules/orders/buy-actions";
 import type { checkoutOptions } from "@/modules/orders/checkout";
 import { useBag } from "@/modules/storefront/bag";
 
@@ -19,7 +19,7 @@ function Input({ label, name, error, hint, area, ...rest }: { label: string; nam
   return (
     <div>
       <label htmlFor={name} className="mb-1.5 block font-medium">{label}</label>
-      {area ? <textarea {...shared} rows={2} maxLength={rest.maxLength} autoComplete={rest.autoComplete} /> : <input {...shared} {...rest} />}
+      {area ? <textarea {...shared} rows={2} maxLength={rest.maxLength} autoComplete={rest.autoComplete} defaultValue={rest.defaultValue} /> : <input {...shared} {...rest} />}
       {error ? <p id={`${name}-error`} className="mt-1.5 text-[15px] font-semibold">{error}</p> : hint && <p id={`${name}-hint`} className="mt-1.5 text-[15px] text-(--muted)">{hint}</p>}
     </div>
   );
@@ -31,9 +31,9 @@ const Pick = ({ name, value, checked, onChange, title, aside, children }: { name
   </label>
 );
 
-export function CheckoutForm({ storeId, shopName, money, options, returns }: { storeId: string; shopName: string; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
+export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, options, returns }: { storeId: string; shopName: string; shopHref: string; buyer: { name: string; email: string; phone: string }; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
   const { lines, ready, open } = useBag();
-  const [place, setPlace] = useState(() => (options.areas.length === 0 ? "pickup" : !options.pickup && options.areas.length === 1 ? options.areas[0]!.id : ""));
+  const [place, setPlace] = useState(() => { const ways = [...(options.pickup ? ["pickup"] : []), ...(options.rider ? ["rider"] : []), ...options.areas.map((a) => a.id)]; return ways.length === 1 ? ways[0]! : ""; });
   const [method, setMethod] = useState<Options["methods"][number]>(options.methods[0]!);
   const [code, setCode] = useState("");
   const [typed, setTyped] = useState("");
@@ -47,7 +47,8 @@ export function CheckoutForm({ storeId, shopName, money, options, returns }: { s
   const show = (minor: number) => formatMoney(minor, money.currency, money.decimals, money.locale);
   const wanted = lines.map((l) => ({ product: l.item.product, variant: l.item.variant, quantity: l.quantity }));
   const asked = JSON.stringify(wanted);
-  const area = place && place !== "pickup" ? place : null;
+  const fetched = place === "pickup" || place === "rider";
+  const area = place && !fetched ? place : null;
 
   // The server works out the total each time something changes. What this page shows is only a copy of it.
   useEffect(() => {
@@ -72,7 +73,7 @@ export function CheckoutForm({ storeId, shopName, money, options, returns }: { s
   const quote = state.quote ?? answer.quote;
   if (!ready) return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Check out</h1></main>;
   if (!lines.length)
-    return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Your bag is empty</h1><a href="/shop" className="shop-btn mt-6">See what is in the shop</a></main>;
+    return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Your bag is empty</h1><a href={shopHref} className="shop-btn mt-6">See what is in the shop</a></main>;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -89,11 +90,7 @@ export function CheckoutForm({ storeId, shopName, money, options, returns }: { s
         attempt: attempt.current, lines: wanted, method, place, code, expectedMinor: quote.totalMinor,
         name: read("name"), phone: read("phone"), email: read("email"), address: read("address"), note: read("note"),
       });
-      if (result.go) {
-        // The bag empties only once the order exists.
-        try { localStorage.removeItem(`bag:${storeId}`); } catch { /* Private browsing. */ }
-        return window.location.assign(result.go);
-      }
+      if (result.go) return window.location.assign(result.go);
       if (result.again) attempt.current = "";
       setState(result);
     } catch {
@@ -116,23 +113,24 @@ export function CheckoutForm({ storeId, shopName, money, options, returns }: { s
             <h2 className={heading}>How do you want to get it?</h2>
             <div role="radiogroup" aria-label="How do you want to get it?" className="space-y-2.5">
               {options.pickup && <Pick name="place" value="pickup" checked={place === "pickup"} onChange={() => setPlace("pickup")} title="Collect it yourself" aside="Free">{options.pickupNote}</Pick>}
-              {options.areas.map((a) => <Pick key={a.id} name="place" value={a.id} checked={place === a.id} onChange={() => setPlace(a.id)} title={`Deliver to ${a.name}`} aside={a.feeMinor ? show(a.feeMinor) : "Free"}>{a.note}</Pick>)}
+              {options.rider && <Pick name="place" value="rider" checked={place === "rider"} onChange={() => setPlace("rider")} title="Send my own rider" aside="You pay the rider">You book the rider. {shopName} tells you when to send them.</Pick>}
+              {options.areas.map((a) => <Pick key={a.id} name="place" value={a.id} checked={place === a.id} onChange={() => setPlace(a.id)} title={`Deliver to ${a.name}`} aside={a.feeMinor ? show(a.feeMinor) : "Free"}>{["The shop books the rider.", a.note].filter(Boolean).join(" ")}</Pick>)}
             </div>
             {e.place && !place && <p role="alert" className="mt-2 font-semibold">{e.place}</p>}
             {area && <div className="mt-5"><Input label="Delivery address" name="address" area error={e.address} maxLength={300} autoComplete="street-address" hint="Street, area and a landmark help the rider." /></div>}
           </section>
           <section className="space-y-5">
             <h2 className={heading}>Your details</h2>
-            <Input label="Your name" name="name" error={e.name} maxLength={80} autoComplete="name" />
-            <Input label="Phone number" name="phone" type="tel" error={e.phone} maxLength={20} autoComplete="tel" hint={`${shopName} uses this to reach you about your order.`} />
-            <Input label={method === "paystack" ? "Email" : "Email (optional)"} name="email" type="email" error={e.email} maxLength={200} autoComplete="email" />
+            <Input label="Your name" name="name" error={e.name} maxLength={80} autoComplete="name" defaultValue={buyer.name} />
+            <Input label="Phone number" name="phone" type="tel" error={e.phone} maxLength={20} autoComplete="tel" defaultValue={buyer.phone} hint={`${shopName} uses this to reach you about your order.`} />
+            <Input label={method === "paystack" ? "Email" : "Email (optional)"} name="email" type="email" error={e.email} maxLength={200} autoComplete="email" defaultValue={buyer.email} />
             <Input label="Note for the shop (optional)" name="note" area error={e.note} maxLength={500} />
           </section>
           {quote?.totalMinor !== 0 && (
             <section>
               <h2 className={heading}>How do you want to pay?</h2>
               <div role="radiogroup" aria-label="How do you want to pay?" className="space-y-2.5">
-                {options.methods.map((m) => <Pick key={m} name="method" value={m} checked={method === m} onChange={() => setMethod(m)} title={m === "delivery" && place === "pickup" ? "Pay when you collect" : methods[m][0]}>{m === "delivery" && place === "pickup" ? "Pay the shop when you collect your order." : methods[m][1]}</Pick>)}
+                {options.methods.map((m) => <Pick key={m} name="method" value={m} checked={method === m} onChange={() => setMethod(m)} title={m === "delivery" && fetched ? "Pay when it is collected" : methods[m as keyof typeof methods][0]}>{m === "delivery" && fetched ? "Pay the shop when your order is collected." : methods[m as keyof typeof methods][1]}</Pick>)}
               </div>
             </section>
           )}
@@ -156,7 +154,7 @@ export function CheckoutForm({ storeId, shopName, money, options, returns }: { s
             <dl className="space-y-1.5 border-t border-(--line) pt-4 tabular-nums [&>div]:flex [&>div]:justify-between" aria-live="polite">
               <div><dt>Goods</dt><dd>{show(quote.subtotalMinor)}</dd></div>
               {quote.discountMinor > 0 && <div><dt>Discount</dt><dd>-{show(quote.discountMinor)}</dd></div>}
-              <div><dt>Delivery</dt><dd>{!place ? "Choose above" : quote.deliveryMinor ? show(quote.deliveryMinor) : "Free"}</dd></div>
+              <div><dt>Delivery</dt><dd>{!place ? "Choose above" : place === "rider" ? "Your own rider" : quote.deliveryMinor ? show(quote.deliveryMinor) : "Free"}</dd></div>
               <div className="pt-2 font-display text-xl font-semibold"><dt>Total</dt><dd>{show(quote.totalMinor)}</dd></div>
             </dl>
           )}
