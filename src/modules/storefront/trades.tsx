@@ -48,7 +48,7 @@ export function Runway(props: Props) {
           {/* The same words twice: solid on the page, and hollow where they cross the photo. */}
           <div className={`pointer-events-none relative text-center font-display font-black uppercase leading-[0.86] tracking-[-0.04em] [word-spacing:0.06em] md:-mx-6 md:mt-auto md:pb-2 ${across ? "-mt-[24vw]" : "mt-6"}`} style={sized(headline, 8.5)}>
             <h1 className="![font-size:inherit] !font-black !leading-[inherit] !tracking-[inherit]">{headline}</h1>
-            {across && <p aria-hidden className="absolute inset-0 text-balance text-white [-webkit-text-stroke:0.1em_#111] md:[-webkit-text-stroke:0.045em_#111] [clip-path:inset(-20%_11%_-20%_11%)] [paint-order:stroke_fill] md:[clip-path:inset(-20%_33%_-20%_33%)]">{headline}</p>}
+            {across && <p aria-hidden className="absolute inset-0 text-balance text-white [-webkit-text-stroke:0.1em_#111] md:[-webkit-text-stroke:0.045em_#111] [paint-order:stroke_fill] md:[clip-path:inset(-20%_33%_-20%_33%)]">{headline}</p>}
           </div>
           <div className="relative mt-8 flex justify-center"><a href={`${base}/shop`} className="shop-btn">Shop all</a></div>
         </div>
