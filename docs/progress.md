@@ -126,3 +126,17 @@ Brought forward before subscriptions.
 **Outstanding**
 - Browser journeys on GitHub, which need Clerk's test keys as repository secrets
 - Own addresses for new shops, which need eki.space claimed in Vercel
+
+## The market (asked for after the audit)
+
+**Works and tested**
+- EKI's front page is laid out like a large online market: search with a category, departments, a picture for each kind of thing, price cuts, then every item from every shop in one grid
+- Every product is filed under a department and a kind. EKI chooses from the product's name, and the seller can choose instead. A lamp in a fashion shop is found with the lamps. Shop pages use the kind as the section when the seller gave none
+- Search with categories, price limits, price cuts, hiding sold out goods, four orders and pages. All of it is in the address, so it can be shared and works without scripts
+- A shop's products join the market only after an administrator approves it and records its subscription. They leave by themselves after the last paid day. The database enforces this, so it covers the front page, search and the assistant
+- Sellers ask from their dashboard and see where they stand, with the reason if refused. A shop's own address works either way
+- Shops that were open before this were kept on the market with no last day
+
+**Not built**
+- Paying the subscription online, which needs Paystack. Until then an administrator records how it was paid
+- A price for the subscription, which the owner of EKI has to set

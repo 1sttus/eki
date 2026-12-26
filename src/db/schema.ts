@@ -1,5 +1,5 @@
 // Typed view of the tables in migrations/. The SQL files are the source of truth.
-import { bigint, boolean, customType, integer, jsonb, pgSchema, pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, date, integer, jsonb, pgSchema, pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 const money = (name: string) => bigint(name, { mode: "number" });
@@ -25,6 +25,25 @@ export const categories = pgTable("categories", {
   suggestedTemplate: text("suggested_template").notNull(),
   sort: smallint().notNull(),
   active: boolean().notNull(),
+});
+
+/** The kinds of thing sold on the market. Each belongs to one of the categories above. */
+export const kinds = pgTable("kinds", {
+  key: text().primaryKey(),
+  name: text().notNull(),
+  department: text().notNull(),
+  sort: smallint().notNull(),
+});
+
+/** A shop's place on the market. It shows there only while approved and paid for. */
+export const marketListings = pgTable("market_listings", {
+  storeId: uuid("store_id").primaryKey(),
+  askedAt: when("asked_at").notNull().defaultNow(),
+  decidedAt: when("decided_at"),
+  approved: boolean().notNull().default(false),
+  paidUntil: date("paid_until"),
+  paymentNote: text("payment_note").notNull().default(""),
+  reason: text().notNull().default(""),
 });
 
 export const stores = pgTable("stores", {
@@ -99,6 +118,9 @@ export const products = pgTable("products", {
   wasPriceMinor: bigint("was_price_minor", { mode: "number" }),
   currency: text().notNull(),
   section: text().notNull().default(""),
+  /** What the seller chose. Empty lets the database choose from the product's words. */
+  kind: text(),
+  shownKind: text("shown_kind"),
   featured: boolean().notNull().default(false),
   stock: integer(),
   hidden: boolean().notNull().default(false),

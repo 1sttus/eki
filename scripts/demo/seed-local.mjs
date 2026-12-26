@@ -8,7 +8,7 @@ if (!/@(127\.0\.0\.1|localhost)[:/]/.test(url)) throw new Error("This only fills
 const db = new pg.Client(url);
 await db.connect();
 const text = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
-const tables = (await db.query("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename);
+const tables = (await db.query("select relname as tablename from pg_class where relnamespace = 'public'::regnamespace and relforcerowsecurity")).rows.map((r) => r.tablename);
 const force = (on) => db.query(tables.map((t) => `alter table public."${t}" ${on ? "" : "no "}force row level security`).join(";"));
 await db.query("begin");
 await force(false);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { asStore } from "@/db/client";
+import { listKinds } from "@/modules/stores/kinds";
 import { can } from "@/modules/stores/permissions";
 import { listProducts, readStore, requireStore } from "@/modules/stores/service";
 import { sectionsOf } from "@/modules/storefront/parts";
@@ -12,7 +13,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const q = one((await searchParams).q);
   const { role } = await requireStore(id, "store.view");
-  const { current, products } = await asStore(id, async (tx) => ({ current: await readStore(tx), products: await listProducts(tx) }));
+  const { current, products, aisles } = await asStore(id, async (tx) => { const current = await readStore(tx); return { current, products: await listProducts(tx), aisles: await listKinds(tx, current.store.category) }; });
   const edit = can(role, "products.edit");
   const shown = q ? products.filter((p) => [p.name, p.section, ...p.tags].join(" ").toLowerCase().includes(q.toLowerCase())) : products;
   return (
@@ -22,7 +23,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {q && !shown.length && <p className="mb-8 text-lg text-soft">No product matches that.</p>}
         <ProductList storeId={id} products={shown} country={current.country} edit={edit} />
         {!products.length && !edit && <p className="text-lg text-soft">No products yet.</p>}
-        {edit && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} /></>}
+        {edit && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} aisles={aisles} /></>}
       </div>
     </Manage>
   );

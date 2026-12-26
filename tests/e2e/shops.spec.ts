@@ -105,6 +105,13 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${design} scrolls sideways`).toBeLessThanOrEqual(0);
   }
 
+  // Open, but not on the market until EKI approves it.
+  const onMarket = async () => { await visitor.goto(url(null, `/find?q=${encodeURIComponent(`gown new-${id}`)}`)); return visitor.locator("main h3 a", { hasText: "Ankara gown" }).evaluateAll((links, slug) => links.filter((a) => (a as HTMLAnchorElement).href.includes(slug)).length, `new-${id}`); };
+  expect(await onMarket()).toBe(0);
+  await ada.goto(url("app", `/stores/${shopA}`));
+  await ada.getByRole("button", { name: "Ask for a place" }).click();
+  await expect(ada.getByRole("heading", { name: "EKI has your request" })).toBeVisible();
+
   // Administration: closed to others, needs two-step sign-in, can suspend.
   const office = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, isMobile: false })).newPage();
   await signInOnNewDevice(office, people.ada, password, "admin");
@@ -124,6 +131,26 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(desk.getByRole("heading", { name: "Today on EKI" })).toBeVisible();
   await desk.goto(url("admin", `/shops?q=new-${id}`));
   await desk.getByRole("link", { name: "Ada Fabrics" }).click();
+  // Approving needs a day and how it was paid. Then the goods are on the market, until they are taken off.
+  await expect(desk.getByText("Waiting for you")).toBeVisible();
+  await desk.getByLabel("Subscription paid until").fill("2020-01-01");
+  await desk.getByLabel("How it was paid").fill("Bank transfer 1234");
+  await desk.getByRole("button", { name: "Approve for the market" }).click();
+  await expect(desk.getByText("Choose the last day the subscription covers")).toBeVisible();
+  await desk.getByLabel("Subscription paid until").fill(`${new Date().getFullYear() + 1}-06-30`);
+  await desk.getByRole("button", { name: "Approve for the market" }).click();
+  await expect(desk.getByText("This shop is on the market.")).toBeVisible();
+  expect(await onMarket()).toBe(1);
+  await ada.reload();
+  await expect(ada.getByRole("heading", { name: "You are on the EKI market" })).toBeVisible();
+  await expect(ada.getByText("Bank transfer 1234")).toHaveCount(0);
+  await desk.getByLabel("Why are you taking it off the market?").fill("The photos are not yours");
+  await desk.getByRole("button", { name: "Take off the market" }).click();
+  await expect(desk.getByText("This shop is not on the market.")).toBeVisible();
+  expect(await onMarket()).toBe(0);
+  await ada.reload();
+  await expect(ada.getByText("The photos are not yours")).toBeVisible();
+  expect((await visitor.goto(url(`new-${id}`)))!.status()).toBe(200);
   await desk.getByLabel("Why are you suspending it?").fill("Reported for fake goods");
   await desk.getByRole("button", { name: "Suspend shop" }).click();
   await expect(desk.getByText("Shop suspended")).toBeVisible();

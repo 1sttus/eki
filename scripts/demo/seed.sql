@@ -22,6 +22,7 @@ begin
         (gen_random_uuid(), sid, 'Lagos', 250000, 'One to two days.', 0), (gen_random_uuid(), sid, 'Other states', 500000, 'Three to five days.', 1);
       insert into store_domains (store_id, slug, is_primary) values (sid, s->>'slug', true);
       insert into store_members (store_id, user_id, role) values (sid, i.owner, 'owner');
+      insert into market_listings (store_id, decided_at, approved, payment_note) values (sid, now(), true, 'Demo shop');
     else
       continue when sid is null or exists (select 1 from products where store_id = sid);
     end if;

@@ -1,33 +1,91 @@
 import type { Metadata } from "next";
-import { openCategories, searchGoods } from "@/modules/marketplace/service";
-import { GoodsGrid, Market, page } from "../parts";
+import { parseMoney } from "@/lib/money";
+import { listAisles, mainCurrency, searchGoods, sorts, type Sort } from "@/modules/marketplace/service";
+import { aisleHref, GoodsGrid, Market, Next, page as frame } from "../parts";
 
 export const metadata: Metadata = { title: "Find", robots: { index: false } };
+const PAGE = 40;
 const one = (value: string | string[] | undefined, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 export default async function Find({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
-  const q = one(query.q, 300);
-  const categories = await openCategories();
-  const category = categories.find((c) => c.key === query.category);
-  const { goods, close } = await searchGoods({ q, category: category?.key, limit: 60 });
-  const link = (key?: string) => `/find?${new URLSearchParams({ ...(q ? { q } : {}), ...(key ? { category: key } : {}) })}`;
-  return (
-    <Market search q={q}>
-      <main className={`${page} pt-6 md:pt-10`}>
-        <h1 className="break-words text-[clamp(2rem,6vw,3.25rem)]">{q ? `Results for ${q}` : (category?.name ?? "Everything on EKI")}</h1>
-        {close && goods.length > 0 && <p className="mt-3 text-lg">Nothing matches all of that. These come close.</p>}
-        <nav aria-label="Kinds of shop" className="mb-9 mt-6">
-          <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
-            {[{ key: "", name: "All" }, ...categories].map((c) => <li key={c.key}><a href={link(c.key)} aria-current={(category?.key ?? "") === c.key ? "page" : undefined} className="flex min-h-11 items-center whitespace-nowrap bg-sheet px-4 font-medium hover:bg-line aria-[current=page]:bg-ink aria-[current=page]:text-white">{c.name}</a></li>)}
-          </ul>
-        </nav>
-        {goods.length ? <GoodsGrid goods={goods} /> : (
-          <div className="max-w-lg">
-            <p className="text-lg">{q ? "No shop has that yet. Try fewer words, or ask for it in your own words and EKI will suggest what comes close." : "Nothing is on sale here yet."}</p>
-            <p className="mt-6 flex flex-wrap gap-3"><a href="/" className="btn">Ask EKI</a><a href="/shops" className="btn-quiet">See the shops</a></p>
+  const [aisles, money] = await Promise.all([listAisles(), mainCurrency()]);
+  const q = one(query.q, 300), offer = query.offer === "1", ready = query.ready === "1";
+  const kind = aisles.flatMap((a) => a.kinds.map((k) => ({ ...k, aisle: a }))).find((k) => k.key === query.kind);
+  const aisle = kind?.aisle ?? aisles.find((a) => a.key === query.category);
+  const sort: Sort = Object.hasOwn(sorts, one(query.sort, 10)) ? (one(query.sort, 10) as Sort) : "best";
+  const at = Math.min(Math.max(Number.parseInt(one(query.page, 4), 10) || 1, 1), 500);
+  const [min, max] = [query.min, query.max].map((v) => { const minor = parseMoney(one(v, 14), money?.decimals ?? 2); return minor === null ? null : { typed: one(v, 14), minor }; });
+  const { goods, close, total } = await searchGoods({ q, category: aisle?.key, kind: kind?.key, minMinor: min?.minor, maxMinor: max?.minor, offer, ready, sort, limit: PAGE, page: at });
+
+  const now = { q, category: aisle?.key ?? "", kind: kind?.key ?? "", min: min?.typed ?? "", max: max?.typed ?? "", offer: offer ? "1" : "", ready: ready ? "1" : "", sort: sort === "best" ? "" : sort };
+  /** This page's address with some parts changed. Changing anything but the page goes back to the first one. */
+  const link = (change: Partial<Record<keyof typeof now | "page", string>>) => {
+    const text = new URLSearchParams(Object.entries({ ...now, ...change }).filter(([, v]) => v)).toString();
+    return text ? `/find?${text}` : "/find";
+  };
+  const narrowed = Boolean(min || max || offer || ready);
+  const pages = Math.ceil(total / PAGE);
+  const row = "flex min-h-11 items-center justify-between gap-3 leading-tight hover:text-bronze-deep aria-[current]:font-semibold aria-[current]:text-bronze-deep";
+  const filters = (
+    <>
+      <nav aria-label="Categories">
+        <h2 className="text-xl">Categories</h2>
+        <ul className="mt-1.5">
+          <li><a href={link({ category: "", kind: "" })} aria-current={aisle ? undefined : "page"} className={row}>Everything</a></li>
+          {aisles.map((a) => (
+            <li key={a.key}>
+              <a href={link({ category: a.key, kind: "" })} aria-current={aisle?.key === a.key && !kind ? "page" : undefined} className={row}>{a.name}<span className="text-soft tabular-nums">{a.count}</span></a>
+              {aisle?.key === a.key && a.kinds.length > 0 && <ul className="mb-2 border-l-2 border-line pl-3">{a.kinds.map((k) => <li key={k.key}><a href={link({ kind: k.key })} aria-current={kind?.key === k.key ? "page" : undefined} className={row}>{k.name}<span className="text-soft tabular-nums">{k.count}</span></a></li>)}</ul>}
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <form action="/find" className="mt-6 border-t border-line pt-5">
+        {(["q", "category", "kind", "sort"] as const).map((name) => now[name] && <input key={name} type="hidden" name={name} value={now[name]} />)}
+        <fieldset>
+          <legend className="font-display text-xl font-medium">Price{money && ` (${money.currency})`}</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <label className="text-[15px]">Lowest<input name="min" inputMode="decimal" defaultValue={now.min} maxLength={14} className="input !px-3" /></label>
+            <label className="text-[15px]">Highest<input name="max" inputMode="decimal" defaultValue={now.max} maxLength={14} className="input !px-3" /></label>
           </div>
-        )}
+        </fieldset>
+        <label className="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" name="offer" value="1" defaultChecked={offer} className="h-5 w-5 accent-bronze-deep" />Price cut</label>
+        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="ready" value="1" defaultChecked={ready} className="h-5 w-5 accent-bronze-deep" />Hide sold out</label>
+        <button className="btn-dark mt-3 w-full">Show results</button>
+        {narrowed && <p className="mt-3 text-center"><a className="link" href={link({ min: "", max: "", offer: "", ready: "" })}>Clear these</a></p>}
+      </form>
+    </>
+  );
+  return (
+    <Market search q={q} category={aisle?.key}>
+      <main className="flex-1 bg-sheet pb-14 pt-4 md:pt-6">
+        <div className={frame}>
+          {aisle && <nav aria-label="Where you are" className="mb-1 text-[15px]"><a className="link" href="/">Market</a> / {kind ? <a className="link" href={aisleHref(aisle.key)}>{aisle.name}</a> : aisle.name}</nav>}
+          <h1 className="break-words text-[clamp(1.75rem,4vw,2.6rem)]">{q ? `Results for ${q}` : (kind?.name ?? aisle?.name ?? (offer ? "Prices cut now" : "Everything on the market"))}</h1>
+          <p className="mt-1 text-soft">{total === 1 ? "1 item" : `${total} items`}{q && aisle ? ` in ${kind?.name ?? aisle.name}` : ""}</p>
+          {close && goods.length > 0 && <p className="mt-2 text-lg">Nothing matches all of that. These come close.</p>}
+          <div className="mt-4 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+            <aside aria-label="Narrow it down" className="self-start bg-white p-5 max-lg:hidden">{filters}</aside>
+            <div className="min-w-0">
+              <details className="group/f mb-3 bg-white lg:hidden"><summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-medium">Categories and filters<span className="rotate-90 group-open/f:-rotate-90"><Next /></span></summary><div className="border-t border-line p-4">{filters}</div></details>
+              {goods.length > 0 && <nav aria-label="Order" className="mb-3 bg-white"><ul className="flex overflow-x-auto px-1.5 [scrollbar-width:none]">{Object.entries(sorts).map(([key, name]) => <li key={key}><a href={link({ sort: key === "best" ? "" : key })} aria-current={sort === key ? "page" : undefined} className="flex min-h-12 items-center whitespace-nowrap border-b-3 border-transparent px-3 hover:text-bronze-deep aria-[current]:border-bronze-deep aria-[current]:font-semibold">{q || key !== "best" ? name : "Mixed"}</a></li>)}</ul></nav>}
+              {goods.length ? <GoodsGrid goods={goods} cols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5" /> : (
+                <div className="bg-white p-6 md:p-10">
+                  <p className="max-w-lg text-lg">{at > 1 ? "There is nothing on this page." : narrowed ? "Nothing fits those limits. Clear them to see more." : q ? "No shop has that yet. Try fewer words, or ask for it in your own words and EKI will suggest what comes close." : "Nothing is on sale here yet."}</p>
+                  <p className="mt-6 flex flex-wrap gap-3">{at > 1 ? <a href={link({})} className="btn">First page</a> : narrowed ? <a href={link({ min: "", max: "", offer: "", ready: "" })} className="btn">Clear limits</a> : <a href="/#ask-eki" className="btn">Ask EKI</a>}<a href="/shops" className="btn-quiet">See the shops</a></p>
+                </div>
+              )}
+              {pages > 1 && goods.length > 0 && (
+                <nav aria-label="Pages" className="mt-7 flex items-center justify-center gap-5">
+                  {at > 1 && <a href={link({ page: at === 2 ? "" : String(at - 1) })} className="btn-quiet">Previous</a>}
+                  <span className="tabular-nums">Page {at} of {pages}</span>
+                  {at < pages && <a href={link({ page: String(at + 1) })} className="btn-quiet">Next</a>}
+                </nav>
+              )}
+            </div>
+          </div>
+        </div>
       </main>
     </Market>
   );

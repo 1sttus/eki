@@ -101,11 +101,26 @@ describe("one shop against another", () => {
   });
 });
 
+describe("a place on the market", () => {
+  test("a shop can ask, but cannot approve itself, read how it paid or see another shop's", async () => {
+    const run = (s: { store: string }, text: string) => asStore(s.store, (tx) => tx.execute(sql.raw(text)));
+    await run(b, `insert into market_listings (store_id) values ('${b.store}')`);
+    expect((await run(a, "select store_id from market_listings")).rows).toEqual([]);
+    for (const text of ["select payment_note from market_listings", "update market_listings set approved = true", "update market_listings set paid_until = '2099-01-01'", "update market_listings set decided_at = now()",
+      `insert into market_listings (store_id, approved) values ('${a.store}', true)`, "delete from market_listings", "update kinds set name = 'x'"]) await refused(run(b, text), /permission denied/);
+    await refused(run(a, `insert into market_listings (store_id) values ('${b.store}')`), /row-level security/);
+    expect((await run(a, "update market_listings set asked_at = now()")).rowCount).toBe(0);
+    await refused(asPublic((tx) => tx.execute(sql`select approved from market_listings`)), /permission denied/);
+    expect((await asPublic((tx) => tx.execute(sql`select store_id from market_listings where store_id = ${b.store}`))).rows).toEqual([]);
+  });
+});
+
 describe("orders and customers", () => {
   test("every table that belongs to a shop is in the list above", async () => {
     const { rows } = await owner.query(`select distinct table_name from information_schema.columns where table_schema = 'public' and column_name = 'store_id' and table_name in (select tablename from pg_tables where schemaname = 'public') order by 1`);
     const listed = Object.keys(tenantTables).map((n) => n.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
-    expect(rows.map((r) => r.table_name).filter((n) => !listed.includes(n))).toEqual([]);
+    // A shop may not read every column of its place on the market, so that table has its own test below.
+    expect(rows.map((r) => r.table_name).filter((n) => !listed.includes(n) && n !== "market_listings")).toEqual([]);
   });
   test("a customer's key opens that order and nothing else", async () => {
     const see = (store: string, key: string) => asCheckout(store, key, async (tx) => [(await tx.select().from(orders)).length, (await tx.select().from(orderLines)).length, (await tx.select().from(payments)).length]);

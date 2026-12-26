@@ -1,9 +1,12 @@
-import { and, count, desc, eq, ilike, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { asAdmin } from "@/db/client";
-import { auditLog, products, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
+import { auditLog, marketListings, products, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
 
 const like = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 const PAGE = 50;
+/** Open shops that have asked for the market since anyone last decided. */
+const waiting = and(isNotNull(stores.publishedAt), isNull(stores.suspendedAt), sql`${marketListings.askedAt} > coalesce(${marketListings.decidedAt}, '-infinity')`,
+  sql`not (${marketListings.approved} and coalesce(${marketListings.paidUntil}, 'infinity') >= current_date)`);
 
 export const overview = () =>
   asAdmin(async (tx) => {
@@ -12,6 +15,7 @@ export const overview = () =>
       people: await n(tx.select({ n: count(users.id) }).from(users)),
       shops: await n(tx.select({ n: count() }).from(stores)),
       open: await n(tx.select({ n: count() }).from(stores).where(and(isNotNull(stores.publishedAt), isNull(stores.suspendedAt)))),
+      waiting: await n(tx.select({ n: count() }).from(stores).innerJoin(marketListings, eq(marketListings.storeId, stores.id)).where(waiting)),
       suspended: await n(tx.select({ n: count() }).from(stores).where(isNotNull(stores.suspendedAt))),
     };
   });
@@ -19,17 +23,19 @@ export const overview = () =>
 const storeRow = {
   id: stores.id, name: stores.name, category: stores.category, createdAt: stores.createdAt, publishedAt: stores.publishedAt,
   suspendedAt: stores.suspendedAt, suspendedReason: stores.suspendedReason, slug: storeDomains.slug, owner: users.name, ownerEmail: users.email,
+  listing: { askedAt: marketListings.askedAt, decidedAt: marketListings.decidedAt, approved: marketListings.approved, paidUntil: marketListings.paidUntil, paymentNote: marketListings.paymentNote, reason: marketListings.reason },
 };
 
-export const findStores = (q: string) =>
+export const findStores = (q: string, asking = false) =>
   asAdmin((tx) =>
     tx
       .select(storeRow)
       .from(stores)
       .innerJoin(users, eq(users.id, stores.createdBy))
       .leftJoin(storeDomains, and(eq(storeDomains.storeId, stores.id), storeDomains.isPrimary))
-      .where(q ? or(ilike(stores.name, like(q)), ilike(storeDomains.slug, like(q)), ilike(users.email, like(q))) : undefined)
-      .orderBy(desc(stores.createdAt))
+      .leftJoin(marketListings, eq(marketListings.storeId, stores.id))
+      .where(and(q ? or(ilike(stores.name, like(q)), ilike(storeDomains.slug, like(q)), ilike(users.email, like(q))) : undefined, asking ? waiting : undefined))
+      .orderBy(asking ? asc(marketListings.askedAt) : desc(stores.createdAt))
       .limit(PAGE),
   );
 
@@ -41,6 +47,7 @@ export const storeDetail = (id: string) =>
       .innerJoin(users, eq(users.id, stores.createdBy))
       .innerJoin(storeProfiles, eq(storeProfiles.storeId, stores.id))
       .leftJoin(storeDomains, and(eq(storeDomains.storeId, stores.id), storeDomains.isPrimary))
+      .leftJoin(marketListings, eq(marketListings.storeId, stores.id))
       .where(eq(stores.id, id));
     if (!store) return null;
     const [items] = await tx.select({ n: count() }).from(products).where(and(eq(products.storeId, id), isNull(products.deletedAt)));

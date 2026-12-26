@@ -4,7 +4,7 @@ EKI runs on Vercel for now and moves to Render later. The domain's DNS stays in 
 
 ## 1. Database
 
-EKI's database is the Supabase project `eki` in Frankfurt. Every file in `migrations` up to 0013 is applied there.
+EKI's database is the Supabase project `eki` in Frankfurt. Every file in `migrations` up to 0014 is applied there.
 
 - **EKI uses Supabase as plain PostgreSQL.** Sign-in is Clerk, and Supabase's web API is shut out of every table. Leave it that way.
 - **Connect through the shared pooler.** In Supabase, choose Connect and copy the string. Port 5432 (session mode) suits a server that stays on, and is required for `npm run db:migrate`. Port 6543 (transaction mode) suits serverless hosting.

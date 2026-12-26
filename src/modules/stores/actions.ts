@@ -6,9 +6,11 @@ import { z } from "zod";
 import { asStore, type Tx } from "@/db/client";
 import { assets, productPhotos, products, storeProfiles, stores } from "@/db/schema";
 import { requirePerson } from "@/modules/accounts/session";
+import { askForPlace, readListing } from "@/modules/marketplace/listing";
 import { dropUnused, ImageProblem, prepareImage, readImage, saveImage } from "@/modules/media/images";
 import { isTemplate } from "@/modules/storefront/catalogue";
 import { attempt, fieldErrors, photo, text, values, type FormState } from "./form-state";
+import { listKinds } from "./kinds";
 import { readProductForm, writeProduct } from "./products";
 import { addPhoto, listPhotos, MAX_PHOTOS, settlePhotos } from "./photos";
 import * as service from "./service";
@@ -154,6 +156,7 @@ export async function saveProduct(storeId: string, productId: string | null, _: 
       const { store, country } = await service.readStore(tx);
       const read = readProductForm(values(form), country.currencyDecimals);
       if ("fields" in read) return { fields: read.fields, values: values(form) };
+      if (read.input.kind && !(await listKinds(tx, "")).some((g) => g.kinds.some((k) => k.key === read.input.kind))) return { fields: { kind: "Choose one from the list." }, values: values(form) };
       const id = await writeProduct(tx, { storeId, personId: person.id, currency: store.currency }, productId, read.input);
       const photoId = image ? await addPhoto(tx, storeId, id, await saveImage(tx, storeId, "product", image)) : undefined;
       await service.record(tx, storeId, person.id, productId ? "product.updated" : "product.added", { name: read.input.name });
@@ -291,6 +294,23 @@ export async function finishProducts(storeId: string) {
   await service.requireStore(storeId, "store.edit");
   await asStore(storeId, (tx) => advance(tx, storeId, 7));
   redirect(`/stores/${storeId}/setup/7`);
+}
+
+/** Asks EKI to put an open shop's products on the market. */
+export async function askForMarket(storeId: string, _: FormState): Promise<FormState> {
+  const { person } = await service.requireStore(storeId, "store.publish");
+  const problem = await asStore(storeId, async (tx) => {
+    const { store } = await service.readStore(tx);
+    if (!store.publishedAt || store.suspendedAt) return "Open your shop first.";
+    if (!["none", "ended", "refused"].includes((await readListing(tx)).place)) return "EKI already has your request.";
+    if (!(await service.listProducts(tx)).some((p) => !p.hidden)) return "Add a product first, so EKI has something to look at.";
+    await askForPlace(tx, storeId);
+    await service.record(tx, storeId, person.id, "market.asked");
+    return null;
+  });
+  if (problem) return { error: problem };
+  revalidatePath("/", "layout");
+  return { ok: "EKI has your request." };
 }
 
 export async function setPublished(storeId: string, open: boolean): Promise<FormState> {

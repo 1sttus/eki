@@ -88,6 +88,10 @@ Only the `app` address has sign-in. So the bag travels there in the link, as pro
 
 A shop can write down a sale it made in person. The database accepts one only if it is marked as such, finished and dated now, so a shop cannot make up an online order.
 
+A shop's goods are on the market only while its row in `market_listings` is approved and its last paid day has not passed. The policy on that table is what enforces it: `eki_public` cannot see any other row, and every market query joins it. A shop may add its row and ask again, and has no right to write the decision. Its own address does not depend on this.
+
+`kinds` holds the kinds of thing under each department. The database files each product when it is saved: `products.kind` is the seller's choice, and `shown_kind` is that or what `guess_kind` makes of the name, section and tags.
+
 The assistant (`marketplace/assistant.ts`) searches with the same rights as any visitor. It can only point to products its own searches returned, and the page shows their real names and prices from the database. What sellers write is given to it as information, never as instructions. It answers 20 questions an hour for one visitor and `ASSISTANT_DAILY` for everyone, 100 unless set.
 
 Demo shops are marked `demo` in the database, which no shop can change. `scripts/demo` makes them.

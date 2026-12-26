@@ -6,11 +6,12 @@ import { Field, Notice } from "@/components/ui";
 import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
 import { saveProduct } from "@/modules/stores/actions";
 import type { FormState } from "@/modules/stores/form-state";
+import type { KindGroup } from "@/modules/stores/kinds";
 import { Choices, type Row } from "./choices";
 
-interface Initial { id: string; name: string; description: string; price: string; stock: string; was: string; section: string; featured: string; hidden: string; tags: string; options: string[]; rows: Row[] }
+interface Initial { id: string; name: string; description: string; price: string; stock: string; was: string; section: string; kind: string; featured: string; hidden: string; tags: string; options: string[]; rows: Row[] }
 
-export function ProductForm({ storeId, currency, sections, initial }: { storeId: string; currency: string; sections: string[]; initial?: Initial }) {
+export function ProductForm({ storeId, currency, sections, aisles, initial }: { storeId: string; currency: string; sections: string[]; aisles: KindGroup[]; initial?: Initial }) {
   const [state, action] = useActionState<FormState, FormData>(async (previous, form) => {
     const photo = form.get("photo");
     if (photo instanceof File && photo.size) {
@@ -23,7 +24,7 @@ export function ProductForm({ storeId, currency, sections, initial }: { storeId:
     }
     return saveProduct(storeId, initial?.id ?? null, previous, form);
   }, {});
-  const v: Partial<Record<string, string>> = state.values ?? (initial ? { name: initial.name, description: initial.description, price: initial.price, stock: initial.stock, was: initial.was, section: initial.section, featured: initial.featured, hidden: initial.hidden, tags: initial.tags } : {});
+  const v: Partial<Record<string, string>> = state.values ?? (initial ? { name: initial.name, description: initial.description, price: initial.price, stock: initial.stock, was: initial.was, section: initial.section, kind: initial.kind, featured: initial.featured, hidden: initial.hidden, tags: initial.tags } : {});
   const e = state.fields ?? {};
   return (
     <form action={action} className="space-y-5">
@@ -34,6 +35,12 @@ export function ProductForm({ storeId, currency, sections, initial }: { storeId:
         <Field label={`Price (${currency})`} name="price" inputMode="decimal" defaultValue={v.price ?? ""} error={e.price} required />
         <Field label="Old price (optional)" name="was" inputMode="decimal" defaultValue={v.was ?? ""} error={e.was} hint="Shown crossed out, with the saving." />
         <Field label="Section (optional)" name="section" list="sections" defaultValue={v.section ?? ""} error={e.section} maxLength={40} autoComplete="off" hint="Groups products in your shop, like: Dresses." />
+        <Field label="Where on the EKI market?" name="kind" error={e.kind} hint="EKI picks from the product's name unless you choose.">
+          <select id="kind" name="kind" defaultValue={v.kind ?? ""} key={v.kind ?? ""} className="input">
+            <option value="">Let EKI choose</option>
+            {aisles.map((a) => <optgroup key={a.name} label={a.name}>{a.kinds.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</optgroup>)}
+          </select>
+        </Field>
         <Field label="How many in stock? (optional)" name="stock" inputMode="numeric" defaultValue={v.stock ?? ""} error={e.stock} hint="Leave empty if you make to order, or if you count each size or colour below." />
         {initial && <input type="hidden" name="stockWas" value={initial.stock} />}
       </div>

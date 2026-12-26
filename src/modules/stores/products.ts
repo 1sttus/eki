@@ -14,7 +14,7 @@ const whole = z.string().trim().regex(/^\d{0,7}$/, "Enter a whole number, or lea
 /** `stockWas` is the number the seller was looking at. If they did not change it, sales made meanwhile stand. */
 interface Stock { stock: number | null; stockWas?: number | null }
 export interface ProductInput extends Stock {
-  name: string; description: string; priceMinor: number; wasPriceMinor: number | null; section: string; featured: boolean; hidden: boolean; tags: string[];
+  name: string; description: string; priceMinor: number; wasPriceMinor: number | null; section: string; kind?: string | null; featured: boolean; hidden: boolean; tags: string[];
   options: string[]; variants: (Stock & { choices: string[]; priceMinor: number | null })[];
 }
 
@@ -24,6 +24,7 @@ const shape = z.object({
   price: z.string(),
   was: z.string().default(""),
   section: text(40, "Use 40 characters or fewer.").default("").transform(clean),
+  kind: z.string().max(40).default(""),
   tags: text(400, "Use fewer tags.").default("").transform((v) => [...new Set(v.split(",").map((t) => clean(t).toLowerCase()).filter(Boolean))])
     .pipe(z.array(z.string().max(30, "Keep each tag to 30 characters.")).max(15, "Use up to 15 tags.")),
   featured: z.literal("on").optional(),
@@ -69,7 +70,7 @@ export function readProductForm(raw: Record<string, string>, decimals: number): 
   }
   return {
     input: {
-      name: v.name, description: v.description, priceMinor, wasPriceMinor, section: v.section, featured: v.featured === "on", hidden: v.hidden === "on", tags: v.tags,
+      name: v.name, description: v.description, priceMinor, wasPriceMinor, section: v.section, kind: v.kind || null, featured: v.featured === "on", hidden: v.hidden === "on", tags: v.tags,
       stock: count(v.stock), stockWas: v.stockWas === undefined ? undefined : count(v.stockWas), options, variants,
     },
   };

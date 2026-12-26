@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { asPublic } from "@/db/client";
 import { env } from "@/lib/env";
-import { mainCurrency, openCategories, searchGoods, type Goods } from "./service";
+import { listAisles, mainCurrency, searchGoods, type Goods } from "./service";
 
 export interface Said { who: "me" | "eki"; text: string }
 export interface Answer { by: "assistant" | "search"; reply: string; goods: Goods[]; more: string[] }
@@ -50,7 +50,7 @@ const tools = (categories: string[], currency: string): Anthropic.Tool[] => [
       properties: {
         words: { type: "string", description: "One to three words for the thing itself, like: black boots. Empty to see everything in a category or under a price." },
         max_price: { type: ["number", "null"], description: `The most they want to pay, in ${currency}, or null.` },
-        category: { anyOf: [{ type: "string", enum: categories }, { type: "null" }], description: "Kind of shop, or null for all. Leave null unless a search needs narrowing." },
+        category: { anyOf: [{ type: "string", enum: categories }, { type: "null" }], description: "Department, or null for all. Leave null unless a search needs narrowing." },
       },
     },
   },
@@ -75,7 +75,7 @@ export async function askAssistant(question: string, before: Said[], client?: Pi
     if (!authToken) return null;
     client = new Anthropic({ baseURL: "https://ai-gateway.vercel.sh", authToken, apiKey: null, timeout: 25_000, maxRetries: 1 });
   }
-  const [categories, money] = await Promise.all([openCategories(), mainCurrency()]);
+  const [categories, money] = await Promise.all([listAisles(), mainCurrency()]);
   if (!categories.length || !money) return null;
   // Only what this turn's searches brought back can be shown, whatever the model writes.
   const found = new Map<string, Goods>();
@@ -92,13 +92,13 @@ export async function askAssistant(question: string, before: Said[], client?: Pi
         const ref = refs.get(g.id) ?? `p${refs.size + 1}`;
         refs.set(g.id, ref);
         found.set(ref, g);
-        return { ref, name: g.name, price: g.price, shop: g.shop, kind: g.category, section: g.section || undefined, sold_out: g.soldOut || undefined, demo: g.demo || undefined, about: g.about.slice(0, 220) || undefined };
+        return { ref, name: g.name, price: g.price, shop: g.shop, kind: g.kind ?? g.category, section: g.section || undefined, sold_out: g.soldOut || undefined, demo: g.demo || undefined, about: g.about.slice(0, 220) || undefined };
       }),
     });
   };
 
   const past = before.map((b) => `${b.who === "me" ? "Shopper" : "You"}: ${b.text}`).join("\n");
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: `${past ? `Earlier in this conversation:\n${past}\n\n` : ""}Kinds of shop open now: ${categories.map((c) => `${c.key} (${c.name})`).join(", ")}.\n\nThe shopper now says:\n${question}` }];
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: `${past ? `Earlier in this conversation:\n${past}\n\n` : ""}Departments with something on sale now: ${categories.map((c) => `${c.key} (${c.name})`).join(", ")}.\n\nThe shopper now says:\n${question}` }];
   try {
     for (let round = 0; round < ROUNDS; round++) {
       const response = await client.messages.create({

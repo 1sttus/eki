@@ -52,6 +52,8 @@ export default function Landing() {
               </li>
             ))}
           </ol>
+          <h3 className="mt-14 text-2xl md:mt-20">Want your products on the EKI market too?</h3>
+          <p className="mt-2 max-w-2xl text-lg text-soft">Your shop and its address are free. To show your products on EKI's front page and in its search, ask for a place from your dashboard. It needs a subscription, and EKI looks at every shop before letting it on.</p>
         </section>
 
         <section className="relative overflow-hidden bg-ink text-white">

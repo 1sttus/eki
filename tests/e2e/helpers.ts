@@ -1,3 +1,4 @@
+import pg from "pg";
 import http from "node:http";
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -99,6 +100,22 @@ export async function openShop(page: Page, o: { name: string; slug: string; cate
   await page.getByRole("button", { name: "Open my shop" }).click();
   await expect(page.getByText("Your shop is open.")).toBeVisible();
   return /stores\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+}
+
+/** Puts a shop on the market straight in the database. The journey through the administrator's pages is in shops.spec.ts. */
+export async function putOnMarket(shop: string) {
+  // Signs in as the site does and takes the administrator's role, because the table refuses even the database's owner.
+  const at = new URL(process.env.DATABASE_URL!);
+  at.username = "eki_app";
+  at.password = process.env.APP_DB_PASSWORD!;
+  const db = new pg.Client({ connectionString: at.href });
+  await db.connect();
+  try {
+    await db.query("begin");
+    await db.query("set local role eki_admin");
+    await db.query("insert into market_listings (store_id, decided_at, approved) values ($1, now(), true)", [shop]);
+    await db.query("commit");
+  } finally { await db.end(); }
 }
 
 export const grantAdmin = (email: string) => execFileSync("node", ["scripts/grant-admin.mjs", email], { env: process.env });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { address, confirmEmail, openShop, send, shopAt, signUp, unique, url } from "./helpers";
+import { address, confirmEmail, openShop, putOnMarket, send, shopAt, signUp, unique, url } from "./helpers";
 
 const settle = (page: Page, text: string) => expect(page.getByText(text).first()).toBeVisible();
 const noSideways = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} scrolls sideways`).toBeLessThanOrEqual(0);
@@ -66,8 +66,9 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
 
   // The customer picks a size, uses the code and pays by transfer.
   // They find it on the marketplace, and shop at EKI's own address.
+  await putOnMarket(shop);
   await buyer.goto(url(null, `/find?q=adire+shirt`));
-  await buyer.getByRole("listitem").filter({ hasText: "Nkem Wears" }).getByRole("link", { name: "Adire shirt" }).first().click();
+  await buyer.locator(`main a[href*="nkem-${id}"]`, { hasText: "Adire shirt" }).first().click();
   await expect(buyer).toHaveURL(new RegExp(shopAt(`nkem-${id}`, "/products/")));
   await expect(buyer.getByText("₦10,000").first()).toBeVisible();
   await buyer.getByRole("radio", { name: "Large" }).check();
@@ -275,13 +276,19 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
 });
 
 test("a visitor finds things across shops, and the assistant says when it is only searching", async ({ page }) => {
+  const nonsense = `zz${unique()}`;
   await page.goto(url(null));
-  await expect(page.getByRole("heading", { name: "What are you shopping for today?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Everything on the market" })).toBeVisible();
   await noSideways(page, "the marketplace");
-  await page.getByLabel("What are you looking for?").fill("zzqx nothing sells this");
+  await page.getByLabel("What are you looking for?").fill(`${nonsense} qqvx`);
   await page.getByRole("button", { name: "Ask EKI" }).click();
   await expect(page.getByText("Nothing on EKI matches that yet.")).toBeVisible();
-  for (const path of ["/find?q=zzqx", "/find?q=%27%3B--%20%26%7C!()", "/find?category=nope", "/shops", "/sell", "/credits"]) {
+  // The search box, and the list of departments, work before any script has loaded.
+  await page.getByRole("searchbox", { name: "Search EKI" }).fill(nonsense);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Results for ${nonsense}` })).toBeVisible();
+  await expect(page.getByText("No shop has that yet.")).toBeVisible();
+  for (const path of ["/find?sort=nope&page=-3&min=x&max=9&offer=1&ready=1&kind=nope", "/find?page=400", "/find?q=a&q=b", "/find?q=zzqx", "/find?q=%27%3B--%20%26%7C!()", "/find?category=nope", "/shops", "/sell", "/credits"]) {
     expect((await page.goto(url(null, path)))!.status(), path).toBe(200);
     await noSideways(page, path);
   }

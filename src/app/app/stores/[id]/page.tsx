@@ -1,10 +1,11 @@
 import { desc, isNull } from "drizzle-orm";
 import Link from "next/link";
-import { Notice } from "@/components/ui";
+import { dayName, Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
 import { deliveryAreas, notices, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
-import { shopUrl } from "@/lib/shop-url";
+import { marketUrl, shopUrl } from "@/lib/shop-url";
+import { readListing } from "@/modules/marketplace/listing";
 import { moneyIn } from "@/modules/orders/checkout";
 import { listOrders } from "@/modules/orders/manage";
 import { paymentName, statusName } from "@/modules/orders/workflow";
@@ -15,6 +16,7 @@ import { can } from "@/modules/stores/permissions";
 import { listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { SalesChart } from "./chart";
 import { dateIn, Manage, Status } from "./manage";
+import { MarketPlace } from "./market";
 import { PublishForm } from "./setup/[step]/forms";
 
 export const metadata = { title: "Your shop" };
@@ -24,13 +26,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { role } = await requireStore(id, "store.view");
   await tidyShop(id);
   const contacts = can(role, "orders.contacts"), people = can(role, "customers.view"), edit = can(role, "store.edit");
-  const { current, period, figures, low, latest, customers, news, products, settings, areas } = await asStore(id, async (tx) => {
+  const { current, period, figures, low, latest, customers, news, products, settings, areas, listing } = await asStore(id, async (tx) => {
     const current = await readStore(tx);
     const period = readPeriod(query, current.country.timezone);
     return {
       current, period, figures: await readFigures(tx, period, current.country.timezone), low: await lowStock(tx, 6), latest: (await listOrders(tx, "all", "", 1, false)).rows.filter((o) => o.status !== "expired").slice(0, 5),
       customers: people ? (await listCustomers(tx, "", 1, 5)).rows : [], news: await tx.select().from(notices).where(isNull(notices.readAt)).orderBy(desc(notices.id)).limit(6),
-      products: await listProducts(tx), settings: (await tx.select().from(storeSettings))[0]!, areas: await tx.select({ id: deliveryAreas.id }).from(deliveryAreas).limit(1),
+      products: await listProducts(tx), settings: (await tx.select().from(storeSettings))[0]!, areas: await tx.select({ id: deliveryAreas.id }).from(deliveryAreas).limit(1), listing: await readListing(tx),
     };
   });
   const { store, country, slug } = current;
@@ -67,6 +69,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <ul className="divide-y divide-line border-y border-line">{todo.map(([title, text, href]) => <li key={title}><Link href={href} className="block px-1 py-3.5 hover:bg-sheet"><span className="block font-display text-lg font-medium text-bronze-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}</ul>
           </section>
         )}
+        {live && !store.demo && <MarketPlace id={id} place={listing.place} until={listing.paidUntil && dayName(listing.paidUntil)} reason={listing.reason} market={marketUrl()} may={can(role, "store.publish")} />}
         {news.length > 0 && (
           <section>
             <div className="flex items-end justify-between gap-4"><h2 className={h2}>New</h2><form action={readNotices.bind(null, id)}><button className="link py-2">Clear these</button></form></div>

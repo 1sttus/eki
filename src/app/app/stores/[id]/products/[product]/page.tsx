@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { asStore } from "@/db/client";
 import { deleteProduct } from "@/modules/stores/actions";
+import { listKinds } from "@/modules/stores/kinds";
 import { listPhotos, MAX_PHOTOS } from "@/modules/stores/photos";
 import { sectionsOf } from "@/modules/storefront/parts";
 import { listProducts, readStore, requireStore } from "@/modules/stores/service";
@@ -13,7 +14,7 @@ export const metadata = { title: "Edit product" };
 export default async function Page({ params }: { params: Promise<{ id: string; product: string }> }) {
   const { id, product } = await params;
   await requireStore(id, "products.edit");
-  const { current, products } = await asStore(id, async (tx) => ({ current: await readStore(tx), products: await listProducts(tx) }));
+  const { current, products, aisles } = await asStore(id, async (tx) => { const current = await readStore(tx); return { current, products: await listProducts(tx), aisles: await listKinds(tx, current.store.category) }; });
   const item = products.find((p) => p.id === product);
   if (!item) notFound();
   const { currencyDecimals: d } = current.country;
@@ -30,7 +31,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; p
       <div className="max-w-3xl">
       <Photos storeId={id} productId={item.id} name={item.name} most={MAX_PHOTOS} photos={photos.map((p) => ({ id: p.id, assetId: p.assetId, scene: p.scene }))} />
       <h2 className="mb-5 text-2xl">Details</h2>
-      <ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} initial={{ id: item.id, name: item.name, description: item.description, price: plain(item.priceMinor), was: item.wasPriceMinor ? plain(item.wasPriceMinor) : "", section: item.section, featured: item.featured ? "on" : "", stock: item.variants.length ? "" : item.stock?.toString() ?? "", hidden: item.hidden ? "on" : "", tags: item.tags.join(", "), options: item.options, rows: item.variants.map((v) => ({ choices: v.choices, price: v.priceMinor === null ? "" : plain(v.priceMinor), stock: v.stock?.toString() ?? "" })) }} />
+      <ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} aisles={aisles} initial={{ id: item.id, name: item.name, description: item.description, price: plain(item.priceMinor), was: item.wasPriceMinor ? plain(item.wasPriceMinor) : "", section: item.section, kind: item.kind ?? "", featured: item.featured ? "on" : "", stock: item.variants.length ? "" : item.stock?.toString() ?? "", hidden: item.hidden ? "on" : "", tags: item.tags.join(", "), options: item.options, rows: item.variants.map((v) => ({ choices: v.choices, price: v.priceMinor === null ? "" : plain(v.priceMinor), stock: v.stock?.toString() ?? "" })) }} />
       <details className="mt-10 border-t-2 border-line pt-5">
         <summary className="link cursor-pointer">Delete this product</summary>
         <p className="my-4">It leaves your shop straight away.</p>

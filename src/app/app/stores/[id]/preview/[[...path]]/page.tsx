@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { asStore } from "@/db/client";
+import { kinds } from "@/db/schema";
 import { listProducts, readStore, requireStore } from "@/modules/stores/service";
 import { listPhotos } from "@/modules/stores/photos";
 import { isTemplate } from "@/modules/storefront/catalogue";
 import { samplesFor } from "@/modules/storefront/samples";
-import { readView, type Query } from "@/modules/storefront/service";
+import { inSections, readView, type Query } from "@/modules/storefront/service";
 import { Storefront } from "@/modules/storefront/storefront";
 import { Live } from "./live";
 
@@ -14,7 +15,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id, path = [] } = await params;
   const query = await searchParams;
   await requireStore(id, "store.view");
-  const { current, own } = await asStore(id, async (tx) => ({ current: await readStore(tx), own: await listProducts(tx) }));
+  const { current, own } = await asStore(id, async (tx) => ({ current: await readStore(tx), own: inSections(await listProducts(tx), await tx.select().from(kinds)) }));
   const { store, profile, country } = current;
   const shownGoods = own.filter((p) => !p.hidden);
   const products = own.length ? shownGoods : samplesFor(store.category, store.currency, country.currencyDecimals);

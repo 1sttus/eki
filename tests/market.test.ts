@@ -4,10 +4,11 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { asCheckout, asPerson, asPublic, asStore } from "@/db/client";
-import { orderLines, orders, payments, products, stores, storeSettings } from "@/db/schema";
+import { asAdmin, asCheckout, asPerson, asPublic, asStore } from "@/db/client";
+import { marketListings, orderLines, orders, payments, products, stores, storeSettings } from "@/db/schema";
 import { askAssistant, mayAsk, readQuestion } from "@/modules/marketplace/assistant";
-import { listStalls, newestGoods, searchGoods } from "@/modules/marketplace/service";
+import { askForPlace, placeOf, readListing } from "@/modules/marketplace/listing";
+import { listAisles, listStalls, searchGoods } from "@/modules/marketplace/service";
 import { nameRider, placeOrder, type Placing } from "@/modules/orders/checkout";
 import { nameRider as shopRider, sellInPerson, type Sale } from "@/modules/orders/manage";
 import { listMyOrders } from "@/modules/orders/mine";
@@ -29,6 +30,9 @@ const refused = async (work: Promise<unknown>, reason: RegExp) => {
   expect(error, "it was allowed").not.toBeNull();
   expect(String((error!.cause as Error | undefined)?.message ?? error!.message)).toMatch(reason);
 };
+/** What an administrator's decision writes. */
+const decide = (store: string, o: Partial<typeof marketListings.$inferInsert>) => asAdmin((tx) => tx.insert(marketListings).values({ storeId: store, decidedAt: sql`now()`, ...o }).onConflictDoUpdate({ target: marketListings.storeId, set: { decidedAt: sql`now()`, ...o } }));
+const day = (from: number) => new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
 let boots = "", gone = "", hidden = "", unseen = "";
 beforeAll(async () => {
   [seller, buyer, stranger] = [await person("seller"), await person("buyer"), await person("stranger")];
@@ -39,6 +43,7 @@ beforeAll(async () => {
     await tx.update(stores).set({ publishedAt: sql`now()` });
     await tx.update(storeSettings).set({ customerRider: true, payOnDelivery: true });
   });
+  await decide(open, { approved: true });
   boots = await add(open, "Tan ankle boots", { tags: ["wedding"], section: "Men" });
   gone = await add(open, "Tan sandals", { stock: 0 });
   hidden = await add(open, "Tan secret boots", { hidden: true });
@@ -120,12 +125,54 @@ describe("the marketplace", () => {
   test("odd input is only ever words", async () => {
     for (const q of ["' or 1=1 --", "a & | ! ( ) :*", "%", "\\", "\u0000", "🙂", "x".repeat(300)]) await expect(searchGoods({ q })).resolves.toBeDefined();
   });
-  test("newest shows a few from each shop, and none that are sold out", async () => {
-    for (let i = 0; i < 6; i++) await add(open, `New thing ${i}`);
-    const mine = (await newestGoods(500, 4)).filter((g) => g.name.includes(word));
-    expect(mine).toHaveLength(4);
-    expect(mine.every((g) => !g.soldOut)).toBe(true);
-    expect((await listStalls(500)).filter((s) => s.id === open || s.id === closed).map((s) => s.id)).toEqual([open]);
+  test("a shop shows only while it is approved and paid up", async () => {
+    const seen = async () => [(await searchGoods({ q: word })).total > 0, (await searchGoods({ limit: 500 })).goods.some((g) => g.id === boots), (await listStalls(500)).some((s) => s.id === open)];
+    const place = async () => (await asStore(open, readListing)).place;
+    const all = [true, true, true], none = [false, false, false];
+    expect(await seen()).toEqual(all);
+    await decide(open, { approved: true, paidUntil: day(-2) });
+    expect([await seen(), await place()]).toEqual([none, "ended"]);
+    await asStore(open, (tx) => askForPlace(tx, open));
+    expect([await seen(), await place()]).toEqual([none, "waiting"]);
+    await decide(open, { approved: false, reason: "No real photos" });
+    expect([await seen(), await place()]).toEqual([none, "refused"]);
+    expect((await asStore(open, readListing)).reason).toBe("No real photos");
+    await decide(open, { approved: true, paidUntil: day(2) });
+    expect([await seen(), await place()]).toEqual([all, "listed"]);
+    expect((await listStalls(500)).some((s) => s.id === closed)).toBe(false);
+    expect(placeOf(null)).toBe("none");
+  });
+  test("goods are filed by what they are, unless the seller says otherwise", async () => {
+    const kindOf = async (id: string) => (await asStore(open, (tx) => tx.select({ k: products.shownKind }).from(products).where(eq(products.id, id))))[0]!.k;
+    expect(await kindOf(boots)).toBe("shoes");
+    const dress = await add(open, "Ankara wrap dress"), lamp = await add(open, "Brass table lamp"), odd = await add(open, "Odd item", { kind: "bags" });
+    expect([await kindOf(dress), await kindOf(lamp), await kindOf(odd)]).toEqual(["womens-clothing", "lighting", "bags"]);
+    // A lamp in a fashion shop still belongs with the lamps.
+    const lights = await searchGoods({ q: word, category: "home", kind: "lighting" });
+    expect(lights.goods.map((g) => g.id)).toEqual([lamp]);
+    expect((await searchGoods({ q: word, category: "fashion" })).goods.map((g) => g.id)).not.toContain(lamp);
+    await asStore(open, (tx) => tx.update(products).set({ kind: "shoes" }).where(eq(products.id, odd)));
+    expect(await kindOf(odd)).toBe("shoes");
+    await refused(asStore(open, (tx) => tx.update(products).set({ kind: "nope" }).where(eq(products.id, odd))), /foreign key/);
+    const aisle = (await listAisles()).find((a) => a.key === "home")!;
+    expect(aisle.kinds.find((k) => k.key === "lighting")!.count).toBeGreaterThan(0);
+    expect(aisle.count).toBe((await searchGoods({ category: "home" })).total);
+  });
+  test("limits, order and pages", async () => {
+    const mark = `${word}zz`;
+    const make = (name: string, o: object) => add(open, `${name} ${mark}`, o);
+    const [cheap, cut, dear, out] = [await make("Cheap", { priceMinor: 100 }), await make("Cut", { priceMinor: 200, wasPriceMinor: 300 }), await make("Dear", { priceMinor: 300, stock: 2 }), await make("Out", { priceMinor: 50, stock: 0 })];
+    const ids = async (o: object) => (await searchGoods({ q: mark, ...o })).goods.map((g) => g.id);
+    // Sold out always comes last, whatever its price.
+    expect(await ids({ sort: "low" })).toEqual([cheap, cut, dear, out]);
+    expect(await ids({ sort: "high" })).toEqual([dear, cut, cheap, out]);
+    expect(await ids({ sort: "new" })).toEqual([dear, cut, cheap, out]);
+    expect(await ids({ sort: "low", ready: true, minMinor: 150 })).toEqual([cut, dear]);
+    expect(await ids({ offer: true })).toEqual([cut]);
+    const second = await searchGoods({ q: mark, sort: "low", limit: 2, page: 2 });
+    expect([second.total, second.goods.map((g) => g.id)]).toEqual([4, [dear, out]]);
+    expect(second.goods[0]).toMatchObject({ left: 2, off: 0, soldOut: false });
+    expect((await searchGoods({ q: mark, offer: true })).goods[0]).toMatchObject({ off: 33 });
   });
   test("a shop cannot call itself a demo, or stop being one", () => refused(asStore(open, (tx) => tx.execute(sql`update stores set demo = true`)), /permission denied/));
   test("demo shops do not use up a person's own", async () => {

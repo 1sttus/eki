@@ -1,13 +1,17 @@
 import { and, asc, eq, getTableColumns, gt, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { asPublic } from "@/db/client";
-import { countries, productPhotos, products, productVariants, storeDomains, storeProfiles, stores } from "@/db/schema";
+import { countries, kinds, productPhotos, products, productVariants, storeDomains, storeProfiles, stores } from "@/db/schema";
 import { findProduct, type Product, type View } from "./parts";
 
 export function withVariants<P extends { id: string }, V extends { productId: string }>(items: P[], variants: V[]) {
   const byProduct = Map.groupBy(variants, (v) => v.productId);
   return items.map((p) => ({ ...p, variants: byProduct.get(p.id) ?? [] }));
 }
+
+/** Goods the seller left out of any section are grouped by what they are, so every shop can be browsed. */
+export const inSections = <P extends { section: string; shownKind: string | null }>(items: P[], names: { key: string; name: string }[]) =>
+  items.map((p) => (p.section ? p : { ...p, section: names.find((k) => k.key === p.shownKind)?.name ?? "" }));
 
 /** An open shop as visitors see it, or null. Closed, suspended and missing shops look the same. */
 export const getOpenShop = cache((slug: string) =>
@@ -30,7 +34,7 @@ export const getOpenShop = cache((slug: string) =>
     if (!shop) return null;
     const items = await tx.select().from(products).where(eq(products.storeId, shop.id)).orderBy(asc(products.createdAt)).limit(200);
     const variants = await tx.select().from(productVariants).where(eq(productVariants.storeId, shop.id)).orderBy(asc(productVariants.sort));
-    return { ...shop, moved: !found.isPrimary, products: withVariants(items, variants) };
+    return { ...shop, moved: !found.isPrimary, products: inSections(withVariants(items, variants), await tx.select().from(kinds)) };
   }),
 );
 export type OpenShop = NonNullable<Awaited<ReturnType<typeof getOpenShop>>>;

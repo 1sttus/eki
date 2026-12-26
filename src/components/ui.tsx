@@ -52,3 +52,5 @@ export function Notice({ tone, children }: { tone: "good" | "bad" | "plain"; chi
 
 export const formatDate = (date: Date) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }).format(date);
+/** A day with no time, like 2027-03-31. */
+export const dayName = (day: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));

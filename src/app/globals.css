@@ -76,7 +76,4 @@
 @keyframes studio-busy { from { filter: none; } to { filter: grayscale(1) brightness(1.15) contrast(0.8); } }
 @media (prefers-reduced-motion: reduce) { .studio-busy { animation: none; } }
 
-/* The turning badge on the home page. */
-.turn { animation: turn 24s linear infinite; }
-@keyframes turn { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .turn { animation: none; } .btn, .btn-quiet, .btn-danger, .btn-dark { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .btn, .btn-quiet, .btn-danger, .btn-dark { transition: none; } }

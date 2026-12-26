@@ -1,3 +1,4 @@
+import { placeOf } from "@/modules/marketplace/listing";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDate } from "@/components/ui";
@@ -11,7 +12,11 @@ export const Search = ({ q, label }: { q: string; label: string }) => (
 );
 export const status = (s: { suspendedAt: Date | null; publishedAt: Date | null }) => (s.suspendedAt ? "Suspended" : s.publishedAt ? "Open" : "Not open");
 
+const places = { none: "Has not asked", waiting: "Waiting for you", listed: "On the market", ended: "Subscription ended", refused: "Refused" };
+export const place = (s: { listing: Parameters<typeof placeOf>[0] }) => places[placeOf(s.listing)];
+
 const names: Record<string, string> = {
+  "market.asked": "Asked to join the market", "market.approved": "Put the shop on the market", "market.refused": "Kept the shop off the market",
   "store.created": "Started a shop", "store.published": "Opened the shop", "store.closed": "Closed the shop", "store.suspended": "Suspended the shop", "admin.two_step_on": "Turned on two-step sign-in",
   "store.reinstated": "Reinstated the shop", "address.set": "Set the address", "details.updated": "Changed business details", "template.set": "Changed the design",
   "look.updated": "Changed the look", "logo.set": "Uploaded a logo", "category.set": "Changed the category", "product.added": "Added a product",

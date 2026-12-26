@@ -4,6 +4,7 @@ import { asStore } from "@/db/client";
 import { addressParts, shopLabel } from "@/lib/shop-url";
 import { listCategories, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { finishProducts } from "@/modules/stores/actions";
+import { listKinds } from "@/modules/stores/kinds";
 import { captionsFor } from "@/modules/storefront/captions";
 import { sectionsOf } from "@/modules/storefront/parts";
 import { Submit } from "@/components/submit";
@@ -17,11 +18,15 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
   const { id, step: raw } = await params;
   await requireStore(id, "store.edit");
   const step = /^[1-7]$/.test(raw) ? Number(raw) : notFound();
-  const { current, categories, products } = await asStore(id, async (tx) => ({
-    current: await readStore(tx),
-    categories: step === 1 ? await listCategories(tx) : [],
-    products: step === 6 ? await listProducts(tx) : [],
-  }));
+  const { current, categories, products, aisles } = await asStore(id, async (tx) => {
+    const current = await readStore(tx);
+    return {
+      current,
+      categories: step === 1 ? await listCategories(tx) : [],
+      products: step === 6 ? await listProducts(tx) : [],
+      aisles: step === 6 ? await listKinds(tx, current.store.category) : [],
+    };
+  });
   const { store, profile, slug, country } = current;
   const done = Boolean(store.publishedAt);
   if (done && step >= 6) redirect(`/stores/${id}`);
@@ -48,7 +53,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
       return (
         <SetupFrame {...frame} title="Add your first products" lead="Add one now, or skip this and do it later.">
           <ProductList storeId={id} products={products} country={country} />
-          <ProductForm storeId={id} currency={store.currency} sections={sectionsOf(products)} />
+          <ProductForm storeId={id} currency={store.currency} sections={sectionsOf(products)} aisles={aisles} />
           <form action={finishProducts.bind(null, id)} className="mt-8 border-t-2 border-line pt-6">
             <Submit className={products.length ? "btn" : "btn-quiet"} busy="One moment">{products.length ? "Continue" : "Skip for now"}</Submit>
           </form>

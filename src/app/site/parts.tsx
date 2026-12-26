@@ -1,36 +1,80 @@
 import type { ReactNode } from "react";
 import { Logo, Tile } from "@/components/ui";
 import { appUrl } from "@/lib/shop-url";
-import type { Goods, Stall } from "@/modules/marketplace/service";
+import { listAisles, type Aisle, type Goods, type Stall } from "@/modules/marketplace/service";
 
-export const page = "mx-auto w-full max-w-[84rem] px-4 md:px-8";
-const Glass = () => <svg viewBox="0 0 24 24" aria-hidden className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.3 15.3 20 20" /></svg>;
+export const page = "mx-auto w-full max-w-[96rem] px-3 md:px-6";
+const line = { viewBox: "0 0 24 24", "aria-hidden": true, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const Glass = () => <svg {...line} className="h-6 w-6"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.3 15.3 20 20" /></svg>;
+const Person = () => <svg {...line} className="h-6 w-6"><path d="M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6" /></svg>;
+export const Next = () => <svg {...line} className="h-5 w-5 shrink-0"><path d="m9 5 7 7-7 7" /></svg>;
+export const aisleHref = (category: string, kind?: string) => `/find?${new URLSearchParams({ category, ...(kind ? { kind } : {}) })}`;
 
-/** Around every marketplace page. `search` puts the search box in the header, for pages that do not open with one. */
-export function Market({ search, q = "", children }: { search?: boolean; q?: string; children: ReactNode }) {
-  const link = "whitespace-nowrap px-3 py-2.5 font-medium hover:text-bronze-deep";
-  const foot = [["/shops", "Shops"], ["/find", "Everything on sale"], ["/sell", "Sell on EKI"], [appUrl(), "Your orders"], ["/credits", "Credits"]] as const;
+/** Every department and what is in it, in a drawer. The browser opens and closes it, so it works before the page has loaded. */
+function Aisles({ aisles }: { aisles: Aisle[] }) {
+  return (
+    <div id="aisles" popover="auto" className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-[min(24rem,90vw)] overflow-y-auto bg-white p-0 text-ink backdrop:bg-ink/60">
+      <div className="sticky top-0 flex items-center justify-between bg-ink px-5 py-3 text-white"><h2 className="text-xl">All categories</h2><button type="button" popoverTarget="aisles" popoverTargetAction="hide" className="-mr-2 min-h-11 px-2 font-medium hover:text-bronze">Close</button></div>
+      <nav aria-label="All categories" className="p-5">
+        <a href="/find" className="flex min-h-11 items-center font-medium hover:text-bronze-deep">Everything on the market</a>
+        <ul>
+          {aisles.map((a) => (
+            <li key={a.key} className="mt-3 border-t border-line pt-3">
+              <a href={aisleHref(a.key)} className="flex min-h-11 items-center justify-between font-display text-lg font-medium hover:text-bronze-deep">{a.name}<Next /></a>
+              <ul>{a.kinds.map((k) => <li key={k.key}><a href={aisleHref(a.key, k.key)} className="flex min-h-11 items-center justify-between gap-3 text-soft hover:text-ink">{k.name}<span className="tabular-nums">{k.count}</span></a></li>)}</ul>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+/** Around every marketplace page. With `search`, the header has the search box and the departments. */
+export async function Market({ search, q = "", category = "", children }: { search?: boolean; q?: string; category?: string; children: ReactNode }) {
+  const aisles = search ? await listAisles() : [];
+  const foot = [["/find", "Everything on sale"], ["/shops", "Shops"], ["/sell", "Sell on EKI"], [appUrl(), "Your orders"], ["/credits", "Credits"]] as const;
+  const top = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-bronze-deep";
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className={`${page} flex flex-wrap items-center gap-x-2 gap-y-3 py-4`}>
-        <Logo />
-        {search && (
-          <form action="/find" role="search" className="relative order-last w-full md:order-none md:ml-6 md:w-auto md:max-w-xl md:flex-1">
-            <input type="search" name="q" defaultValue={q} maxLength={100} aria-label="Search EKI" placeholder="Search every shop" className="input pr-14" />
-            <button aria-label="Search" className="absolute inset-y-0 right-0 grid w-12 place-items-center bg-bronze-deep text-white hover:bg-ink"><Glass /></button>
-          </form>
+      <header className="border-b border-line bg-white md:sticky md:top-0 md:z-30">
+        <div className={`${page} flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3 md:gap-x-7`}>
+          <Logo />
+          {search && (
+            <form action="/find" role="search" className="order-last flex w-full border-2 border-bronze-deep md:order-none md:w-auto md:flex-1">
+              {aisles.length > 1 && (
+                <select name="category" defaultValue={category} aria-label="Category" className="max-w-44 border-r border-line bg-white px-3 text-[15px] max-lg:hidden">
+                  <option value="">All categories</option>
+                  {aisles.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
+                </select>
+              )}
+              <input type="search" name="q" defaultValue={q} maxLength={100} aria-label="Search EKI" placeholder="Search every shop" className="min-h-11 w-full min-w-0 flex-1 bg-white px-4 placeholder:text-soft focus:outline-none" />
+              <button className="flex items-center gap-2 bg-bronze-deep px-4 font-medium text-white hover:bg-ink md:px-6"><Glass /><span className="max-md:sr-only">Search</span></button>
+            </form>
+          )}
+          <nav aria-label="EKI" className="ml-auto flex items-center">
+            {!search && <><a className={`${top} max-sm:hidden`} href="/shops">Shops</a><a className={`${top} max-sm:hidden`} href="/find">Everything on sale</a></>}
+            <a className={`${top} gap-2`} href={appUrl()}><Person />Account</a>
+            <a className={`${top} bg-ink text-white hover:bg-bronze-deep hover:!text-white`} href="/sell">Sell on EKI</a>
+          </nav>
+        </div>
+        {aisles.length > 0 && (
+          <div className={`${page} flex items-center gap-2 pb-1.5`}>
+            <button type="button" popoverTarget="aisles" className="flex min-h-11 shrink-0 items-center gap-2.5 pr-3 font-medium hover:text-bronze-deep"><svg {...line} className="h-6 w-6"><path d="M4 6h16M4 12h16M4 18h16" /></svg>All categories</button>
+            <nav aria-label="Departments" className="min-w-0">
+              <ul className="flex overflow-x-auto [scrollbar-width:none]">
+                {aisles.map((a) => <li key={a.key}><a href={aisleHref(a.key)} aria-current={category === a.key ? "page" : undefined} className={`${top} aria-[current]:text-bronze-deep aria-[current]:underline aria-[current]:underline-offset-8`}>{a.name}</a></li>)}
+                <li><a href="/shops" className={top}>Shops</a></li>
+              </ul>
+            </nav>
+            <Aisles aisles={aisles} />
+          </div>
         )}
-        <nav aria-label="EKI" className="-mr-3 ml-auto flex items-center md:mr-0">
-          <a className={`${link} max-sm:hidden`} href="/shops">Shops</a>
-          <a className={`${link} max-md:hidden`} href="/find">Everything on sale</a>
-          <a className={`${link} sm:mr-3`} href={appUrl()}><span className="sm:hidden">Account</span><span className="max-sm:hidden">Your account</span></a>
-          <a className="btn max-md:order-first max-md:px-4" href="/sell">Open a free shop</a>
-        </nav>
       </header>
       {children}
-      <footer className="mt-auto pt-20 md:pt-28">
+      <footer className={`mt-auto ${search ? "" : "pt-14 md:pt-20"}`}>
         <div className="bg-ink text-white">
-          <div className={`${page} flex flex-wrap items-end justify-between gap-x-16 gap-y-10 py-14 md:py-20`}>
+          <div className={`${page} flex flex-wrap items-end justify-between gap-x-16 gap-y-10 py-12 md:py-16`}>
             <div><Logo light className="h-12" /><p className="mt-5 font-display text-2xl">Your market. Your world.</p></div>
             <ul className="grid gap-x-12 gap-y-1 sm:grid-flow-col sm:grid-rows-3">
               {foot.map(([href, text]) => <li key={href}><a href={href} className="inline-block py-1.5 hover:text-bronze">{text}</a></li>)}
@@ -42,32 +86,33 @@ export function Market({ search, q = "", children }: { search?: boolean; q?: str
   );
 }
 
-export const Demo = ({ className = "" }: { className?: string }) => <span className={`bg-gold px-2.5 py-1.5 text-sm font-medium leading-none text-ink ${className}`}>Demo</span>;
+export const Demo = ({ className = "" }: { className?: string }) => <span className={`bg-gold px-2 py-1 text-sm font-medium leading-none text-ink ${className}`}>Demo</span>;
 
 /** One product, whichever shop sells it. */
 export function GoodsCard({ g, first }: { g: Goods; first?: boolean }) {
   return (
-    <article className="group relative flex h-full flex-col">
-      <div className="relative aspect-square overflow-hidden bg-sheet">
-        {/* Most product photos have a white ground. Multiplying lets the tile show through it. */}
-        {g.image ? <img src={g.image} alt="" loading={first ? "eager" : "lazy"} className="h-full w-full object-cover mix-blend-multiply transition-transform duration-500 group-hover:scale-[1.06] motion-reduce:transition-none" /> : <Tile name={g.name} className="h-full w-full" />}
-        <span className="absolute left-3 top-3 flex gap-1.5">{g.demo && <Demo />}{g.soldOut && <span className="bg-white px-2.5 py-1.5 text-sm font-medium leading-none">Sold out</span>}</span>
-        <span aria-hidden className="absolute inset-x-0 bottom-0 translate-y-[102%] bg-ink py-3 text-center font-medium text-white transition-transform duration-300 group-focus-within:translate-y-0 group-hover:translate-y-0 motion-reduce:transition-none">View product</span>
+    <article className="group relative flex h-full flex-col bg-white hover:outline-2 hover:outline-bronze-deep">
+      <div className="relative aspect-square overflow-hidden bg-white">
+        {g.image ? <img src={g.image} alt="" loading={first ? "eager" : "lazy"} className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none ${g.soldOut ? "opacity-50" : ""}`} /> : <Tile name={g.name} className="h-full w-full" />}
+        <span className="absolute left-0 top-0 flex">{g.off > 0 && <span className="bg-red px-2 py-1 text-sm font-semibold leading-none text-white">{g.off}% off</span>}{g.demo && <Demo />}</span>
       </div>
-      <p className="mt-4 truncate text-[15px] text-soft">{g.shop}</p>
-      <h3 className="mt-0.5 line-clamp-2 break-words text-lg !leading-snug !tracking-normal group-hover:text-bronze-deep"><a href={g.href} className="after:absolute after:inset-0">{g.name}</a></h3>
-      <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-lg tabular-nums">{g.price}{g.was && <><span className="sr-only">was</span><s className="text-[15px] text-soft">{g.was}</s></>}</p>
+      <div className="flex flex-1 flex-col px-2.5 pb-3 pt-2 md:px-3">
+        <h3 className="line-clamp-2 break-words text-[15px] !font-normal !leading-snug !tracking-normal group-hover:underline md:text-base"><a href={g.href} className="after:absolute after:inset-0">{g.name}</a></h3>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight tabular-nums md:text-xl">{g.price}{g.was && <><span className="sr-only">was</span><s className="text-[15px] font-normal text-soft">{g.was}</s></>}</p>
+        {(g.soldOut || g.left) && <p className="mt-0.5 text-[15px] font-medium text-red">{g.soldOut ? "Sold out" : `Only ${g.left} left`}</p>}
+        <p className="mt-auto truncate pt-1 text-[15px] text-soft">{g.shop}</p>
+      </div>
     </article>
   );
 }
-export const GoodsGrid = ({ goods, cols = "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" }: { goods: Goods[]; cols?: string }) => (
-  <ul className={`grid gap-x-3.5 gap-y-9 md:gap-x-6 md:gap-y-12 ${cols}`}>{goods.map((g, i) => <li key={g.id} className="min-w-0"><GoodsCard g={g} first={i < 4} /></li>)}</ul>
+export const GoodsGrid = ({ goods, cols = "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6" }: { goods: Goods[]; cols?: string }) => (
+  <ul className={`grid gap-2 md:gap-3 ${cols}`}>{goods.map((g, i) => <li key={g.id} className="min-w-0"><GoodsCard g={g} first={i < 6} /></li>)}</ul>
 );
 
 /** A shop shown by three of its goods, over a line in its own colour. */
 export function StallCard({ s }: { s: Stall }) {
   return (
-    <article className="group relative flex h-full flex-col">
+    <article className="group relative flex h-full flex-col bg-white p-3">
       <div className="grid grid-cols-3 grid-rows-2 gap-1.5 overflow-hidden border-b-4 pb-1.5" style={{ borderColor: s.color }}>
         {[0, 1, 2].map((i) => {
           const image = s.images[i], box = i ? "aspect-square" : "col-span-2 row-span-2 h-full";
@@ -76,7 +121,7 @@ export function StallCard({ s }: { s: Stall }) {
             : <Tile key={i} color={s.color} name={s.name} className={`opacity-20 ${box}`} />;
         })}
       </div>
-      <div className="pt-5">
+      <div className="pt-3">
         <h3 className="flex items-center gap-3 text-2xl group-hover:text-bronze-deep"><a href={s.href} className="min-w-0 truncate after:absolute after:inset-0">{s.name}</a>{s.demo && <Demo className="tracking-normal" />}</h3>
         <p className="mt-1 text-soft">{[s.category, s.place].filter(Boolean).join(", ")}</p>
         {s.about && <p className="mt-1.5 line-clamp-2">{s.about}</p>}
@@ -84,4 +129,4 @@ export function StallCard({ s }: { s: Stall }) {
     </article>
   );
 }
-export const Stalls = ({ stalls }: { stalls: Stall[] }) => <ul className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">{stalls.map((s) => <li key={s.id} className="min-w-0"><StallCard s={s} /></li>)}</ul>;
+export const Stalls = ({ stalls }: { stalls: Stall[] }) => <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{stalls.map((s) => <li key={s.id} className="min-w-0"><StallCard s={s} /></li>)}</ul>;
