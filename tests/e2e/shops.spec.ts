@@ -373,6 +373,11 @@ test("surfaces do not mix", async ({ page }) => {
     const home = await page.goto(url(sub));
     expect([home!.status(), home!.request().redirectedFrom()], `${sub} home`).toEqual([200, null]);
   }
+  // Every icon the page names can be fetched.
+  await page.goto(url(null));
+  const icons = await page.locator("link[rel*=icon]").evaluateAll((links) => links.map((l) => (l as HTMLLinkElement).href));
+  expect(icons).toHaveLength(3);
+  for (const icon of icons) expect((await page.request.get(icon)).headers()["content-type"], icon).toMatch(/^image\//);
   // Payment messages arrive at the app address, and an unsigned one is turned away.
   const to = (sub: string) => `${sub}.localhost:3100`;
   expect((await send(to("app"), "/hooks/check")).status).toBe(200);

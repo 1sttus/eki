@@ -72,4 +72,4 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   return clerkMiddleware(respond, { authorizedParties: [urlFor(base, surface.kind, "")], signInUrl: "/sign-in" })(request, event);
 }
 
-export const config = { matcher: "/((?!_next/static/|_next/image|icon.svg|apple-icon.png|demo/[a-z0-9-]+\\.webp$).*)" };
+export const config = { matcher: "/((?!_next/static/|_next/image|favicon\\.ico$|icon.svg|apple-icon.png|demo/[a-z0-9-]+\\.webp$).*)" };
