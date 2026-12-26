@@ -56,7 +56,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {(query.saved || (query.opened && live)) && <Notice tone="good">{query.opened ? "Your shop is open. Share the address below." : "Saved"}</Notice>}
         {store.suspendedAt && <Notice tone="bad">EKI has suspended this shop, so customers cannot see it. Reason: {store.suspendedReason}</Notice>}
         {live ? <p className="-mt-4"><a className="link break-all text-lg" href={address!}>{address!.replace(/^https?:\/\/(www\.)?/, "")}</a></p> : !store.suspendedAt && (
-          <section className="rounded-lg bg-cobalt p-6 text-white">
+          <section className="bg-bronze-deep p-6 text-white">
             <h2 className="text-2xl">Your shop is not open yet</h2>
             <div className="mt-4 [&_.btn]:bg-white [&_.btn]:text-ink">{missing.length ? edit && <Link className="btn" href={`${base}/setup/${missing[0]!.step}`}>{missing[0]!.text}</Link> : can(role, "store.publish") && <PublishForm id={id} open label="Open my shop" />}</div>
           </section>
@@ -64,7 +64,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {todo.length > 0 && (
           <section>
             <h2 className={h2}>Get ready to sell</h2>
-            <ul className="divide-y divide-line border-y border-line">{todo.map(([title, text, href]) => <li key={title}><Link href={href} className="block px-1 py-3.5 hover:bg-sheet"><span className="block font-display text-lg font-medium text-cobalt underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}</ul>
+            <ul className="divide-y divide-line border-y border-line">{todo.map(([title, text, href]) => <li key={title}><Link href={href} className="block px-1 py-3.5 hover:bg-sheet"><span className="block font-display text-lg font-medium text-bronze-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}</ul>
           </section>
         )}
         {news.length > 0 && (
@@ -78,7 +78,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <section>
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <h2 className="text-2xl">Sales</h2>
-            <nav aria-label="Dates"><ul className="flex flex-wrap gap-1">{(["today", "7", "30", "90"] as const).map((key) => <li key={key}><Link href={`${base}?days=${key}`} scroll={false} aria-current={period.key === key ? "page" : undefined} className="block rounded-full px-3.5 py-2 text-[15px] font-medium hover:bg-sheet aria-[current=page]:bg-ink aria-[current=page]:text-white">{periods[key]}</Link></li>)}</ul></nav>
+            <nav aria-label="Dates"><ul className="flex flex-wrap gap-1">{(["today", "7", "30", "90"] as const).map((key) => <li key={key}><Link href={`${base}?days=${key}`} scroll={false} aria-current={period.key === key ? "page" : undefined} className="block px-3.5 py-2 text-[15px] font-medium hover:bg-sheet aria-[current=page]:bg-ink aria-[current=page]:text-white">{periods[key]}</Link></li>)}</ul></nav>
           </div>
           <details className="mt-1" open={period.key === "custom"}>
             <summary className="link cursor-pointer text-[15px]">Choose dates</summary>
@@ -87,7 +87,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <p className="mt-5 font-display text-5xl font-semibold tracking-[-0.03em]">{money(figures.sales)}</p>
           <p className="mt-1.5 text-soft">{figures.paid ? `Money received from ${figures.paid} paid ${figures.paid === 1 ? "order" : "orders"}${figures.refunded ? `, after ${money(figures.refunded)} refunded` : ""}.` : "No payments received in this time."}</p>
           {figures.paid > 0 && period.key !== "today" && <div className="mt-4"><SalesChart days={figures.days} money={{ currency: store.currency, decimals: country.currencyDecimals, locale: country.locale }} /></div>}
-          <dl className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line outline outline-line sm:grid-cols-3 xl:grid-cols-6">
+          <dl className="mt-7 grid grid-cols-2 gap-px overflow-hidden bg-line outline outline-line sm:grid-cols-3 xl:grid-cols-6">
             {tiles.map(([name, n, href]) => <div key={name} className="relative flex flex-col-reverse justify-end bg-white p-4 hover:bg-sheet"><dt className="text-[15px] text-soft">{href ? <Link href={href} className="after:absolute after:inset-0">{name}</Link> : name}</dt><dd className="font-display text-3xl font-semibold">{n}</dd></div>)}
           </dl>
         </section>

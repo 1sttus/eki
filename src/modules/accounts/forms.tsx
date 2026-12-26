@@ -8,7 +8,7 @@ import { Field, Logo, Notice, Symbol } from "@/components/ui";
 export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-2 md:p-3">
-      <div aria-hidden className="relative hidden overflow-hidden rounded-[2rem] bg-cobalt md:order-2 md:block"><Symbol className="absolute right-0 top-1/2 w-[92%] -translate-y-1/2" /></div>
+      <div aria-hidden className="relative hidden overflow-hidden bg-ink md:order-2 md:block"><Symbol className="absolute right-0 top-1/2 w-[92%] -translate-y-1/2" /></div>
       <main className="mx-auto w-full max-w-md px-5 py-6 md:self-center md:py-12">
         <Logo />
         <h1 className="mb-6 mt-10 text-4xl">{title}</h1>

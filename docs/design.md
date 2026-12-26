@@ -1,8 +1,8 @@
 # Design
 
-**Brand.** The logo files are the owner's. Cobalt `#2336FF`, coral `#FF5A36`, mango `#FFC22E`, midnight `#0E1240`, white, set in Lexend. Coral and mango are for shapes and large type: on white they are too light for small text. `Logo` and `Symbol` are in `src/components/ui.tsx`. The bar of the symbol should run off the edge of whatever holds it.
+**Brand.** The logo files are the owner's. They keep their own cobalt, coral and mango, and nothing else on EKI's pages uses those. Bronze `#BD844C` for blocks and pictures, deep bronze `#98632F` for buttons, links and small text (plain bronze is too light for white text), navy `#010F1C`, pale grounds `#F6F6F6`, `#EFF1F5`, `#F0F6EF` and `#F8F1E6`. Jost for everything, with Lexend behind it because Jost has no ₦. `Logo` and `Symbol` are in `src/components/ui.tsx`. The bar of the symbol should run off the edge of whatever holds it.
 
-**Shape.** One large rounded stage per view, pill buttons, white around it.
+**Shape.** Square corners on everything but radio buttons, badges, arrows and avatars. Headings are medium weight and the opening line light and very large, crossing a tall photo. Buttons fill from the left when pointed at. The look follows the stylesheets of a shop template the owner supplied, rebuilt in EKI's own code: none of its files are in this repository, because it includes paid icons.
 
 **Shop designs.** Products come first: a photo of something for sale fills the first screen in every design. The frame (header, bag, footer, colours, typefaces) is in `src/modules/storefront/storefront.tsx`, the front pages in `homes.tsx` and, for designs made for one trade, `trades.tsx`, and the search and product pages, which all designs share, in `pages.tsx`. Each design sets `--page`, `--ink`, `--muted`, `--line`, `--tile` and `--card-r`. The shop's own colour comes through `--shop`, `--shop-strong` (dark enough for text), `--shop-tint` and `--shop-on`.
 
@@ -12,6 +12,7 @@
 | Lounge | The name and the colour at full size, cards over the edge | Gabarito, Lexend |
 | Gallery | Black, the first three pieces numbered and full screen | Libre Caslon Condensed, Familjen Grotesk |
 | Atelier | Tall photos edge to edge, few words | Hanken Grotesk |
+| Parlour | Navy opening, the caption crossing a tall photo, portraits of each section | Jost |
 | Counter | A menu: sections in reach, photo and add button on each row | Gabarito, Familjen Grotesk |
 | Aisle | Search, sections and offers, then a tight grid | Gabarito, Familjen Grotesk |
 | Runway (fashion) | The caption across the page and over the photo | Schibsted Grotesk, Host Grotesk |

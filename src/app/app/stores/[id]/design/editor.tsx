@@ -69,7 +69,7 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
     } catch { setNote({ tone: "bad", text: "The upload did not finish. Check your connection and try again." }); }
   });
 
-  const tab = "min-h-11 flex-1 rounded-full px-5 font-display font-medium aria-pressed:bg-ink aria-pressed:text-white";
+  const tab = "min-h-11 flex-1 px-5 font-display font-medium aria-pressed:bg-ink aria-pressed:text-white";
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex items-center justify-between gap-3 border-b-2 border-line px-4 py-2.5 md:px-5">
@@ -89,8 +89,8 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
               {templatesFor(category).map((t) => (
                 <label key={t.key} className="cursor-pointer font-medium leading-tight">
                   <input type="radio" name="template" value={t.key} checked={draft.template === t.key} onChange={() => set("template", t.key)} className="peer sr-only" />
-                  <img src={previews[t.key].src} alt="" className="mb-1.5 aspect-[4/5] w-full rounded-md bg-sheet object-cover object-top outline-offset-2 peer-checked:outline-3 peer-checked:outline-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
-                  {t.name}{t.trade === category && <span className="block text-[15px] font-normal text-cobalt">For your trade</span>}
+                  <img src={previews[t.key].src} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover object-top outline-offset-2 peer-checked:outline-3 peer-checked:outline-bronze-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
+                  {t.name}{t.trade === category && <span className="block text-[15px] font-normal text-bronze-deep">For your trade</span>}
                 </label>
               ))}
             </div>
@@ -98,15 +98,15 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
           <fieldset>
             <legend className="mb-3 font-display text-xl font-semibold">Colour</legend>
             <div className="flex flex-wrap items-center gap-2.5">
-              {swatches.map((c) => <button key={c} type="button" aria-label={`Use ${c}`} aria-pressed={draft.color === c} onClick={() => set("color", c)} className="h-11 w-11 rounded-full outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-cobalt" style={{ background: c }} />)}
+              {swatches.map((c) => <button key={c} type="button" aria-label={`Use ${c}`} aria-pressed={draft.color === c} onClick={() => set("color", c)} className="h-11 w-11 rounded-full outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-bronze-deep" style={{ background: c }} />)}
               <label htmlFor="color" className="sr-only">Any colour</label>
-              <input id="color" name="color" type="color" value={draft.color} onChange={(e) => set("color", e.target.value.toUpperCase())} className="h-11 w-20 rounded-full border-2 border-line bg-white p-1" />
+              <input id="color" name="color" type="color" value={draft.color} onChange={(e) => set("color", e.target.value.toUpperCase())} className="h-11 w-20 border-2 border-line bg-white p-1" />
             </div>
           </fieldset>
           <section>
             <h2 className="mb-1 text-xl">Cover photo</h2>
             <p className="mb-3 text-[15px] leading-snug text-soft">A wide photo works best. Without one, your shop opens with your products.</p>
-            {draft.coverId && <img src={`/stores/${storeId}/media/${draft.coverId}`} alt="Your cover" className="mb-3 aspect-[16/9] w-full rounded-md object-cover" />}
+            {draft.coverId && <img src={`/stores/${storeId}/media/${draft.coverId}`} alt="Your cover" className="mb-3 aspect-[16/9] w-full object-cover" />}
             <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Cover photo file" tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload(file); }} />
             <div className="flex gap-3">
               <button type="button" className="btn-quiet" disabled={uploading} onClick={() => picker.current?.click()}>{uploading ? "Uploading" : draft.coverId ? "Change cover" : "Add a cover"}</button>
@@ -132,7 +132,7 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
             <button type="button" className={`${tab} !flex-none`} aria-pressed={phone} onClick={() => setPhone(true)}>Phone</button>
             <button type="button" className={`${tab} !flex-none`} aria-pressed={!phone} onClick={() => setPhone(false)}>Computer</button>
           </div>
-          <iframe ref={frame} src={`/stores/${storeId}/preview?draft=1`} title="Your shop" className={`min-h-0 w-full flex-1 bg-white ${phone ? "lg:mx-auto lg:mb-5 lg:max-w-[390px] lg:rounded-lg" : ""}`} />
+          <iframe ref={frame} src={`/stores/${storeId}/preview?draft=1`} title="Your shop" className={`min-h-0 w-full flex-1 bg-white ${phone ? "lg:mx-auto lg:mb-5 lg:max-w-[390px]" : ""}`} />
         </div>
       </div>
       <div className="flex gap-1 border-t-2 border-line p-2 lg:hidden">

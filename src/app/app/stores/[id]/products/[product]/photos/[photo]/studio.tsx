@@ -42,13 +42,13 @@ export function Studio({ storeId, productId, photoId, name, original, ready: cut
 
   return (
     <div className="grid gap-6 md:grid-cols-[1.1fr_1fr] md:gap-8">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-sheet">
+      <div className="relative aspect-[4/5] overflow-hidden bg-sheet">
         {ready && scene ? (
           <img key={scene} src={`${address}?scene=${scene}`} alt={`${name}, ${scenes.find((s) => s.key === scene)?.name}`} className="h-full w-full object-cover" />
         ) : (
           <img src={mine} alt={`${name}, your photo`} className={`h-full w-full object-cover ${ready || error ? "" : "studio-busy"}`} />
         )}
-        {!ready && !error && <p role="status" className="absolute inset-x-3 bottom-3 rounded-md bg-ink px-4 py-3 text-center font-medium text-white">Cutting out your product. This takes a few seconds.</p>}
+        {!ready && !error && <p role="status" className="absolute inset-x-3 bottom-3 bg-ink px-4 py-3 text-center font-medium text-white">Cutting out your product. This takes a few seconds.</p>}
       </div>
       <div>
         {error && <div className="mb-5 space-y-4"><Notice tone="bad">{error}</Notice>{!ready && <button type="button" className="btn-quiet" onClick={() => void lift()}>Try again</button>}</div>}
@@ -60,14 +60,14 @@ export function Studio({ storeId, productId, photoId, name, original, ready: cut
                 {scenes.map((s) => (
                   <label key={s.key} className="cursor-pointer text-[15px] leading-tight">
                     <input type="radio" name="scene" value={s.key} checked={scene === s.key} onChange={() => setScene(s.key)} className="peer sr-only" />
-                    <img src={`${address}?scene=${s.key}&size=small`} alt="" className="mb-1.5 aspect-[4/5] w-full rounded-md bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
+                    <img src={`${address}?scene=${s.key}&size=small`} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-bronze-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
                     {s.name}
                   </label>
                 ))}
                 {current && (
                   <label className="cursor-pointer text-[15px] leading-tight">
                     <input type="radio" name="scene" value="" checked={scene === ""} onChange={() => setScene("")} className="peer sr-only" />
-                    <img src={mine} alt="" className="mb-1.5 aspect-[4/5] w-full rounded-md bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
+                    <img src={mine} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-bronze-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
                     My own photo
                   </label>
                 )}

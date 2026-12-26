@@ -40,7 +40,7 @@ export function TwoStepSetup() {
       <p>Scan this with an authenticator app such as Google Authenticator.</p>
       <img src={setup.qr} alt="Setup code to scan" width={220} height={220} />
       <p className="break-all">Or type this key: <strong data-testid="totp-key">{setup.key}</strong></p>
-      <div className="rounded-md bg-sheet p-4"><p className="font-semibold">Backup codes. Save these now, because they are shown once.</p><ul className="mt-2 grid grid-cols-2 gap-1" data-testid="backup-codes">{setup.codes.map((c) => <li key={c}>{c}</li>)}</ul></div>
+      <div className="bg-sheet p-4"><p className="font-semibold">Backup codes. Save these now, because they are shown once.</p><ul className="mt-2 grid grid-cols-2 gap-1" data-testid="backup-codes">{setup.codes.map((c) => <li key={c}>{c}</li>)}</ul></div>
       <CodeForm first />
     </div>
   );

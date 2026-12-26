@@ -29,7 +29,7 @@ export function SalesChart({ days, money }: { days: Day[]; money: { currency: st
         <div className="relative flex h-44 items-end justify-center gap-0.5 border-b border-soft bg-[linear-gradient(var(--color-line),var(--color-line)),linear-gradient(var(--color-line),var(--color-line))] bg-[length:100%_1px] bg-[position:0_0,0_50%] bg-no-repeat" onPointerLeave={() => setOn(null)}>
           {bars.map((b, i) => (
             <button key={b.from} type="button" tabIndex={-1} aria-hidden onPointerEnter={() => setOn(i)} onClick={() => setOn(i)} className="flex h-full min-w-0 max-w-10 flex-1 items-end">
-              <span className={`block w-full rounded-t-[4px] ${on === null || on === i ? "bg-cobalt" : "bg-cobalt/40"}`} style={{ height: `${(b.sales / max) * 100}%` }} />
+              <span className={`block w-full ${on === null || on === i ? "bg-bronze-deep" : "bg-bronze-deep/40"}`} style={{ height: `${(b.sales / max) * 100}%` }} />
             </button>
           ))}
         </div>

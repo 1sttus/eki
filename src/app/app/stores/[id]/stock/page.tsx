@@ -26,7 +26,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <Manage id={id} title="Stock" active="Stock">
       <form className="flex max-w-xl gap-2.5" role="search">{onlyLow && <input type="hidden" name="show" value="low" />}<input type="search" name="q" defaultValue={q} aria-label="Find a product" placeholder="Find a product" className="input min-w-0 flex-1" /><button className="btn-quiet">Find</button></form>
-      <nav aria-label="Which products"><ul className="mt-4 flex gap-1">{([["All", ""], [`Low, ${low} or fewer`, "?show=low"]] as const).map(([text, to]) => <li key={text}><Link href={`/stores/${id}/stock${to}`} aria-current={onlyLow === Boolean(to) ? "page" : undefined} className="block rounded-full px-4 py-2.5 font-medium hover:bg-sheet aria-[current=page]:bg-sheet aria-[current=page]:font-semibold">{text}</Link></li>)}</ul></nav>
+      <nav aria-label="Which products"><ul className="mt-4 flex gap-1">{([["All", ""], [`Low, ${low} or fewer`, "?show=low"]] as const).map(([text, to]) => <li key={text}><Link href={`/stores/${id}/stock${to}`} aria-current={onlyLow === Boolean(to) ? "page" : undefined} className="block px-4 py-2.5 font-medium hover:bg-sheet aria-[current=page]:bg-sheet aria-[current=page]:font-semibold">{text}</Link></li>)}</ul></nav>
       {rows.length ? <StockForm storeId={id} rows={rows.slice(0, 200)} edit={can(role, "products.edit")} low={low} /> : <p className="mt-8 text-lg text-soft">{q ? "No product matches that." : onlyLow ? "Nothing is running low." : "Add products first, then count them here."}</p>}
       {rows.length > 200 && <p className="mt-3 text-soft">Showing the first 200. Search to find the rest.</p>}
       {moves.length > 0 && (

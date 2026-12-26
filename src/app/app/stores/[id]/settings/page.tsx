@@ -31,12 +31,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   let banks: Bank[] = [];
   if (bank && env.paystackKey) banks = await listBanks(store.currency).catch(() => []);
   const base = `/stores/${id}`;
-  const box = "h-5 w-5 shrink-0 accent-cobalt";
+  const box = "h-5 w-5 shrink-0 accent-bronze-deep";
   return (
     <Manage id={id} title="Settings" active="Settings">
       <div className="max-w-2xl space-y-12">
         <ul className="divide-y divide-line border-y border-line">
-          {([["Business details", "Name, phone, email and address", "2"], ["Shop address", "The link customers visit", "3"], ["Logo and colour", "Shown across your shop", "5"], ["Category", "What customers find you under", "1"]] as const).map(([title, text, step]) => <li key={title}><Link href={`${base}/setup/${step}`} className="flex min-h-14 flex-wrap items-center justify-between gap-x-5 px-1 py-2.5 hover:bg-sheet"><span className="font-display font-medium text-cobalt underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}
+          {([["Business details", "Name, phone, email and address", "2"], ["Shop address", "The link customers visit", "3"], ["Logo and colour", "Shown across your shop", "5"], ["Category", "What customers find you under", "1"]] as const).map(([title, text, step]) => <li key={title}><Link href={`${base}/setup/${step}`} className="flex min-h-14 flex-wrap items-center justify-between gap-x-5 px-1 py-2.5 hover:bg-sheet"><span className="font-display font-medium text-bronze-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}
         </ul>
 
         <Part id="delivery" title="Delivery and collection" lead="Agree with your customers who books the dispatch rider. For the areas you list here, you do, and they see your price before they pay.">

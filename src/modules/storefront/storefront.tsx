@@ -23,6 +23,7 @@ const designs: Record<string, Design> = {
   signal: { display: "Host Grotesk Variable", text: "Host Grotesk Variable", radius: "1.5rem", page: "#dfe2e6", ink: "#121316", muted: "#565b62", line: "#bfc4cb", tile: "#ffffff" },
   remedy: { display: "Gabarito Variable", text: "Instrument Sans Variable", radius: "0px", page: "#e2e2e0", ink: "#131313", muted: "#575757", line: "#bdbdba", tile: "#f0f4f7", center: true },
   locket: { display: "Source Serif 4 Variable", text: "Instrument Sans Variable", radius: "1.5rem", page: "#eeeef1", ink: "#121014", muted: "#5b5a63", line: "#cfced6", tile: "#ffffff", center: true, light: true },
+  parlour: { display: "Jost Variable", text: "Jost Variable", radius: "0px", ink: "#010f1c", muted: "#55585b", line: "#dfe0e1", tile: "#f6f6f6", look: "[&_:is(h1,h2)]:!font-medium [&_:is(h1,h2)]:!tracking-[-0.01em] [&_.shop-btn]:rounded-none [&_.shop-btn-quiet]:rounded-none" },
   depot: { display: "Host Grotesk Variable", text: "Host Grotesk Variable", radius: "0px", ink: "#211d1e", muted: "#66605b", line: "#dcd9d6", tile: "#f3f2f1", search: true },
 };
 
@@ -45,7 +46,7 @@ function Header({ design, ...props }: Props & { design: Design }) {
           {design.center && <nav aria-label="Sections" className="max-md:hidden">{nav}</nav>}
           <a href={base || "/"} className="flex min-w-0 items-center gap-2.5 max-md:flex-1">
             <Mark {...props} className="h-10 w-10 rounded-[min(var(--card-r),0.6rem)]" />
-            <span className={`truncate font-display leading-none tracking-[-0.03em] ${design.light ? "text-3xl font-light" : "text-2xl font-bold"}`}>{shop.name}</span>
+            <span className={`truncate font-display leading-[1.25] tracking-[-0.03em] ${design.light ? "text-3xl font-light" : "text-2xl font-bold"}`}>{shop.name}</span>
           </a>
           {!design.center && !design.search && <nav aria-label="Sections" className="ml-8 max-lg:hidden">{nav}</nav>}
           {design.search && <Search {...props} className="mx-auto max-w-xl max-md:hidden" />}
@@ -126,9 +127,11 @@ export function Look({ color, template, children }: { color: string; template: s
     "--shop": c.color, "--shop-strong": c.strong, "--shop-tint": c.tint, "--shop-on": c.onColor,
     "--page": design.page ?? "#ffffff", "--ink": design.ink ?? "#0e1240", "--muted": design.muted ?? "#5a5e7c", "--line": design.line ?? "#dcdeea", "--tile": design.tile ?? "#f2f3f8", "--card-r": design.radius,
     "--night": `color-mix(in srgb, ${c.strong} 34%, #0a0c08)`, "--glow": `color-mix(in srgb, ${c.color} 42%, #ffffff)`, "--bar": design.bar ?? "var(--page)", "--bar-ink": design.barInk ?? "var(--ink)",
-    "--font-display": `"${design.display}", sans-serif`, "--font-sans": `"${design.text}", sans-serif`,
+    "--font-display": `"${design.display}", "Lexend Variable", sans-serif`, "--font-sans": `"${design.text}", "Lexend Variable", sans-serif`,
+    // A shop keeps its own headings and corners, whatever EKI's own pages use.
+    "--head-weight": 600, "--head-space": "-0.025em", "--radius-md": "14px", "--radius-lg": "24px",
   } as CSSProperties;
-  return <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-(--ink) ${design.look ?? ""}`}>{children}</div>;
+  return <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-base leading-relaxed text-(--ink) ${design.look ?? ""}`}>{children}</div>;
 }
 
 /** Everything a visitor can put in the bag. A product with sizes or colours is one entry for each. */
@@ -142,7 +145,7 @@ export const bagItems = (products: Product[], media: string): BagItem[] =>
 
 /** Shown on every page of a practice shop, so nobody mistakes it for a real one. */
 export const DemoNote = ({ children }: { children?: ReactNode }) => (
-  <p className="bg-mango px-4 py-2.5 text-center text-[15px] font-medium leading-snug text-ink"><strong>Demo shop.</strong> {children ?? "It is here to try EKI out. Nothing you order will be delivered, so do not send real money."}</p>
+  <p className="bg-gold px-4 py-2.5 text-center text-[15px] font-medium leading-snug text-ink"><strong>Demo shop.</strong> {children ?? "It is here to try EKI out. Nothing you order will be delivered, so do not send real money."}</p>
 );
 
 /** `checkout` is where orders are placed. It is null while a shop has no way to be paid or to deliver, and orders then go by message. */

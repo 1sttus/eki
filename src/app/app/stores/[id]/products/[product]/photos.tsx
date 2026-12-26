@@ -31,7 +31,7 @@ export function Photos({ storeId, productId, name, photos, most }: { storeId: st
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         {photos.map((p, i) => (
           <li key={p.id}>
-            <img src={`/stores/${storeId}/media/${p.assetId}`} alt={`${name}, photo ${i + 1}`} className="aspect-[4/5] w-full rounded-md bg-sheet object-cover" />
+            <img src={`/stores/${storeId}/media/${p.assetId}`} alt={`${name}, photo ${i + 1}`} className="aspect-[4/5] w-full bg-sheet object-cover" />
             <Link href={`/stores/${storeId}/products/${productId}/photos/${p.id}`} className="btn mt-3 w-full !px-3" aria-label={`Photo studio, photo ${i + 1}`}>Photo studio</Link>
             <div className="mt-1 flex justify-between gap-2 px-1 text-[15px]">
               {i > 0 ? <button type="button" className={act} disabled={busy} onClick={() => run(async () => { await changePhoto(storeId, productId, p.id, "first"); return undefined; })} aria-label={`Show photo ${i + 1} first`}>Show first</button> : <span />}
@@ -42,7 +42,7 @@ export function Photos({ storeId, productId, name, photos, most }: { storeId: st
         {photos.length < most && (
           <li>
             <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Add a photo" tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload(file); }} />
-            <button type="button" disabled={busy} onClick={() => picker.current?.click()} className="grid aspect-[4/5] w-full place-items-center rounded-md border-2 border-dashed border-soft p-3 text-center font-display font-medium hover:border-cobalt hover:bg-sheet">{busy ? "One moment" : "Add a photo"}</button>
+            <button type="button" disabled={busy} onClick={() => picker.current?.click()} className="grid aspect-[4/5] w-full place-items-center border-2 border-dashed border-soft p-3 text-center font-display font-medium hover:border-bronze-deep hover:bg-sheet">{busy ? "One moment" : "Add a photo"}</button>
           </li>
         )}
       </ul>

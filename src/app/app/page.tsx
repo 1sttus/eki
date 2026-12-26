@@ -19,7 +19,7 @@ export default async function Page() {
       <ul className="mt-5 space-y-4">
         {shops.map((s) => (
           <li key={s.id}>
-            <Link href={s.publishedAt || s.setupStep >= 7 ? `/stores/${s.id}` : `/stores/${s.id}/setup/${s.setupStep}`} className="flex overflow-hidden rounded-lg bg-sheet hover:outline-2 hover:outline-ink">
+            <Link href={s.publishedAt || s.setupStep >= 7 ? `/stores/${s.id}` : `/stores/${s.id}/setup/${s.setupStep}`} className="flex overflow-hidden bg-sheet hover:outline-2 hover:outline-ink">
               <Tile color={s.color} name={s.name} className="w-24 shrink-0 md:w-32" />
               <span className="min-w-0 p-4 md:p-5">
                 <span className="block truncate font-display text-2xl font-bold">{s.name || "Unnamed shop"}</span>
@@ -57,7 +57,7 @@ export default async function Page() {
           <a href={marketUrl()} className={`${shops.length ? "btn-quiet" : "btn"} mt-6`}>Go shopping</a>
         </section>
         {!shops.length && (
-          <section className="rounded-lg bg-sheet p-6">
+          <section className="bg-sheet p-6">
             <h2 className="text-2xl">Have something to sell?</h2>
             <p className="mt-1.5">Open your own shop with this same account.</p>
             <Link href="/new" className="btn-quiet mt-5">Start a shop</Link>

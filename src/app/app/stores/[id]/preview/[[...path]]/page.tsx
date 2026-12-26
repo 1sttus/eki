@@ -34,7 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <Live />
-      {(!own.length || query.draft !== "1") && <p className="bg-mango px-5 py-2 text-center text-[15px] font-medium text-ink">{own.length ? "Preview. Only your team can see this page." : "These are sample goods, and only your team can see them. Yours take their place as you add them."}</p>}
+      {(!own.length || query.draft !== "1") && <p className="bg-gold px-5 py-2 text-center text-[15px] font-medium text-ink">{own.length ? "Preview. Only your team can see this page." : "These are sample goods, and only your team can see them. Yours take their place as you add them."}</p>}
       <Storefront category={store.category} shop={{ id: `preview-${id}`, name: store.name || "Your shop", template: isTemplate(template) ? template : store.template, profile: shown, country, products }} media={`/stores/${id}/media/`} base={`/stores/${id}/preview`} view={view} />
     </>
   );

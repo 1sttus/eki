@@ -10,6 +10,7 @@ export const templates = [
   { key: "depot", trade: "general", name: "Depot", text: "Your goods scattered around the caption, then a list of departments. For shops that sell everything." },
   { key: "glow", trade: "beauty", name: "Glow", text: "Opens on one full photo, with your products floating over it. For beauty, fashion and anything people want to touch." },
   { key: "lounge", trade: "home", name: "Lounge", text: "Your colour everywhere and big product cards to swipe through. For furniture, gifts and bold brands." },
+  { key: "parlour", trade: null, name: "Parlour", text: "A dark, dressed up opening with your caption across a tall photo. For furniture, fashion and beauty." },
   { key: "gallery", trade: null, name: "Gallery", text: "Dark and quiet, one product filling the screen at a time. For art, jewellery and pieces made in small numbers." },
   { key: "atelier", trade: null, name: "Atelier", text: "Tall photos, edge to edge, and very few words. For clothes, shoes and bags." },
   { key: "counter", trade: null, name: "Counter", text: "A menu with photos and prices, one tap to add. For food, drinks and short lists." },

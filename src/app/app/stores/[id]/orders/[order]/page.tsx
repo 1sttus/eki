@@ -17,7 +17,7 @@ import { dateIn, Manage, Status } from "../../manage";
 export const metadata = { title: "Order" };
 const happened: Record<string, string> = { placed: "Order placed", sold: "Sold in person", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made" };
 const refundName = { pending: "on its way", done: "done", failed: "failed", attention: "needs the customer's bank details, which Paystack will ask for" };
-const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="rounded-lg bg-sheet p-5"><h2 className="mb-3 text-xl">{title}</h2>{children}</section>;
+const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="bg-sheet p-5"><h2 className="mb-3 text-xl">{title}</h2>{children}</section>;
 
 export default async function Page({ params }: { params: Promise<{ id: string; order: string }> }) {
   const { id, order: orderId } = await params;
@@ -49,7 +49,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           {o.status === "waiting" && <Notice tone="plain">The customer is on Paystack&apos;s page. Do not prepare this yet. It closes by itself if they do not pay.</Notice>}
 
           {edit && waitMoney && (
-            <section className="rounded-lg border-2 border-line p-5">
+            <section className="border-2 border-line p-5">
               <h2 className="text-xl">{o.payment === "claimed" ? `${contacts ? o.name : "The customer"} says they have sent ${money(o.totalMinor)}` : `Waiting for a transfer of ${money(o.totalMinor)}`}</h2>
               <p className="mt-1.5 text-soft">Open your bank app and look for it before you confirm. A screenshot is not proof.</p>
               <div className="mt-4 flex flex-wrap items-start gap-3">

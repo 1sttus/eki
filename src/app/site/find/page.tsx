@@ -19,7 +19,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
         {close && goods.length > 0 && <p className="mt-3 text-lg">Nothing matches all of that. These come close.</p>}
         <nav aria-label="Kinds of shop" className="mb-9 mt-6">
           <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
-            {[{ key: "", name: "All" }, ...categories].map((c) => <li key={c.key}><a href={link(c.key)} aria-current={(category?.key ?? "") === c.key ? "page" : undefined} className="flex min-h-11 items-center whitespace-nowrap rounded-full bg-sheet px-4 font-medium hover:bg-line aria-[current=page]:bg-ink aria-[current=page]:text-white">{c.name}</a></li>)}
+            {[{ key: "", name: "All" }, ...categories].map((c) => <li key={c.key}><a href={link(c.key)} aria-current={(category?.key ?? "") === c.key ? "page" : undefined} className="flex min-h-11 items-center whitespace-nowrap bg-sheet px-4 font-medium hover:bg-line aria-[current=page]:bg-ink aria-[current=page]:text-white">{c.name}</a></li>)}
           </ul>
         </nav>
         {goods.length ? <GoodsGrid goods={goods} /> : (

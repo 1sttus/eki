@@ -14,7 +14,7 @@ function Star(props: Props & { p: Product | undefined; className: string }) {
   return p ? <a href={base + productPath(p)} className="contents"><Picture {...props} p={p} first className={className} /></a> : null;
 }
 /** A caption's size: large when it is short, and small enough for its longest word to fit a phone. */
-const sized = (text: string, rem: number): CSSProperties => {
+export const sized = (text: string, rem: number): CSSProperties => {
   const longest = Math.max(...text.split(/\s+/).map((w) => w.length), 5);
   const top = Math.min(rem, (rem * 34) / Math.max(text.length, 30));
   return { fontSize: `clamp(2rem, ${Math.min(15, 120 / longest).toFixed(1)}vw, ${top.toFixed(2)}rem)` };

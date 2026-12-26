@@ -10,7 +10,7 @@ export function ProductList({ storeId, products, country, edit = true }: { edit?
     <ul className="mb-8 divide-y-2 divide-line border-y-2 border-line">
       {products.map((p) => (
         <li key={p.id} className="flex items-center gap-4 py-3">
-          {p.imageId ? <img src={`/stores/${storeId}/media/${p.imageId}`} alt="" className="h-14 w-14 rounded-md object-cover" /> : <Tile name={p.name} className="h-14 w-14 rounded-md" />}
+          {p.imageId ? <img src={`/stores/${storeId}/media/${p.imageId}`} alt="" className="h-14 w-14 object-cover" /> : <Tile name={p.name} className="h-14 w-14" />}
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{p.name}</p>
             <p className="text-soft">{formatMoney(p.priceMinor, p.currency, country.currencyDecimals, country.locale)}{p.stock !== null && (p.stock ? `, ${p.stock} in stock` : ", sold out")}{p.variants.length > 0 && `, ${p.variants.length} choices`}{p.hidden && <strong className="text-ink">, hidden</strong>}</p>

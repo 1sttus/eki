@@ -44,8 +44,8 @@ export function ProductForm({ storeId, currency, sections, initial }: { storeId:
       <Field label="Tags (optional)" name="tags" defaultValue={v.tags ?? ""} error={e.tags} maxLength={400} hint="Other words people search for, with a comma between each, like: party, ankara." />
       <datalist id="sections">{sections.map((s) => <option key={s} value={s} />)}</datalist>
       {!initial && <Field label="Photo (optional)" name="photo" type="file" accept="image/png,image/jpeg,image/webp" hint="A phone photo is fine. The photo studio can give it a clean background afterwards." />}
-      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="featured" defaultChecked={v.featured === "on"} className="h-5 w-5 accent-cobalt" />Show this near the top of my shop</label>
-      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="hidden" defaultChecked={v.hidden === "on"} className="h-5 w-5 accent-cobalt" />Hide this from my shop for now</label>
+      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="featured" defaultChecked={v.featured === "on"} className="h-5 w-5 accent-bronze-deep" />Show this near the top of my shop</label>
+      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="hidden" defaultChecked={v.hidden === "on"} className="h-5 w-5 accent-bronze-deep" />Hide this from my shop for now</label>
       <Submit busy="Saving">{initial ? "Save product" : "Add product"}</Submit>
     </form>
   );

@@ -7,7 +7,7 @@ import { NameYourShop } from "./name-your-shop";
 
 export const metadata = { title: "Open a free shop on EKI", description: "Get your own online shop on EKI, free, with your own address and a design made for your trade.", alternates: { canonical: marketUrl("/sell") } };
 
-const grounds = ["#ffd3c2", "#cfe4ff", "#ffe08f", "#d8cdf5"];
+const grounds = ["#f8f1e6", "#eff1f5", "#f0f6ef", "#f1e3d3"];
 
 export default function Landing() {
   const signUp = appUrl("/sign-up");
@@ -23,16 +23,16 @@ export default function Landing() {
           </div>
           <ul className="mt-9 grid grid-cols-2 gap-2.5 md:mt-12 md:gap-4 lg:grid-cols-5">
             {templates.filter((t) => t.trade).map((look, i) => (
-              <li key={look.key} className="flex flex-col overflow-hidden rounded-[1.5rem] px-3.5 pt-5 md:rounded-[2rem] md:px-5 md:pt-7" style={{ background: grounds[i % 4] }}>
+              <li key={look.key} className="flex flex-col overflow-hidden px-3.5 pt-5 md:px-5 md:pt-7" style={{ background: grounds[i % 4] }}>
                 <h3 className="text-2xl md:text-3xl">{look.name}</h3>
                 <p className="mb-5 mt-1.5 max-md:text-[15px] max-md:leading-snug">{look.text}</p>
-                <div className="mt-auto aspect-[10/13] w-full overflow-hidden rounded-t-[1.4rem] border-x-[5px] border-t-[5px] border-ink bg-ink md:rounded-t-[1.75rem]">
-                  <img src={previews[look.key].src} width={previews[look.key].width} height={previews[look.key].height} alt={`A sample shop in the ${look.name} design`} loading="lazy" className="block h-auto w-full rounded-t-[1rem] md:rounded-t-[1.35rem]" />
+                <div className="mt-auto aspect-[10/13] w-full overflow-hidden border-x-[5px] border-t-[5px] border-ink bg-ink">
+                  <img src={previews[look.key].src} width={previews[look.key].width} height={previews[look.key].height} alt={`A sample shop in the ${look.name} design`} loading="lazy" className="block h-auto w-full" />
                 </div>
               </li>
             ))}
           </ul>
-          <p className="mt-4 px-2.5 text-soft md:px-4">These are sample shops with sample goods. Four more designs, {templates.filter((t) => !t.trade).map((t) => t.name).join(", ").replace(/, (?!.*, )/, " and ")}, suit any trade.</p>
+          <p className="mt-4 px-2.5 text-soft md:px-4">These are sample shops with sample goods. Five more designs, {templates.filter((t) => !t.trade).map((t) => t.name).join(", ").replace(/, (?!.*, )/, " and ")}, suit any trade.</p>
         </section>
 
         <section id="how" className="mx-auto max-w-7xl scroll-mt-4 px-5 py-20 md:px-8 md:py-28">
@@ -44,7 +44,7 @@ export default function Landing() {
               ["Add products and open", "A photo, a name and a price is enough. Skip it and come back if you are busy."],
             ].map(([title, text], i) => (
               <li key={title} className="flex gap-5 md:block">
-                <span aria-hidden className="font-display text-6xl font-semibold leading-none tracking-[-0.05em] text-coral md:text-8xl">{i + 1}</span>
+                <span aria-hidden className="font-display text-6xl font-semibold leading-none tracking-[-0.05em] text-bronze md:text-8xl">{i + 1}</span>
                 <div>
                   <h3 className="text-2xl md:mt-5">{title}</h3>
                   <p className="mt-2 max-w-sm text-soft">{text}</p>
@@ -54,14 +54,14 @@ export default function Landing() {
           </ol>
         </section>
 
-        <section className="relative mx-2.5 overflow-hidden rounded-[1.75rem] bg-cobalt text-white md:mx-4 md:rounded-[2.5rem]">
+        <section className="relative overflow-hidden bg-ink text-white">
           <Symbol className="ml-auto w-3/4 md:absolute md:right-0 md:top-1/2 md:w-[min(46%,38rem)] md:-translate-y-1/2" />
           <div className="px-6 pb-10 md:relative md:max-w-[52%] md:px-14 md:py-28">
             <h2 className="text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">Your shop stays yours</h2>
             <p className="mt-5 max-w-md text-lg">
               Each shop on EKI has its own address, its own look and its own records, kept apart from every other seller. You can close your shop or change its address whenever you like.
             </p>
-            <a href={`${signUp}?next=/new`} className="mt-8 inline-flex min-h-12 items-center rounded-full bg-white px-7 font-medium text-ink hover:bg-mango">Start your shop</a>
+            <a href={`${signUp}?next=/new`} className="mt-8 inline-flex min-h-12 items-center bg-white px-7 font-medium text-ink hover:bg-gold">Start your shop</a>
           </div>
         </section>
       </main>

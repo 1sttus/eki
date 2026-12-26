@@ -94,7 +94,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(visitor).toHaveURL(url(null, `/shop/new-${id}`));
 
   // Every design shows the same shop.
-  for (const design of ["glow", "lounge", "gallery", "counter", "aisle", "runway", "oven", "grill", "harvest", "signal", "remedy", "locket", "depot"]) {
+  for (const design of ["glow", "lounge", "gallery", "counter", "aisle", "runway", "oven", "grill", "harvest", "signal", "remedy", "locket", "depot", "parlour"]) {
     await ada.goto(url("app", `/stores/${shopA}/design`));
     await pickDesign(ada, design);
     await ada.getByRole("button", { name: "Save changes" }).click();

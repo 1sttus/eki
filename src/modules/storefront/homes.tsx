@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import { Add, Block, Card, Flag, Grid, Shelf, Picture, Price, productPath, sectionsOf, src, wide, type Props } from "./parts";
 import { About, all, Cover, Empty, leads, Sections, Shelves } from "./shelves";
+import { Parlour } from "./parlour";
 import { Depot, Grill, Harvest, Locket, Oven, Remedy, Runway, Signal } from "./trades";
 
 /** A photo fills the stage and three products float on it. With no cover photo, the lead product takes the right-hand side. */
@@ -232,4 +233,4 @@ function Aisle(props: Props) {
   );
 }
 
-export const homes: Record<string, (props: Props) => JSX.Element> = { glow: Glow, lounge: Lounge, gallery: Gallery, atelier: Atelier, counter: Counter, aisle: Aisle, runway: Runway, oven: Oven, grill: Grill, harvest: Harvest, signal: Signal, remedy: Remedy, locket: Locket, depot: Depot };
+export const homes: Record<string, (props: Props) => JSX.Element> = { glow: Glow, lounge: Lounge, gallery: Gallery, atelier: Atelier, counter: Counter, aisle: Aisle, runway: Runway, oven: Oven, grill: Grill, harvest: Harvest, signal: Signal, remedy: Remedy, locket: Locket, depot: Depot, parlour: Parlour };

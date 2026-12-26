@@ -100,7 +100,8 @@ Brought forward before subscriptions.
 
 - New buyers create an account as the first step of checking out, with signing in one tap away
 - The front page advertises a free shop with its own address, and carries the name typed there into sign-up
-- Fourteen shop designs, eight of them new and made for one trade each. A new shop is offered its trade's design first
+- EKI's own pages (market, sign-in, dashboard) follow the owner's shop template: bronze, navy and square corners
+- Fifteen shop designs, eight of them new and made for one trade each. A new shop is offered its trade's design first
 - Every shop opens with a caption, suggested by trade until its owner writes one
 
 **Written, but tested only against a stand-in**

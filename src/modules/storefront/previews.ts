@@ -13,7 +13,8 @@ import signal from "./previews/signal.webp";
 import remedy from "./previews/remedy.webp";
 import locket from "./previews/locket.webp";
 import depot from "./previews/depot.webp";
+import parlour from "./previews/parlour.webp";
 import type { TemplateKey } from "./catalogue";
 
 /** Pictures of the real designs, filled with sample goods. */
-export const previews: Record<TemplateKey, StaticImageData> = { glow, lounge, gallery, atelier, counter, aisle, runway, grill, oven, harvest, signal, remedy, locket, depot };
+export const previews: Record<TemplateKey, StaticImageData> = { glow, lounge, gallery, atelier, counter, aisle, runway, grill, oven, harvest, signal, remedy, locket, depot, parlour };

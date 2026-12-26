@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "@fontsource-variable/jost";
+/* Jost has no naira sign, so prices borrow it from Lexend. */
 @import "@fontsource-variable/lexend";
 /* The faces below belong to shop designs. A browser downloads one only when a page uses it. */
 @import "@fontsource-variable/gabarito";
@@ -16,41 +18,47 @@
   --color-*: initial;
   --color-white: #ffffff;
   --color-black: #000000;
-  --color-cobalt: #2336ff;
-  --color-cobalt-deep: #1626cc;
-  --color-coral: #ff5a36;
-  --color-mango: #ffc22e;
+  --color-bronze: #bd844c;
+  --color-bronze-deep: #98632f;
+  --color-gold: #ffda67;
   --color-red: #c8232b;
-  --color-ink: #0e1240;
-  --color-soft: #565b80;
-  --color-sheet: #f1f3fe;
-  --color-line: #d6daf3;
+  --color-ink: #010f1c;
+  --color-soft: #55585b;
+  --color-sheet: #f6f6f6;
+  --color-line: #dfe0e1;
+  --color-mint: #f0f6ef;
+  --color-cream: #f8f1e6;
+  --color-mist: #eff1f5;
   --color-leaf: #0b7043;
   --color-leaf-sheet: #e2f5ec;
   --color-red-sheet: #fdecec;
-  --font-display: "Lexend Variable", sans-serif;
-  --font-sans: "Lexend Variable", sans-serif;
-  --radius-md: 14px;
-  --radius-lg: 24px;
+  --font-display: "Jost Variable", "Lexend Variable", sans-serif;
+  --font-sans: "Jost Variable", "Lexend Variable", sans-serif;
+  --radius-md: 0px;
+  --radius-lg: 0px;
 }
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-white font-sans text-base leading-relaxed text-ink; }
-  h1, h2, h3 { @apply font-display font-semibold leading-[1.1] tracking-[-0.025em] text-balance; }
+  body { @apply bg-white font-sans text-[17px] leading-relaxed text-ink; }
+  h1, h2, h3 { @apply font-display leading-[1.1] text-balance; font-weight: var(--head-weight, 500); letter-spacing: var(--head-space, -0.01em); }
   button, a, label[for], select, input[type="color"] { cursor: pointer; }
   button:disabled { cursor: default; }
-  :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-bronze-deep); outline-offset: 2px; }
   p { text-wrap: pretty; }
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-cobalt px-6 py-2.5 font-display text-base font-medium text-white hover:bg-cobalt-deep disabled:opacity-60; }
-  .btn-quiet { @apply inline-flex min-h-12 items-center justify-center rounded-full border-2 border-ink px-6 py-2 font-display text-base font-medium text-ink hover:bg-sheet disabled:opacity-60; }
-  .btn-danger { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-red px-5 py-2.5 font-display text-base font-medium text-white hover:brightness-90 disabled:opacity-60; }
-  .btn-dark { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-2.5 font-display text-base font-medium text-white hover:bg-cobalt-deep disabled:opacity-60; }
-  .link { @apply font-medium text-cobalt underline decoration-2 underline-offset-4 hover:text-cobalt-deep; }
-  .input { @apply block min-h-12 w-full rounded-md border-2 border-line bg-white px-3.5 py-2.5 text-ink placeholder:text-soft focus:border-cobalt focus:outline-none; }
+  /* The second colour slides in from the left. */
+  .btn, .btn-quiet, .btn-danger, .btn-dark { @apply inline-flex min-h-13 items-center justify-center border px-7 py-2.5 text-center font-display text-[17px] font-medium disabled:opacity-60; background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0 100% no-repeat var(--ground); transition: background-size 0.35s ease-in-out, color 0.35s, border-color 0.35s; }
+  :is(.btn, .btn-quiet, .btn-danger, .btn-dark):hover:not(:disabled) { background-size: 100% 100%; }
+  .btn { @apply border-transparent text-white; --ground: var(--color-bronze-deep); --fill: var(--color-ink); }
+  .btn-dark { @apply border-transparent text-white; --ground: var(--color-ink); --fill: var(--color-bronze-deep); }
+  .btn-danger { @apply border-transparent text-white; --ground: var(--color-red); --fill: #97151c; }
+  .btn-quiet { @apply border-ink text-ink; --ground: transparent; --fill: var(--color-ink); }
+  .btn-quiet:hover:not(:disabled) { @apply text-white; }
+  .link { @apply font-medium text-bronze-deep underline decoration-1 underline-offset-4 hover:text-ink; }
+  .input { @apply block min-h-12 w-full border border-[#8b8f94] bg-white px-4 py-2.5 text-ink placeholder:text-soft focus:border-bronze-deep focus:outline-none; }
   .input[aria-invalid="true"] { @apply border-red; }
 }
 
@@ -68,10 +76,7 @@
 @keyframes studio-busy { from { filter: none; } to { filter: grayscale(1) brightness(1.15) contrast(0.8); } }
 @media (prefers-reduced-motion: reduce) { .studio-busy { animation: none; } }
 
-/* A market stall's awning in the shop's own colour. Each stripe ends in its own scallop. */
-.awning {
-  --w: 2.25rem;
-  height: 3.75rem;
-  background: repeating-linear-gradient(90deg, var(--awning) 0 var(--w), #ffffff var(--w) calc(var(--w) * 2));
-  mask: radial-gradient(calc(var(--w) / 2) at 50% calc(100% - var(--w) / 2), #000 97%, transparent) 0 0 / var(--w) 100%, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--w) / 2) no-repeat;
-}
+/* The turning badge on the home page. */
+.turn { animation: turn 24s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .turn { animation: none; } .btn, .btn-quiet, .btn-danger, .btn-dark { transition: none; } }

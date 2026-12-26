@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <button className="btn-quiet">Find</button>
       </form>
       <nav aria-label="Which orders"><ul className="-mx-5 mt-4 flex gap-1 overflow-x-auto px-5 [scrollbar-width:none]">
-        {Object.entries(filters).map(([key, text]) => <li key={key}><Link href={link({ show: key })} aria-current={key === show ? "page" : undefined} className="block whitespace-nowrap rounded-full px-4 py-2.5 font-medium hover:bg-sheet aria-[current=page]:bg-sheet aria-[current=page]:font-semibold">{text}</Link></li>)}
+        {Object.entries(filters).map(([key, text]) => <li key={key}><Link href={link({ show: key })} aria-current={key === show ? "page" : undefined} className="block whitespace-nowrap px-4 py-2.5 font-medium hover:bg-sheet aria-[current=page]:bg-sheet aria-[current=page]:font-semibold">{text}</Link></li>)}
       </ul></nav>
       {rows.length ? (
         <ul className="mt-4 divide-y divide-line border-y border-line">

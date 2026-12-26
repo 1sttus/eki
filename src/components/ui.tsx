@@ -47,7 +47,7 @@ export function Field({ label, hint, error, name, children, ...input }: { label:
 
 export function Notice({ tone, children }: { tone: "good" | "bad" | "plain"; children: ReactNode }) {
   const look = { good: "bg-leaf-sheet text-leaf", bad: "bg-red-sheet text-red", plain: "bg-sheet text-ink" }[tone];
-  return <div role={tone === "bad" ? "alert" : "status"} className={`rounded-md px-4 py-3 font-semibold ${look}`}>{children}</div>;
+  return <div role={tone === "bad" ? "alert" : "status"} className={` px-4 py-3 font-semibold ${look}`}>{children}</div>;
 }
 
 export const formatDate = (date: Date) =>

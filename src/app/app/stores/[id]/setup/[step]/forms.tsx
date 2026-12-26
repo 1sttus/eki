@@ -17,8 +17,8 @@ const Problem = ({ state }: { state: FormState }) => (state.error ? <Notice tone
 
 function Choice({ name, value, label, checked }: { name: string; value: string; label: string; checked?: boolean }) {
   return (
-    <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-md border-2 border-line px-4 py-2 font-semibold hover:border-ink has-checked:border-cobalt has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-cobalt">
-      <input type="radio" name={name} value={value} defaultChecked={checked} required className="h-5 w-5 accent-cobalt" />
+    <label className="flex min-h-14 cursor-pointer items-center gap-3 border-2 border-line px-4 py-2 font-semibold hover:border-ink has-checked:border-bronze-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-bronze-deep">
+      <input type="radio" name={name} value={value} defaultChecked={checked} required className="h-5 w-5 accent-bronze-deep" />
       {label}
     </label>
   );
@@ -98,7 +98,7 @@ export function AddressForm({ id, around, shopName, current, open, cta }: { id: 
       <Problem state={state} />
       <div>
         <label htmlFor="slug" className="mb-1.5 block font-semibold">Your shop&apos;s address</label>
-        <div className="flex items-stretch overflow-hidden rounded-md border-2 border-line focus-within:border-cobalt">
+        <div className="flex items-stretch overflow-hidden border-2 border-line focus-within:border-bronze-deep">
           {around.before && <span className="flex items-center bg-sheet pl-3.5 pr-2 font-display text-soft sm:text-xl">{around.before}</span>}
           <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, "-"))} className="min-h-14 min-w-0 flex-1 px-2.5 font-display text-xl font-semibold focus:outline-none" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} required aria-describedby="slug-status" />
           {around.after && <span className="flex items-center bg-sheet px-3.5 font-display text-xl text-soft">{around.after}</span>}
@@ -121,11 +121,11 @@ export function TemplateForm({ id, category, chosen, cta }: { id: string; catego
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <legend className="sr-only">Design</legend>
         {templatesFor(category).map((t) => (
-          <label key={t.key} className="cursor-pointer overflow-hidden rounded-lg border-2 border-line hover:border-ink has-checked:border-cobalt has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-cobalt">
+          <label key={t.key} className="cursor-pointer overflow-hidden border-2 border-line hover:border-ink has-checked:border-bronze-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-bronze-deep">
             <img src={previews[t.key].src} width={previews[t.key].width} height={previews[t.key].height} alt="" className="block aspect-[4/5] w-full border-b-2 border-line object-cover object-top" />
             <span className="block p-3 sm:p-4">
-              <span className="flex items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-cobalt" />{t.name}</span>
-              {t.trade === category && <span className="mt-1.5 block font-medium text-cobalt">Made for your kind of shop</span>}
+              <span className="flex items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-bronze-deep" />{t.name}</span>
+              {t.trade === category && <span className="mt-1.5 block font-medium text-bronze-deep">Made for your kind of shop</span>}
               <span className="mt-1.5 block text-[15px] leading-snug text-soft">{t.text}</span>
             </span>
           </label>
@@ -163,9 +163,9 @@ export function LookForm({ id, captions, initial, logoId, shopName, cta }: { id:
   return (
     <form action={action} className="space-y-7">
       <Problem state={state} />
-      <div className="overflow-hidden rounded-lg border-2 border-line">
+      <div className="overflow-hidden border-2 border-line">
         <div className="flex min-h-32 items-end gap-4 p-5" style={{ background: color, color: shopColors(color).onColor }}>
-          {logo && <img src={`/stores/${id}/media/${logo}`} alt="Your logo" className="h-14 w-14 rounded-md bg-white object-contain p-1" />}
+          {logo && <img src={`/stores/${id}/media/${logo}`} alt="Your logo" className="h-14 w-14 bg-white object-contain p-1" />}
           <p className="min-w-0 truncate font-display text-3xl font-semibold">{shopName}</p>
         </div>
       </div>
@@ -176,7 +176,7 @@ export function LookForm({ id, captions, initial, logoId, shopName, cta }: { id:
         {message && <div className="mt-3"><Notice tone={message.tone}>{message.text}</Notice></div>}
       </div>
       <Field label="Your colour" name="color" error={state.fields?.color} hint={contrast(color, "#FFFFFF") < 4.5 ? "This one is light, so text in it will be darkened to stay readable." : undefined}>
-        <input id="color" name="color" type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="block h-14 w-28 rounded-md border-2 border-line bg-white p-1" />
+        <input id="color" name="color" type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="block h-14 w-28 border-2 border-line bg-white p-1" />
       </Field>
       <Field label="Your caption" name="headline" error={state.fields?.headline} hint="The first words visitors read, in large letters. Write your own or tap one below.">
         <input ref={box} id="headline" name="headline" value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={90} className="input" />

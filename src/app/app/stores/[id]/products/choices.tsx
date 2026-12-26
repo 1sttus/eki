@@ -20,7 +20,7 @@ export function Choices({ currency, options, saved, error }: { currency: string;
   if (!lists.length)
     return <button type="button" className="link py-2" onClick={() => setLists([{ name: "Size", values: "" }])}>It comes in sizes, colours or other choices</button>;
   return (
-    <fieldset className="rounded-lg border-2 border-line p-5">
+    <fieldset className="border-2 border-line p-5">
       <legend className="px-2 font-display text-lg font-medium">Sizes, colours and other choices</legend>
       <input type="hidden" name="variants" value={JSON.stringify({ options: lists.map((l) => l.name), rows: on.map((r) => { const was = saved.find((s) => keyOf(s.choices) === keyOf(r))?.stock; return { choices: r, price: of(keyOf(r)).price, stock: of(keyOf(r)).stock.trim(), ...(was === undefined ? {} : { stockWas: was }) }; }) })} />
       <div className="space-y-4">
