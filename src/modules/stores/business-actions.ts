@@ -85,8 +85,8 @@ export async function recordSale(storeId: string, input: unknown): Promise<{ go?
   }
 }
 
-async function refundNow(who: Awaited<ReturnType<typeof enter>>, orderId: string, amount: number, reason: string): Promise<FormState> {
-  const { key, refundId } = await manage.writeRefund(who, orderId, amount, reason);
+async function refundNow(who: Awaited<ReturnType<typeof enter>>, orderId: string, amount: number, reason: string, restock = false): Promise<FormState> {
+  const { key, refundId } = await manage.writeRefund(who, orderId, amount, reason, restock);
   const problem = refundId ? await sendRefund(who.storeId, refundId) : null;
   if (problem) return { error: problem };
   after(() => tell(who.storeId, key, "refunded"));
@@ -100,7 +100,7 @@ export async function refundOrder(storeId: string, orderId: string, _: FormState
   const who = await enter(storeId, "refunds.make");
   const amount = await readRefund(storeId, form);
   if (!amount) return { fields: { amount: "Enter an amount in numbers, like 4500." }, values: values(form) };
-  return done(form, () => refundNow(who, orderId, amount, String(form.get("reason") ?? "").trim().slice(0, 300)));
+  return done(form, () => refundNow(who, orderId, amount, String(form.get("reason") ?? "").trim().slice(0, 300), form.get("restock") === "on"));
 }
 export async function stopOrder(storeId: string, orderId: string, _: FormState, form: FormData): Promise<FormState> {
   const who = await enter(storeId, "orders.edit");

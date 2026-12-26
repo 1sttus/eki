@@ -17,6 +17,8 @@ export function nextStep(o: Pick<Order, "status" | "pickup">): Status | null {
 export const isOpen = (status: Status) => ["new", "accepted", "preparing", "ready", "sent"].includes(status);
 /** Once work has started, or money has come in, stopping an order is a manager's decision. */
 export const needsManager = (o: Pick<Order, "status" | "payment">) => o.payment === "paid" || ["preparing", "ready", "sent"].includes(o.status);
+/** Goods leave the shop only once they are paid for, unless the customer pays at the door. */
+export const needsMoney = (to: Status, o: Pick<Order, "payment" | "method">) => (to === "sent" || to === "completed") && o.payment !== "paid" && o.method !== "delivery";
 /** Money was received for an order that is not going ahead. */
 export const owesRefund = (o: Order) => o.payment === "paid" && (o.status === "cancelled" || o.status === "expired") && o.refundedMinor < o.totalMinor;
 

@@ -339,7 +339,7 @@ test("setup saves progress and explains mistakes", async ({ page }) => {
 });
 
 test("surfaces do not mix", async ({ page }) => {
-  for (const [sub, path] of [[null, "/app"], [null, "/admin/shops"], [null, "/sign-in"], ["app", "/shops"], [null, "/buy/x"], ["app", "/ask"], ["nobody-here", "/find"], ["app", "/admin"], ["admin", "/new"], ["admin", "/sign-up"], ["nobody-here", "/"], [null, "/api/auth/get-session"], ["nobody-here", "/api/auth/get-session"]] as const)
+  for (const [sub, path] of [[null, "/app"], [null, "/admin/shops"], [null, "/sign-in"], ["app", "/shops"], [null, "/buy/x"], ["app", "/ask"], ["nobody-here", "/find"], ["app", "/admin"], ["admin", "/new"], ["admin", "/sign-up"], ["nobody-here", "/"], [null, "/api/auth/get-session"], [null, "/%5C"], ["app", "/sign-in%5C"], ["app", "/%5C"], ["nobody-here", "/api/auth/get-session"]] as const)
     expect((await page.goto(url(sub, path)))!.status(), `${sub} ${path}`).toBe(404);
   // Whichever of the two addresses the host makes the main one, the page opens and never bounces back.
   for (const sub of [null, "www"]) {

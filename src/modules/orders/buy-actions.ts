@@ -5,18 +5,21 @@ import { z } from "zod";
 import { shopUrl } from "@/lib/shop-url";
 import { getPerson } from "@/modules/accounts/session";
 import { startPayment } from "@/modules/payments/service";
-import { CheckoutProblem, orderForCustomer, placeOrder, PriceChanged, quoteOrder, visitorCode, type Quote } from "./checkout";
+import { CheckoutProblem, orderForCustomer, placeOrder, PriceChanged, quoteOrder, visitorCode, withCode, type Quote } from "./checkout";
 import { tell } from "./messages";
 
 const wanted = z.array(z.object({ product: z.uuid(), variant: z.uuid().nullable(), quantity: z.int().min(1).max(99) })).max(100);
 type Totals = Pick<Quote, "subtotalMinor" | "discountMinor" | "discountCode" | "deliveryMinor" | "totalMinor">;
 const totals = ({ subtotalMinor, discountMinor, discountCode, deliveryMinor, totalMinor }: Quote): Totals => ({ subtotalMinor, discountMinor, discountCode, deliveryMinor, totalMinor });
 
+/** What the order would cost, for the person who is signed in. */
 export async function getQuote(storeId: string, lines: unknown, area: string | null, code: string): Promise<{ quote?: Totals; error?: string }> {
   const asked = z.object({ storeId: z.uuid(), lines: wanted, area: z.uuid().nullable(), code: z.string().max(40) }).safeParse({ storeId, lines, area, code });
   if (!asked.success) return { error: "Something in your bag could not be read. Empty it and start again." };
+  const person = await getPerson();
+  if (!person) return { error: "You have been signed out. Refresh this page and sign in to place your order." };
   try {
-    return { quote: totals(await quoteOrder(storeId, asked.data.lines, area, code)) };
+    return { quote: totals(await withCode(person.id, code, () => quoteOrder(storeId, asked.data.lines, area, code))) };
   } catch (error) {
     if (error instanceof CheckoutProblem) return { error: error.message };
     throw error;
@@ -52,7 +55,7 @@ export async function sendOrder(storeId: string, input: unknown): Promise<Placed
   const from = await headers();
   const address = from.get("x-real-ip") ?? from.get("x-forwarded-for")?.split(",")[0]?.trim();
   try {
-    const placed = await placeOrder({ ...o, storeId, buyerId: person.id, wanted: lines, pickup: fetched, ownRider: place === "rider", area: fetched ? null : place, visitor: address ? visitorCode(address) : null });
+    const placed = await withCode(person.id, o.code, () => placeOrder({ ...o, storeId, buyerId: person.id, wanted: lines, pickup: fetched, ownRider: place === "rider", area: fetched ? null : place, visitor: address ? visitorCode(address) : null }));
     if (placed.reference)
       try {
         return { go: await startPayment(storeId, placed.key) };

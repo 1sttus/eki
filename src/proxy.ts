@@ -60,7 +60,9 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
 
   const respond = () => {
     const url = request.nextUrl.clone();
-    if (!shop) url.pathname = (surface.kind === "shop" ? `/shop/${surface.slug}` : folders[surface.kind]) + (pathname === "/" ? "" : pathname);
+    // The hosting crashes on an address that ends in a backslash. Nothing here has one, so it is shown as not found.
+    const path = /%5c$/i.test(pathname) ? "/not-found" : pathname;
+    if (!shop) url.pathname = (surface.kind === "shop" ? `/shop/${surface.slug}` : folders[surface.kind]) + (path === "/" ? "" : path);
     const response = NextResponse.rewrite(url, { request: { headers } });
     response.headers.set("Content-Security-Policy", csp);
     return response;

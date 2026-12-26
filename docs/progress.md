@@ -111,3 +111,18 @@ Brought forward before subscriptions.
 - Paid and premium places on the front page
 - Booking and tracking riders inside EKI, which is phase 7
 - Reviews, favourites and following a shop
+
+## Stage 0 of the audit plan: Repairs
+
+**Works and tested**
+- A bank transfer order cannot be sent out or handed over until the seller confirms the money
+- An accepted order that is never paid closes when its time runs out, and its goods go back in stock
+- A refund can put the goods back in stock, once
+- One person can try ten wrong discount codes an hour
+- Addresses that end in a backslash show "not found"
+- The order download reads only the orders it lists
+- Indexes for links between tables that had none (migration 0013)
+
+**Outstanding**
+- Browser journeys on GitHub, which need Clerk's test keys as repository secrets
+- Own addresses for new shops, which need eki.space claimed in Vercel

@@ -21,6 +21,9 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: true,
   workers: 4,
+  // With test keys only, Clerk's script takes its own test cookie away for a moment while a page loads, and a request
+  // sent right then is treated as signed out. Live keys skip that check. A journey that needs its second go is reported as flaky.
+  retries: 1,
   use: {
     ...devices["Pixel 7"], actionTimeout: 15_000, navigationTimeout: 20_000, trace: "retain-on-failure",
     ...(proxy ? { launchOptions: { proxy: { server: proxy, bypass: "localhost,*.localhost" } } } : {}),

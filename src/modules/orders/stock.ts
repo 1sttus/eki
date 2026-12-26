@@ -30,6 +30,14 @@ export async function takeStock(tx: Tx, storeId: string, orderId: string, lines:
   }
 }
 
+/** What an order still holds back from the count: taken out, less anything put back since. Made-to-order goods have nothing to return. */
+export async function goodsOut(tx: Tx, orderId: string): Promise<Line[]> {
+  const total = sql<string>`sum(${stockMoves.change})`;
+  const rows = await tx.select({ productId: stockMoves.productId, variantId: stockMoves.variantId, total }).from(stockMoves)
+    .where(eq(stockMoves.orderId, orderId)).groupBy(stockMoves.productId, stockMoves.variantId).having(sql`${total} < 0`);
+  return rows.map((r) => ({ productId: r.productId, variantId: r.variantId, name: "", choices: "", quantity: -Number(r.total) }));
+}
+
 export async function returnStock(tx: Tx, storeId: string, orderId: string, lines: Line[], actorId: string | null = null) {
   await lockProducts(tx, lines.map((l) => l.productId));
   for (const l of lines) {

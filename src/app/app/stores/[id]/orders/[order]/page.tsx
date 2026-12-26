@@ -7,7 +7,7 @@ import { asStore } from "@/db/client";
 import { shopUrl } from "@/lib/shop-url";
 import { moneyIn } from "@/modules/orders/checkout";
 import { readOrder } from "@/modules/orders/manage";
-import { isOpen, methodName, needsManager, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
+import { isOpen, methodName, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
 import { confirmMoney, moveOrder, notReceived, refundOrder, saveRider, stopOrder } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
@@ -24,7 +24,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
   const { role } = await requireStore(id, "store.view");
   const found = await asStore(id, async (tx) => ({ current: await readStore(tx), team: await listTeam(tx), read: await readOrder(tx, orderId) }));
   if (!found.read) notFound();
-  const { current: { store, country, slug }, team, read: { order: o, lines, events, payments, refunds, restocked } } = found;
+  const { current: { store, country, slug }, team, read: { order: o, lines, events, payments, refunds, goodsOut } } = found;
   const money = (minor: number) => moneyIn(country, minor, o.currency);
   const edit = can(role, "orders.edit"), contacts = can(role, "orders.contacts"), manager = can(role, "refunds.make");
   const to = nextStep(o);
@@ -52,6 +52,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
             <section className="border-2 border-line p-5">
               <h2 className="text-xl">{o.payment === "claimed" ? `${contacts ? o.name : "The customer"} says they have sent ${money(o.totalMinor)}` : `Waiting for a transfer of ${money(o.totalMinor)}`}</h2>
               <p className="mt-1.5 text-soft">Open your bank app and look for it before you confirm. A screenshot is not proof.</p>
+              {o.holdUntil && isOpen(o.status) && <p className="mt-1.5 text-soft">The goods are held until {dateIn(country, o.holdUntil)}. Then the order closes and they go back in stock, unless you start preparing it.</p>}
               <div className="mt-4 flex flex-wrap items-start gap-3">
                 <Form action={confirmMoney.bind(null, id, o.id)} button="The money is in my account" busy="Saving" look="btn" />
                 {o.payment === "claimed" && <Form action={notReceived.bind(null, id, o.id)} button="I cannot find it" busy="Saving" look="btn-quiet" />}
@@ -60,7 +61,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           )}
           {edit && to && (
             <section>
-              {to === "completed" && o.payment !== "paid" && o.method !== "delivery" ? <p className="text-soft">Confirm the payment to finish this order.</p> : <Form action={moveOrder.bind(null, id, o.id, o.status)} button={stepName(to, o)} busy="Saving" look={waitMoney ? "btn-quiet" : "btn"} />}
+              {needsMoney(to, o) ? <p className="text-soft">Confirm the payment before you {to === "sent" ? "send this out" : "hand this over"}.</p> : <Form action={moveOrder.bind(null, id, o.id, o.status)} button={stepName(to, o)} busy="Saving" look={waitMoney ? "btn-quiet" : "btn"} />}
             </section>
           )}
 
@@ -79,7 +80,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
             <p className="mt-4 flex flex-wrap gap-x-5">{contacts && <><Link className="link" href={`/stores/${id}/orders/${o.id}/print`} target="_blank">Print invoice</Link>{o.payment === "paid" && <Link className="link" href={`/stores/${id}/orders/${o.id}/print?as=receipt`} target="_blank">Print receipt</Link>}</>}</p>
           </section>
           {o.note && <section><h2 className="mb-2 text-xl">Note from the customer</h2><p className="whitespace-pre-line break-words">{o.note}</p></section>}
-          {o.cancelReason && <section><h2 className="mb-2 text-xl">Why it was cancelled</h2><p>{o.cancelReason}{!restocked && o.status === "cancelled" && " The goods were not put back in stock."}</p></section>}
+          {o.cancelReason && <section><h2 className="mb-2 text-xl">Why it was cancelled</h2><p>{o.cancelReason}{goodsOut && o.status === "cancelled" && " The goods were not put back in stock."}</p></section>}
 
           {manager && left > 0 && !isOpen(o.status) && (
             <details className="border-t-2 border-line pt-5" open={owesRefund(o)}>
@@ -89,6 +90,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
                 <Form action={refundOrder.bind(null, id, o.id)} button={paid?.provider === "paystack" ? "Send refund" : "Record refund"} busy="Saving" look="btn-danger">
                   <Input label={`Amount (${o.currency})`} name="amount" inputMode="decimal" initial={plain(left)} hint={`Up to ${money(left)}.`} />
                   <Input label="Reason (optional)" name="reason" maxLength={300} />
+                  {goodsOut && <Tick name="restock" initial={false}>Put the goods back in stock</Tick>}
                 </Form>
               </div>
             </details>

@@ -74,6 +74,8 @@ Whole numbers of the smallest unit (kobo) with a currency code. Currency, decima
 - **Only Paystack's own answer marks an online order paid.** Its message is checked, saved and answered. EKI then asks Paystack directly and compares the amount and currency. A mismatch goes to the seller to look at.
 - **A late payment** is honoured if the goods are still there. If not, the shop is asked to refund or restock.
 - **Money goes to the shop's own Paystack subaccount.** EKI takes no commission.
+- **Goods for a bank transfer leave only once the seller confirms the money.** Accepting an order leaves its 24 hours running. Starting work on it stops the clock.
+- **Wrong discount codes are counted** for each signed-in person, ten an hour. Good codes never count.
 - **A refund is written down before it is sent**, under a name of its own, so it is never sent twice.
 - **`/hooks/check` runs every ten minutes** and settles anything a lost message left behind.
 - **Orders cannot be edited or deleted by a shop.** The database allows changes to an order's state, not its contents.

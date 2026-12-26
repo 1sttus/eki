@@ -1,4 +1,4 @@
-import { desc } from "drizzle-orm";
+import { desc, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { asStore } from "@/db/client";
 import { orderLines, orders } from "@/db/schema";
@@ -23,8 +23,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     await record(tx, id, person.id, "data.downloaded", { what: kind });
     const rows: (string | number | null)[][] = [];
     if (kind === "orders") {
-      const all = await tx.select().from(orders).orderBy(desc(orders.placedAt)).limit(MOST);
-      const lines = Map.groupBy(await tx.select().from(orderLines), (l) => l.orderId);
+      const newest = [desc(orders.placedAt), desc(orders.number)];
+      const all = await tx.select().from(orders).orderBy(...newest).limit(MOST);
+      const lines = Map.groupBy(await tx.select().from(orderLines).where(inArray(orderLines.orderId, tx.select({ id: orders.id }).from(orders).orderBy(...newest).limit(MOST))), (l) => l.orderId);
       rows.push(["Number", "Placed", "Status", "Payment", "Name", "Phone", "Email", "Area", "Address", "Items", "Currency", "Goods", "Discount", "Delivery", "Total", "Refunded"]);
       for (const o of all) rows.push([o.number, when(o.placedAt), statusName(o), paymentName(o), o.name, o.phone, o.email, o.pickup ? "Collecting" : o.area, o.address, (lines.get(o.id) ?? []).map((l) => `${l.quantity} x ${l.name}${l.choices ? ` (${l.choices})` : ""}`).join("; "), o.currency, money(o.subtotalMinor), money(o.discountMinor), money(o.deliveryMinor), money(o.totalMinor), money(o.refundedMinor)]);
     } else if (kind === "customers") {

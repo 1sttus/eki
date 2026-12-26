@@ -190,5 +190,6 @@ describe("the assistant", () => {
     expect(tries.filter(Boolean).length).toBeLessThanOrEqual(20);
     expect(tries.at(-1)).toBe(false);
     await refused(asPublic((tx) => tx.execute(sql`select * from assistant_uses`)), /permission denied/);
+    for (const [text, by] of [["select * from code_tries", asPublic], ["select code_turn('x', 5)", asPublic]] as const) await refused(by((tx) => tx.execute(sql.raw(text))), /permission denied/);
   });
 });

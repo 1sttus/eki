@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { asStore, type Tx } from "@/db/client";
-import { orderEvents, orderLines, orders, payments, refunds, stockMoves } from "@/db/schema";
+import { orderEvents, orderLines, orders, payments, refunds } from "@/db/schema";
 import { receiveMoney, totalRefunds } from "@/modules/payments/service";
 import { can, type Role } from "@/modules/stores/permissions";
 import { readStore, record, StoreProblem } from "@/modules/stores/service";
 import { CheckoutProblem, priceOrder, release, type Wanted } from "./checkout";
-import { OutOfStock, takeStock } from "./stock";
-import { isOpen, needsManager, nextStep, statusName, type counterMethods } from "./workflow";
+import { goodsOut, OutOfStock, returnStock, takeStock } from "./stock";
+import { isOpen, needsManager, needsMoney, nextStep, statusName, type counterMethods } from "./workflow";
 
 export const ORDERS_ON_A_PAGE = 30;
 export const filters = {
@@ -48,7 +48,8 @@ export async function readOrder(tx: Tx, id: string) {
     events: await tx.select().from(orderEvents).where(eq(orderEvents.orderId, id)).orderBy(orderEvents.id),
     payments: await tx.select().from(payments).where(eq(payments.orderId, id)).orderBy(payments.createdAt),
     refunds: await tx.select().from(refunds).where(eq(refunds.orderId, id)).orderBy(refunds.createdAt),
-    restocked: (await tx.select({ n: count() }).from(stockMoves).where(and(eq(stockMoves.orderId, id), eq(stockMoves.why, "returned"))))[0]!.n > 0,
+    /** Some of its goods are still counted as gone. */
+    goodsOut: (await goodsOut(tx, id)).length > 0,
   };
 }
 
@@ -65,11 +66,10 @@ export const moveOrder = (who: Actor, id: string, from: string) =>
     const order = await lock(tx, id);
     const to = nextStep(order);
     if (order.status !== from || !to) throw new StoreProblem(`Someone else has changed this order. It is now: ${statusName(order).toLowerCase()}.`);
-    if (to === "completed" && order.payment !== "paid") {
-      if (order.method !== "delivery") throw new StoreProblem("Confirm the payment first.");
-      await takeMoney(tx, who, order, "cash");
-    }
-    await tx.update(orders).set({ status: to, holdUntil: null, ...(to === "completed" ? { closedAt: sql`now()` as never, holding: false } : {}) }).where(eq(orders.id, id));
+    if (needsMoney(to, order)) throw new StoreProblem(`Confirm the payment before you ${to === "sent" ? "send this out" : "hand this over"}.`);
+    if (to === "completed" && order.payment !== "paid") await takeMoney(tx, who, order, "cash");
+    // Accepting an unpaid order does not stop its clock. Starting work on it does.
+    await tx.update(orders).set({ status: to, ...(to === "accepted" ? {} : { holdUntil: null }), ...(to === "completed" ? { closedAt: sql`now()` as never, holding: false } : {}) }).where(eq(orders.id, id));
     await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: to, actorId: who.personId });
     await record(tx, who.storeId, who.personId, "order.moved", { order: order.number, to: statusName({ status: to, pickup: order.pickup }) });
     return { key: order.key, to };
@@ -146,7 +146,7 @@ export const notReceived = (who: Actor, id: string) =>
   asStore(who.storeId, async (tx) => {
     const order = await lock(tx, id);
     if (order.payment !== "claimed") throw new StoreProblem("This order has changed. Refresh the page.");
-    await tx.update(orders).set({ payment: "unpaid", ...(order.status === "new" ? { holdUntil: sql`now() + interval '24 hours'` as never } : {}) }).where(eq(orders.id, id));
+    await tx.update(orders).set({ payment: "unpaid", ...(order.status === "new" || order.status === "accepted" ? { holdUntil: sql`now() + interval '24 hours'` as never } : {}) }).where(eq(orders.id, id));
     await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: "unclaimed", actorId: who.personId });
   });
 
@@ -162,8 +162,8 @@ export const stopOrder = (who: Actor, id: string, reason: string, restock: boole
     return { key: order.key, paid: order.payment === "paid" };
   });
 
-/** Writes a refund down. Paystack ones are sent afterwards; the others record money the shop has sent itself. */
-export const writeRefund = (who: Actor, id: string, amountMinor: number, reason: string) =>
+/** Writes a refund down. Paystack ones are sent afterwards; the others record money the shop has sent itself. `restock` puts back whatever is still out. */
+export const writeRefund = (who: Actor, id: string, amountMinor: number, reason: string, restock = false) =>
   asStore(who.storeId, async (tx) => {
     if (!can(who.role, "refunds.make")) throw new StoreProblem("Ask an owner or administrator to make refunds.");
     const order = await lock(tx, id);
@@ -177,6 +177,10 @@ export const writeRefund = (who: Actor, id: string, amountMinor: number, reason:
       reference: `refund-${refundId}`, amountMinor, reason, actorId: who.personId, status: online ? "pending" : "done",
     });
     await totalRefunds(tx, id);
+    if (restock && !isOpen(order.status)) {
+      const out = await goodsOut(tx, id);
+      if (out.length) await returnStock(tx, who.storeId, id, out, who.personId);
+    }
     await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: "refunded", actorId: who.personId, note: reason });
     await record(tx, who.storeId, who.personId, "order.refunded", { order: order.number });
     return { key: order.key, refundId: online ? refundId : null };

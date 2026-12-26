@@ -8,10 +8,13 @@ import { OutOfStock, returnStock, takeStock } from "./stock";
 import type { Method } from "./workflow";
 
 export class CheckoutProblem extends Error {}
+/** A discount code that cannot be used. These are counted, so nobody can find codes by trying them all. */
+export class CodeProblem extends CheckoutProblem {}
 export const ONLINE_HOLD_MINUTES = 15;
 export const TRANSFER_HOLD_HOURS = 24;
 const MOST_LINES = 50;
 const MOST_ORDERS_AN_HOUR = 20;
+const WRONG_CODES_AN_HOUR = 10;
 
 export interface Wanted { product: string; variant: string | null; quantity: number }
 export interface Quote {
@@ -84,9 +87,9 @@ export async function priceOrder(tx: Tx, shop: { store: Pick<Shop["store"], "cur
   if (wantedCode) {
     [discount] = await tx.select().from(discounts).where(eq(discounts.code, wantedCode));
     const now = Date.now();
-    if (!discount?.active || +discount.startsAt > now || (discount.endsAt && +discount.endsAt <= now)) throw new CheckoutProblem("That discount code is not valid.");
-    if (discount.maxUses !== null && discount.uses >= discount.maxUses) throw new CheckoutProblem("That discount code has been used up.");
-    if (subtotalMinor < discount.minMinor) throw new CheckoutProblem(`That code needs an order of ${moneyIn(shop.country, discount.minMinor, shop.store.currency)} or more.`);
+    if (!discount?.active || +discount.startsAt > now || (discount.endsAt && +discount.endsAt <= now)) throw new CodeProblem("That discount code is not valid.");
+    if (discount.maxUses !== null && discount.uses >= discount.maxUses) throw new CodeProblem("That discount code has been used up.");
+    if (subtotalMinor < discount.minMinor) throw new CodeProblem(`That code needs an order of ${moneyIn(shop.country, discount.minMinor, shop.store.currency)} or more.`);
   }
   const discountMinor = !discount ? 0 : discount.kind === "percent" ? Math.floor((subtotalMinor * discount.value) / 100) : Math.min(discount.value, subtotalMinor);
   return { lines, subtotalMinor, discountMinor, discountId: discount?.id ?? null, discountCode: discount?.code ?? null, deliveryMinor, totalMinor: subtotalMinor - discountMinor + deliveryMinor };
@@ -103,6 +106,26 @@ export const quoteOrder = (storeId: string, wanted: Wanted[], area: string | nul
 /** Tells one visitor from another without keeping their network address. */
 export const visitorCode = (address: string) =>
   createHmac("sha256", Buffer.from(hkdfSync("sha256", env.twoStepSecret, "", "eki visitors", 32))).update(address).digest("base64url").slice(0, 22);
+
+/**
+ * Runs something that checks a discount code, and lets one person be wrong only so often. Each try is counted before
+ * the code is looked at, so many at once cannot slip through, and taken off again unless the code was the problem.
+ */
+export async function withCode<T>(buyerId: string, code: string, run: () => Promise<T>): Promise<T> {
+  if (!code.trim()) return run();
+  const who = visitorCode(buyerId);
+  const [turn] = (await asCheckout("", "", (tx) => tx.execute<{ id: string | null }>(sql`select code_turn(${who}, ${WRONG_CODES_AN_HOUR}) as id`))).rows;
+  if (!turn?.id) throw new CodeProblem("Too many codes tried. Order without one, or try again in an hour.");
+  let wrong = false;
+  try {
+    return await run();
+  } catch (error) {
+    wrong = error instanceof CodeProblem;
+    throw error;
+  } finally {
+    if (!wrong) await asCheckout("", "", (tx) => tx.execute(sql`select code_was_fine(${turn.id}, ${who})`));
+  }
+}
 
 export interface Placing {
   storeId: string; attempt: string; buyerId: string; wanted: Wanted[]; method: Method;
@@ -196,7 +219,7 @@ export async function release(tx: Tx, order: typeof orders.$inferSelect, status:
 export const expireOrder = (storeId: string, key: string) =>
   asCheckout(storeId, key, async (tx) => {
     const [order] = await tx.select().from(orders).for("update");
-    if (order?.holdUntil && +order.holdUntil < Date.now() && order.payment === "unpaid" && (order.status === "waiting" || order.status === "new")) await release(tx, order, "expired");
+    if (order?.holdUntil && +order.holdUntil < Date.now() && order.payment === "unpaid" && ["waiting", "new", "accepted"].includes(order.status)) await release(tx, order, "expired");
   });
 
 export const cancelByCustomer = (storeId: string, key: string) =>

@@ -142,8 +142,11 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await page.getByRole("button", { name: "Record refund" }).click();
   await settle(page, "That is more than is left to refund.");
   await page.getByLabel(/^Amount/).fill("300");
+  await page.getByLabel("Put the goods back in stock").check();
   await page.getByRole("button", { name: "Record refund" }).click();
   await settle(page, "Partly refunded");
+  await page.getByText("Refund this order").click();
+  await expect(page.getByLabel("Put the goods back in stock"), "they are back").toHaveCount(0);
   await go(`/orders`);
   await page.getByRole("link", { name: "Completed" }).click();
   await page.getByRole("link", { name: "1001" }).click();
@@ -156,7 +159,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await settle(page, "after ₦300 refunded");
   await noSideways(page, "home");
   await go("/stock");
-  await expect(page.getByLabel("Stock of Adire shirt, Large, Red")).toHaveValue("1");
+  await expect(page.getByLabel("Stock of Adire shirt, Large, Red")).toHaveValue("2");
   await page.getByLabel("Stock of Adire shirt, Large, Red").fill("9");
   await page.getByRole("button", { name: "Save stock" }).click();
   await settle(page, "Stock saved");

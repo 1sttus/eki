@@ -7,7 +7,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { asStore } from "@/db/client";
 import { customers, deliveryAreas, discounts, notices, orders, payments, products, productVariants, refunds, stockMoves, stores, storeSettings } from "@/db/schema";
-import { cancelByCustomer, claimTransfer, expireOrder, placeOrder, PriceChanged, quoteOrder, type Placing } from "@/modules/orders/checkout";
+import { cancelByCustomer, claimTransfer, expireOrder, placeOrder, PriceChanged, quoteOrder, withCode, type Placing } from "@/modules/orders/checkout";
 import { confirmMoney, moveOrder, stopOrder, writeRefund } from "@/modules/orders/manage";
 import { isGenuine } from "@/modules/payments/paystack";
 import { checkRefunds, confirmPayment, saveMessage, sendRefund, startPayment } from "@/modules/payments/service";
@@ -69,6 +69,20 @@ const online = async (product: string, o: Partial<Placing> = {}) => {
 };
 const paid = (reference: string, o: object = {}) => bank.payments.set(reference, { id: 77, status: "success", reference, amount: 500_000, currency: "NGN", channel: "card", fees: 17_500, paid_at: null, ...o });
 const runOut = (key: string) => db.query("update orders set hold_until = now() - interval '1 minute' where key = $1", [key]);
+
+test("ten wrong discount codes in an hour are enough, and good ones never count", async () => {
+  const thing = await add();
+  const person = (await newPerson("guesser")).id;
+  await asStore(shop, (tx) => tx.insert(discounts).values({ id: crypto.randomUUID(), storeId: shop, code: "RIGHT5", kind: "percent", value: 5 }));
+  const quote = (code: string, by = person) => withCode(by, code, () => quoteOrder(shop, [{ product: thing, variant: null, quantity: 1 }], null, code));
+  for (let i = 0; i < 12; i++) expect((await quote("RIGHT5")).discountMinor).toBe(25_000);
+  const said = (await Promise.allSettled(Array.from({ length: 14 }, (_, i) => quote(`WRONG${i}`)))).map((r) => (r as PromiseRejectedResult).reason.message as string);
+  expect(said.filter((m) => /not valid/.test(m))).toHaveLength(10);
+  expect(said.filter((m) => /Too many codes/.test(m))).toHaveLength(4);
+  await expect(quote("RIGHT5"), "a right guess is no longer confirmed either").rejects.toThrow(/Too many codes/);
+  expect((await quote("")).totalMinor, "they can still buy").toBe(500_000);
+  expect((await quote("RIGHT5", buyer)).discountMinor, "nobody else is affected").toBe(25_000);
+});
 
 describe("placing an order", () => {
   test("records what was bought, takes the stock and numbers the order", async () => {
@@ -252,6 +266,31 @@ describe("Paystack's messages", () => {
 });
 
 describe("running an order", () => {
+  test("goods for a bank transfer never leave before the money is confirmed", async () => {
+    const { key } = await order(await add(), { pickup: false, area: ikeja, address: "1 Allen Avenue", expectedMinor: 650_000 });
+    const { id } = await read(key);
+    for (const from of ["new", "accepted", "preparing"]) await moveOrder(who(), id, from);
+    await expect(moveOrder(who(), id, "ready")).rejects.toThrow(/Confirm the payment before you send/);
+    await claimTransfer(shop, key);
+    await expect(moveOrder(who(), id, "ready"), "the customer saying so is not enough").rejects.toThrow(/Confirm the payment/);
+    expect((await read(key)).status).toBe("ready");
+    await confirmMoney(who(), id);
+    await moveOrder(who(), id, "ready");
+    expect((await read(key)).status).toBe("sent");
+  });
+  test("an accepted order that is never paid gives its goods back, unless work has started", async () => {
+    const thing = await add();
+    const [idle, busy] = [await order(thing), await order(thing)];
+    for (const { key } of [idle, busy]) await moveOrder(who(), (await read(key)).id, "new");
+    expect((await read(idle.key)).holdUntil, "the clock keeps running").not.toBeNull();
+    await moveOrder(who(), (await read(busy.key)).id, "accepted");
+    expect((await read(busy.key)).holdUntil).toBeNull();
+    await runOut(idle.key);
+    await expireOrder(shop, idle.key);
+    await expireOrder(shop, busy.key);
+    expect([(await read(idle.key)).status, (await read(busy.key)).status]).toEqual(["expired", "preparing"]);
+    expect(await stockOf(thing)).toBe(4);
+  });
   test("goes one step at a time, and two people pressing at once move it once", async () => {
     const { key } = await order(await add());
     const { id } = await read(key);
@@ -310,6 +349,20 @@ describe("refunds", () => {
     await checkRefunds(reference);
     expect((await read(key)).refundedMinor).toBe(0);
     expect((await asStore(shop, (tx) => tx.select().from(refunds).where(eq(refunds.id, refundId!))))[0]!.status).toBe("failed");
+  });
+  test("goods come back into stock once, when the seller says so", async () => {
+    const [counted, uncounted] = [await add(), await add({ stock: null })];
+    const { key } = await order(counted, { wanted: [{ product: counted, variant: null, quantity: 2 }, { product: uncounted, variant: null, quantity: 1 }], method: "delivery", expectedMinor: 1_500_000 });
+    const { id } = await read(key);
+    for (const from of ["new", "accepted", "preparing"]) await moveOrder(who(), id, from);
+    await confirmMoney(who(), id);
+    await writeRefund(who(), id, 100, "Late", true);
+    expect(await stockOf(counted), "still being worked on").toBe(3);
+    await moveOrder(who(), id, "ready");
+    await writeRefund(who(), id, 100, "Scratched");
+    expect(await stockOf(counted), "not asked to").toBe(3);
+    await Promise.all([writeRefund(who(), id, 100, "Sent back", true), writeRefund(who(), id, 100, "Sent back", true)]);
+    expect([await stockOf(counted), await stockOf(uncounted)]).toEqual([5, null]);
   });
   test("a refund that never reached Paystack is sent again under the same name", async () => {
     const { key, reference } = await online(await add());
