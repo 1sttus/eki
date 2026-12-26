@@ -1,17 +1,18 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
+import { countBags, isId, MOST, parseBags, withBag } from "@/lib/bags";
+import { readBags, saveBag, useBagText } from "@/lib/use-bags";
 import { writeBag } from "@/modules/orders/bag-link";
 
 /** `id` is the product, or the product and its chosen size or colour as "product.variant". */
 export interface BagItem { id: string; product: string; variant: string | null; name: string; choices: string; priceMinor: number; currency: string; stock: number | null; image: string | null }
-interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null; demo?: boolean }
+interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null; /** The page with every shop's cart on it. */ carts?: string }
 export interface BagLine { item: BagItem; quantity: number }
 interface Bag { count: number; lines: BagLine[]; clear: () => void; add: (id: string, quantity?: number) => void; open: () => void; ready: boolean }
 
 const Context = createContext<Bag>({ count: 0, lines: [], clear: () => {}, add: () => {}, open: () => {}, ready: false });
 export const useBag = () => useContext(Context);
-const MOST = 99;
 
 const named = (item: BagItem) => (item.choices ? `${item.name}, ${item.choices}` : item.name);
 export function orderText(shop: Pick<Shop, "name" | "decimals" | "locale">, lines: BagLine[], where: string) {
@@ -31,53 +32,50 @@ export function orderText(shop: Pick<Shop, "name" | "decimals" | "locale">, line
  * prices always come from the shop.
  */
 export function BagProvider({ shop, items, start, children }: { shop: Shop; items: BagItem[]; start?: Record<string, number>; children: ReactNode }) {
-  const key = `bag:${shop.id}`;
-  const [held, setHeld] = useState<Record<string, number>>({});
+  // A preview and a checkout keep their own bag. A shop's bag is shared with the rest of èki.
+  const shared = !start && isId(shop.id);
+  const text = useBagText();
+  const [own, setOwn] = useState<Record<string, number>>(start ?? {});
+  const held = useMemo(() => (shared ? (parseBags(text)[shop.id] ?? {}) : own), [shared, text, shop.id, own]);
+  const elsewhere = useMemo(() => (shared ? countBags(withBag(parseBags(text), shop.id, {})) : 0), [shared, text, shop.id]);
   const [ready, setReady] = useState(false);
   const [where, setWhere] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (start) { setHeld(start); setReady(true); return; }
-    const read = () => {
-      try {
-        const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
-        setHeld(Object.fromEntries(Object.entries(saved ?? {}).filter(([, n]) => Number.isInteger(n) && n > 0 && n <= MOST)) as Record<string, number>);
-      } catch { setHeld({}); }
-    };
-    read();
+    if (shared) try {
+      // Bags used to be kept by each shop's own address. Bring one over the first time it is seen.
+      const old = localStorage.getItem(`bag:${shop.id}`);
+      if (old && !readBags()[shop.id]) saveBag(shop.id, JSON.parse(old));
+      localStorage.removeItem(`bag:${shop.id}`);
+    } catch { /* Nothing worth keeping. */ }
     setReady(true);
-    const other = (e: StorageEvent) => e.key === key && read();
-    addEventListener("storage", other);
-    return () => removeEventListener("storage", other);
-  }, [key, start]);
+    // The market links here to open the bag.
+    if (location.hash === "#cart") dialog.current?.showModal();
+  }, [shared, shop.id]);
 
   const lines = useMemo(() => items.flatMap((item) => {
     const quantity = Math.min(held[item.id] ?? 0, item.stock ?? MOST);
     return quantity > 0 ? [{ item, quantity }] : [];
   }), [items, held]);
-  const clear = useCallback(() => {
-    setHeld({});
-    try { localStorage.removeItem(key); } catch { /* Private browsing. */ }
-  }, [key]);
+  const put = useCallback((next: Record<string, number>) => (shared ? saveBag(shop.id, next) : setOwn(next)), [shared, shop.id]);
+  const clear = useCallback(() => put({}), [put]);
   const count = lines.reduce((n, l) => n + l.quantity, 0);
 
   const change = useCallback((id: string, to: (now: number) => number) => {
     const stock = items.find((i) => i.id === id)?.stock ?? MOST;
-    setHeld((now) => {
-      const next = { ...now, [id]: Math.max(0, Math.min(to(Math.min(now[id] ?? 0, stock)), stock, MOST)) };
-      if (!next[id]) delete next[id];
-      if (!start) try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Private browsing. The bag lasts until the page closes. */ }
-      return next;
-    });
-  }, [items, key, start]);
+    const now = shared ? (readBags()[shop.id] ?? {}) : own;
+    const next = { ...now, [id]: Math.max(0, Math.min(to(Math.min(now[id] ?? 0, stock)), stock, MOST)) };
+    if (!next[id]) delete next[id];
+    put(next);
+  }, [items, shared, own, put, shop.id]);
   const open = useCallback(() => dialog.current?.showModal(), []);
   const add = useCallback((id: string, quantity = 1) => { change(id, (n) => n + quantity); open(); }, [change, open]);
   const bag = useMemo(() => ({ count, lines, clear, add, open, ready }), [count, lines, clear, add, open, ready]);
 
   const money = (minor: number, currency: string) => formatMoney(minor, currency, shop.decimals, shop.locale);
-  const text = lines.length ? encodeURIComponent(orderText(shop, lines, where)) : "";
-  const send = shop.chat ? `${shop.chat}?text=${text}` : shop.email ? `mailto:${shop.email}?subject=${encodeURIComponent(`Order for ${shop.name}`)}&body=${text}` : null;
+  const order = lines.length ? encodeURIComponent(orderText(shop, lines, where)) : "";
+  const send = shop.chat ? `${shop.chat}?text=${order}` : shop.email ? `mailto:${shop.email}?subject=${encodeURIComponent(`Order for ${shop.name}`)}&body=${order}` : null;
   const step = "grid h-10 w-10 place-items-center text-lg hover:bg-(--tile) disabled:opacity-35";
 
   return (
@@ -86,9 +84,10 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
       <dialog ref={dialog} aria-labelledby="bag-title" onClick={(e) => e.target === dialog.current && dialog.current.close()} className="bag m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-(--page) text-(--ink) backdrop:bg-black/50">
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between px-5 py-4">
-            <h2 id="bag-title" className="text-2xl">Your bag{count > 0 && ` (${count})`}</h2>
+            <h2 id="bag-title" className="text-2xl">Your cart{count > 0 && ` (${count})`}</h2>
             <button type="button" onClick={() => dialog.current?.close()} className="-mr-2 min-h-11 px-2 font-medium underline underline-offset-4">Close</button>
           </div>
+          {shop.carts && elsewhere > 0 && <a href={shop.carts} className="mx-5 mb-2 flex min-h-11 items-center justify-between gap-3 bg-(--tile) px-4 py-2.5 font-medium underline-offset-4 hover:underline">{elsewhere} more from other shops on èki<span aria-hidden>›</span></a>}
           {lines.length === 0 ? (
             <div className="px-5 py-10">
               <p className="text-lg">Nothing in here yet.</p>
@@ -137,7 +136,7 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
 export function BagButton({ children, className }: { children: ReactNode; className: string }) {
   const { count, open } = useBag();
   return (
-    <button type="button" onClick={open} aria-label={`Bag, ${count} ${count === 1 ? "item" : "items"}`} className={`relative ${className}`}>
+    <button type="button" onClick={open} aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} className={`relative ${className}`}>
       {children}
       {count > 0 && <span className="absolute right-0 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-(--shop-strong) px-1 text-xs font-bold tabular-nums text-white">{count}</span>}
     </button>
@@ -147,7 +146,7 @@ export function BagButton({ children, className }: { children: ReactNode; classN
 export function AddButton({ id, name, className, children }: { id: string; name: string; className: string; children?: ReactNode }) {
   const { add, ready } = useBag();
   return (
-    <button type="button" disabled={!ready} onClick={() => add(id)} aria-label={`Add ${name} to bag`} className={className}>
+    <button type="button" disabled={!ready} onClick={() => add(id)} aria-label={`Add ${name} to cart`} className={className}>
       {children ?? <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}
     </button>
   );
@@ -155,7 +154,7 @@ export function AddButton({ id, name, className, children }: { id: string; name:
 
 export interface Choice { id: string; choices: string[]; stock: number | null; price: string }
 
-/** Size, colour, quantity and "Add to bag" on a product's own page. On a phone the button stays at the bottom of the screen. */
+/** Size, colour, quantity and "Add to cart" on a product's own page. On a phone the button stays at the bottom of the screen. */
 export function Buy({ id, stock, price, options, choices }: { id: string; stock: number | null; price: string; options: string[]; choices: Choice[] }) {
   const { add, ready } = useBag();
   const [quantity, setQuantity] = useState(1);
@@ -210,7 +209,7 @@ export function Buy({ id, stock, price, options, choices }: { id: string; stock:
             if (missing) return setAsked(true);
             add(chosen ? `${id}.${chosen.id}` : id, amount);
             setQuantity(1);
-          }} className="shop-btn flex-1 !px-4">Add to bag<span className="ml-2 tabular-nums opacity-80 md:hidden">{chosen?.price ?? price}</span></button>
+          }} className="shop-btn flex-1 !px-4">Add to cart<span className="ml-2 tabular-nums opacity-80 md:hidden">{chosen?.price ?? price}</span></button>
         </div>
       </div>
     </>

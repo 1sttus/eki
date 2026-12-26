@@ -1,15 +1,18 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Hours } from "@/db/schema";
-import { shopColors } from "@/lib/color";
+import { contrast, shopColors } from "@/lib/color";
 import { marketUrl } from "@/lib/shop-url";
 import { BagButton, BagProvider, type BagItem } from "./bag";
 import { captionOf } from "./captions";
+import { corners, letters, type LayoutKey, type Style } from "./catalogue";
 import { homes } from "./homes";
+import { MarketHeader, MarketListing } from "./market";
 import { Listing, ProductPage } from "./pages";
 import { Icon, Mark, reach, sectionPath, sectionsOf, src, wide, type Product, type Props, type View } from "./parts";
 
 interface Design { display: string; text: string; page?: string; ink?: string; muted?: string; line?: string; tile?: string; radius: string; center?: boolean; light?: boolean; search?: boolean; look?: string; bar?: string; barInk?: string }
-const designs: Record<string, Design> = {
+const designs: Record<LayoutKey, Design> = {
+  market: { display: "Plus Jakarta Sans Variable", text: "Plus Jakarta Sans Variable", radius: "0px", page: "color-mix(in srgb, var(--shop-strong) 4%, #f5f6f5)", ink: "#15201a", muted: "#56605a", line: "#dbe0dd", tile: "#ffffff", bar: "#ffffff", look: "[&_:is(.shop-btn,.shop-btn-quiet)]:rounded-none" },
   glow: { display: "Archivo Variable", text: "Archivo Variable", radius: "1.5rem", look: "[&_:is(h1,h2)]:[font-stretch:118%]" },
   lounge: { display: "Gabarito Variable", text: "Lexend Variable", radius: "1.5rem", page: "var(--shop-tint)", tile: "#ffffff", line: "color-mix(in srgb, var(--shop-strong) 24%, var(--shop-tint))" },
   gallery: { display: "Libre Caslon Condensed Variable", text: "Familjen Grotesk Variable", radius: "0px", page: "#000000", ink: "#ffffff", muted: "#b9b9b9", line: "#454545", tile: "#1b1b1b", look: "[&_:is(h1,h2)]:!font-normal" },
@@ -27,6 +30,8 @@ const designs: Record<string, Design> = {
   depot: { display: "Host Grotesk Variable", text: "Host Grotesk Variable", radius: "0px", ink: "#211d1e", muted: "#66605b", line: "#dcd9d6", tile: "#f3f2f1", search: true },
 };
 
+const Strip = ({ shop }: Props) => (shop.profile.announcement ? <p className="bg-(--shop) px-4 py-2 text-center text-[15px] font-medium leading-snug text-(--shop-on)">{shop.profile.announcement}</p> : null);
+
 function Header({ design, ...props }: Props & { design: Design }) {
   const { shop, base } = props;
   const names = sectionsOf(shop.products);
@@ -40,7 +45,7 @@ function Header({ design, ...props }: Props & { design: Design }) {
   );
   return (
     <>
-      {shop.profile.announcement && <p className="bg-(--shop) px-4 py-2 text-center text-[15px] font-medium leading-snug text-(--shop-on)">{shop.profile.announcement}</p>}
+      <Strip {...props} />
       <header className="sticky top-0 z-20 bg-(--bar) text-(--bar-ink)">
         <div className={`flex h-16 items-center gap-3 px-4 md:px-6 ${design.center ? "md:grid md:grid-cols-[1fr_auto_1fr]" : ""}`}>
           {design.center && <nav aria-label="Sections" className="max-md:hidden">{nav}</nav>}
@@ -92,7 +97,7 @@ function Footer({ market, ...props }: Props & { market: string }) {
         <div className={`${wide} grid gap-8 border-t border-(--line) py-10 md:grid-cols-3`}>
           {delivery && <div><Icon name="truck" /><h2 className="mt-3 text-xl">Delivery</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{delivery}</p></div>}
           {returns && <div><Icon name="back" /><h2 className="mt-3 text-xl">Returns</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{returns}</p></div>}
-          {chat && <div><Icon name="chat" /><h2 className="mt-3 text-xl">Order on WhatsApp</h2><p className="mt-1.5 text-(--muted)">Prefer to talk first? Fill your bag and send it to us there.</p></div>}
+          {chat && <div><Icon name="chat" /><h2 className="mt-3 text-xl">Order on WhatsApp</h2><p className="mt-1.5 text-(--muted)">Prefer to talk first? Fill your cart and send it to us there.</p></div>}
         </div>
       )}
       <div className="bg-(--shop) text-(--shop-on)">
@@ -119,17 +124,30 @@ function Footer({ market, ...props }: Props & { market: string }) {
   );
 }
 
+/** A layout with the letters, corners and page colour its design asks for. A dark page gets light words. */
+function tuned(layout: LayoutKey, own: Style): Design {
+  const design = { ...designs[layout] };
+  if (own.letters) { design.display = letters[own.letters].display; design.text = letters[own.letters].text; }
+  if (own.corners) design.radius = corners[own.corners].radius;
+  if (own.page) {
+    const dark = contrast(own.page, "#FFFFFF") > contrast(own.page, "#121212");
+    const ink = dark ? "#ffffff" : "#121212";
+    Object.assign(design, { page: own.page, ink, muted: `color-mix(in srgb, ${ink} 72%, ${own.page})`, line: `color-mix(in srgb, ${ink} 20%, ${own.page})`, tile: dark ? `color-mix(in srgb, #ffffff 11%, ${own.page})` : "#ffffff" });
+  }
+  return design;
+}
+
 /** A shop's colours and typefaces, around any page of it. */
-export function Look({ color, template, children }: { color: string; template: string; children: ReactNode }) {
+export function Look({ color, layout, style: own = {}, children }: { color: string; layout: LayoutKey; style?: Style; children: ReactNode }) {
   const c = shopColors(color);
-  const design = designs[template] ?? designs.aisle!;
+  const design = tuned(layout, own);
   const style = {
     "--shop": c.color, "--shop-strong": c.strong, "--shop-tint": c.tint, "--shop-on": c.onColor,
     "--page": design.page ?? "#ffffff", "--ink": design.ink ?? "#0e1240", "--muted": design.muted ?? "#5a5e7c", "--line": design.line ?? "#dcdeea", "--tile": design.tile ?? "#f2f3f8", "--card-r": design.radius,
     "--night": `color-mix(in srgb, ${c.strong} 34%, #0a0c08)`, "--glow": `color-mix(in srgb, ${c.color} 42%, #ffffff)`, "--bar": design.bar ?? "var(--page)", "--bar-ink": design.barInk ?? "var(--ink)",
     "--font-display": `"${design.display}", "Lexend Variable", sans-serif`, "--font-sans": `"${design.text}", "Lexend Variable", sans-serif`,
     // A shop keeps its own headings and corners, whatever èki's own pages use.
-    "--head-weight": 600, "--head-space": "-0.025em", "--radius-md": "14px", "--radius-lg": "24px",
+    "--head-weight": layout === "market" ? 700 : 600, "--wide": layout === "market" ? "96rem" : "80rem", "--head-space": "-0.025em", "--radius-md": "14px", "--radius-lg": "24px",
   } as CSSProperties;
   return <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-base leading-relaxed text-(--ink) ${design.look ?? ""}`}>{children}</div>;
 }
@@ -153,15 +171,16 @@ export function Storefront({ view, checkout = null, demo = false, category, ...g
   const { media } = given;
   const shop = { ...given.shop, profile: { ...given.shop.profile, headline: captionOf(given.shop.profile.headline, category) } };
   const props = { ...given, shop };
-  const design = designs[shop.template] ?? designs.aisle!;
-  const Home = homes[shop.template] ?? homes.aisle!;
+  const design = designs[shop.layout];
+  const Home = homes[shop.layout];
+  const market = shop.layout === "market";
   const { chat, email } = reach(shop);
   return (
-    <Look color={shop.profile.color} template={shop.template}>
-      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout }} items={bagItems(shop.products, media)}>
+    <Look color={shop.profile.color} layout={shop.layout} style={shop.style}>
+      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout, carts: marketUrl("/cart") }} items={bagItems(shop.products, media)}>
         {demo && <DemoNote />}
-        <Header {...props} design={design} />
-        {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} />}
+        {market ? <><Strip {...props} /><MarketHeader {...props} /></> : <Header {...props} design={design} />}
+        {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? market ? <MarketListing {...props} {...view} /> : <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} />}
         <Footer {...props} market={marketUrl()} />
       </BagProvider>
     </Look>

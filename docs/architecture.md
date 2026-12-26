@@ -26,7 +26,7 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 | `orders` | Checkout, stock, the path an order takes, messages about it |
 | `payments` | Paystack: paying, signed messages, refunds, the regular check |
 | `mail` | Sending email through Resend |
-| `storefront` | What visitors see, and the six designs |
+| `storefront` | What visitors see, the layouts, and the design vault |
 | `studio` | Cuts a product out of its photo and sets it in a scene |
 | `media` | Photo checks, resizing and storage |
 | `administration` | Platform staff tools |
@@ -82,9 +82,15 @@ Whole numbers of the smallest unit (kobo) with a currency code. Currency, decima
 
 ## The marketplace
 
-A shop opens at `name.eki.space` when that address has a certificate, and at `eki.space/shop/name` until then. `src/proxy.ts` tells the pages which one they are on, and `src/lib/shop-url.ts` writes every link. `SHOP_SUBDOMAINS` lists the shops whose own address has a certificate, or is `yes` once a wildcard covers them all. Those shops open only at their own address: `eki.space/shop/name` forwards there, so a customer never has two bags.
+A shop opens at `name.eki.space` when that address has a certificate, and at `eki.space/shop/name` until then. `src/proxy.ts` tells the pages which one they are on, and `src/lib/shop-url.ts` writes every link. `SHOP_SUBDOMAINS` lists the shops whose own address has a certificate, or is `yes` once a wildcard covers them all. Those shops open only at their own address: `eki.space/shop/name` forwards there, so a customer never has two carts.
 
-Only the `app` address has sign-in. So the bag travels there in the link, as product ids and numbers only, and the server looks up every name and price again. `accounts/join.ts` lists the only places a sign-in link may lead to.
+Only the `app` address has sign-in. So a shop's cart travels there in the link, as product ids and numbers only, and the server looks up every name and price again.
+
+**The cart is shared through one cookie**, `eki_bags`, set for the whole domain and written by `src/lib/bags.ts`. It holds product ids and quantities for up to twenty shops and nothing else, so the market can show the number and list everything at `/cart`, whichever address the goods were picked at. The database shows the page only what any visitor may see. Each shop still has its own checkout and takes its own payment. A second cookie, `eki_in`, tells the market whether to say "Account" or "Sign in". It proves nothing: the account page checks the real session.
+
+Someone who signs in without owning a shop lands on the market. Their orders are at `app./account`.
+
+ `accounts/join.ts` lists the only places a sign-in link may lead to.
 
 A shop can write down a sale it made in person. The database accepts one only if it is marked as such, finished and dated now, so a shop cannot make up an online order.
 

@@ -1,7 +1,7 @@
 import { createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { asCheckout, asPublic, type Tx } from "@/db/client";
-import { countries, deliveryAreas, discounts, notices, orderEvents, orderLines, orders, payments, products, productVariants, refunds, storeDomains, storeProfiles, stores, storeSettings } from "@/db/schema";
+import { countries, deliveryAreas, designs, discounts, notices, orderEvents, orderLines, orders, payments, products, productVariants, refunds, storeDomains, storeProfiles, stores, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
 import { formatMoney } from "@/lib/money";
 import { OutOfStock, returnStock, takeStock } from "./stock";
@@ -26,7 +26,7 @@ export interface Quote {
 export async function readShop(tx: Tx) {
   const [row] = await tx
     .select({
-      store: { id: stores.id, name: stores.name, template: stores.template, currency: stores.currency, demo: stores.demo, publishedAt: stores.publishedAt, suspendedAt: stores.suspendedAt },
+      store: { id: stores.id, name: stores.name, layout: designs.layout, style: designs.style, currency: stores.currency, demo: stores.demo, publishedAt: stores.publishedAt, suspendedAt: stores.suspendedAt },
       profile: { phone: storeProfiles.phone, email: storeProfiles.email, address: storeProfiles.address, city: storeProfiles.city, region: storeProfiles.region, color: storeProfiles.color, returns: storeProfiles.returns, logoId: storeProfiles.logoId },
       country: getTableColumns(countries), settings: getTableColumns(storeSettings), slug: storeDomains.slug,
     })
@@ -34,6 +34,7 @@ export async function readShop(tx: Tx) {
     .innerJoin(storeProfiles, eq(storeProfiles.storeId, stores.id))
     .innerJoin(storeSettings, eq(storeSettings.storeId, stores.id))
     .innerJoin(countries, eq(countries.code, stores.country))
+    .innerJoin(designs, eq(designs.key, stores.template))
     .innerJoin(storeDomains, and(eq(storeDomains.storeId, stores.id), storeDomains.isPrimary));
   return row ?? null;
 }
@@ -60,18 +61,18 @@ export async function priceOrder(tx: Tx, shop: { store: Pick<Shop["store"], "cur
     together.set(key, { ...w, quantity: w.quantity + (together.get(key)?.quantity ?? 0) });
   }
   const asked = [...together.values()];
-  if (!asked.length) throw new CheckoutProblem("Your bag is empty.");
+  if (!asked.length) throw new CheckoutProblem("Your cart is empty.");
   if (asked.length > MOST_LINES) throw new CheckoutProblem(`An order can have up to ${MOST_LINES} different things.`);
   const found = await tx.select().from(products).where(and(inArray(products.id, asked.map((w) => w.product)), isNull(products.deletedAt), eq(products.hidden, false)));
   const variants = await tx.select().from(productVariants).where(and(inArray(productVariants.productId, asked.map((w) => w.product)), isNull(productVariants.removedAt)));
   const lines = asked.map((w) => {
     const p = found.find((x) => x.id === w.product);
-    if (!p) throw new CheckoutProblem("Something in your bag is no longer sold. Take it out and try again.");
+    if (!p) throw new CheckoutProblem("Something in your cart is no longer sold. Take it out and try again.");
     const v = w.variant ? variants.find((x) => x.id === w.variant && x.productId === p.id) : undefined;
     if (w.variant ? !v : variants.some((x) => x.productId === p.id)) throw new CheckoutProblem(`Choose your ${p.options.join(" and ").toLowerCase() || "option"} for ${p.name} again.`);
     const stock = v ? v.stock : p.stock;
     if (w.quantity > 99) throw new CheckoutProblem(`You can order up to 99 of ${p.name}.`);
-    if (stock !== null && w.quantity > stock) throw new CheckoutProblem(stock === 0 ? `${p.name} has just sold out. Take it out of your bag to go on.` : `Only ${stock} of ${p.name} left. Change the number in your bag to go on.`);
+    if (stock !== null && w.quantity > stock) throw new CheckoutProblem(stock === 0 ? `${p.name} has just sold out. Take it out of your cart to go on.` : `Only ${stock} of ${p.name} left. Change the number in your cart to go on.`);
     return { productId: p.id, variantId: v?.id ?? null, name: p.name, choices: v?.choices.join(", ") ?? "", priceMinor: v?.priceMinor ?? p.priceMinor, quantity: w.quantity };
   });
   const subtotalMinor = lines.reduce((sum, l) => sum + l.priceMinor * l.quantity, 0);

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Tile } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import type { Hours } from "@/db/schema";
+import type { LayoutKey, Style } from "./catalogue";
 import { AddButton } from "./bag";
 
 export interface Product {
@@ -14,7 +15,9 @@ export interface Variant { id: string; choices: string[]; priceMinor: number | n
 export interface ShopView {
   id: string;
   name: string;
-  template: string;
+  /** The layout, and what the shop's design changes about it. */
+  layout: LayoutKey;
+  style: Style;
   profile: {
     headline: string; description: string; phone: string; email: string; address: string; city: string; region: string; color: string;
     logoId: string | null; coverId: string | null; announcement: string; delivery: string; returns: string; instagram: string;
@@ -56,7 +59,7 @@ export function reach(shop: ShopView) {
 
 const paths = {
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.3 15.3 20 20",
-  bag: "M5 8h14l1 12H4L5 8ZM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5",
+  bag: "M3 4h2.3l2.2 11h10.6L20.500 7.500H6M9 20a1.200 1.200 0 1 0 0-2.400A1.200 1.200 0 0 0 9 20ZM17 20a1.200 1.200 0 1 0 0-2.400 1.200 1.200 0 0 0 0 2.400Z",
   truck: "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   back: "M4 10h11a5 5 0 0 1 0 10h-3M8 6l-4 4 4 4",
   chat: "M4 20l1.3-4A8 8 0 1 1 8.3 19L4 20Z",
@@ -133,7 +136,7 @@ export const Shelf = ({ items, ...props }: Props & { items: Product[]; ratio?: s
   </ul>
 );
 
-export const wide = "mx-auto w-full max-w-7xl px-4 md:px-6";
+export const wide = "mx-auto w-full max-w-(--wide) px-4 md:px-6";
 export function Block({ title, more, base, children, className = "" }: { title: string; more?: { href: string; text: string }; base: string; children: ReactNode; className?: string }) {
   return (
     <section className={`${wide} pt-14 md:pt-20 ${className}`}>

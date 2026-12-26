@@ -5,6 +5,8 @@ import { addressParts, shopLabel } from "@/lib/shop-url";
 import { listCategories, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { finishProducts } from "@/modules/stores/actions";
 import { listKinds } from "@/modules/stores/kinds";
+import { inOrder } from "@/modules/storefront/catalogue";
+import { listDesigns } from "@/modules/storefront/designs";
 import { captionsFor } from "@/modules/storefront/captions";
 import { sectionsOf } from "@/modules/storefront/parts";
 import { Submit } from "@/components/submit";
@@ -18,11 +20,12 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
   const { id, step: raw } = await params;
   await requireStore(id, "store.edit");
   const step = /^[1-7]$/.test(raw) ? Number(raw) : notFound();
-  const { current, categories, products, aisles } = await asStore(id, async (tx) => {
+  const { current, categories, products, aisles, designs } = await asStore(id, async (tx) => {
     const current = await readStore(tx);
     return {
       current,
       categories: step === 1 ? await listCategories(tx) : [],
+      designs: step === 4 ? await listDesigns(tx, current.store.template) : [],
       products: step === 6 ? await listProducts(tx) : [],
       aisles: step === 6 ? await listKinds(tx, current.store.category) : [],
     };
@@ -46,7 +49,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
     case 3:
       return <SetupFrame {...frame} title="Claim your address" lead="Put it on your WhatsApp, your receipts and your shop sign."><AddressForm id={id} around={addressParts()} shopName={store.name} current={slug} open={done} cta={cta} /></SetupFrame>;
     case 4:
-      return <SetupFrame {...frame} title="Choose a design" lead="Switch any time. Your products and details stay as they are. The pictures show sample goods."><TemplateForm id={id} category={store.category} chosen={store.template} cta={cta} /></SetupFrame>;
+      return <SetupFrame {...frame} title="Choose a design" lead="Switch any time. Your products and details stay as they are. The pictures show sample goods."><TemplateForm id={id} category={store.category} designs={inOrder(designs, store.category)} chosen={store.template} cta={cta} /></SetupFrame>;
     case 5:
       return <SetupFrame {...frame} title="Make it yours" lead="Upload your logo and we will suggest a colour from it."><LookForm id={id} captions={captionsFor(store.category)} initial={profile} logoId={profile.logoId} shopName={store.name} cta={cta} /></SetupFrame>;
     case 6:

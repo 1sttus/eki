@@ -15,7 +15,7 @@ const totals = ({ subtotalMinor, discountMinor, discountCode, deliveryMinor, tot
 /** What the order would cost, for the person who is signed in. */
 export async function getQuote(storeId: string, lines: unknown, area: string | null, code: string): Promise<{ quote?: Totals; error?: string }> {
   const asked = z.object({ storeId: z.uuid(), lines: wanted, area: z.uuid().nullable(), code: z.string().max(40) }).safeParse({ storeId, lines, area, code });
-  if (!asked.success) return { error: "Something in your bag could not be read. Empty it and start again." };
+  if (!asked.success) return { error: "Something in your cart could not be read. Empty it and start again." };
   const person = await getPerson();
   if (!person) return { error: "You have been signed out. Refresh this page and sign in to place your order." };
   try {

@@ -1,13 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, own, password, photo, send, shopAt, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
 
-/** Taps the picture of a design, as a person would. A tap that lands before the page is ready does nothing, so it tries again. */
-async function pickDesign(page: Page, design: string) {
-  const radio = page.locator(`input[value="${design}"]`);
+/** Opens the vault and tries a design, as a person would. A tap that lands before the page is ready does nothing, so it tries again. */
+async function pickDesign(page: Page, name: string) {
+  const vault = page.getByRole("dialog", { name: "Design vault" });
   await expect(async () => {
-    await page.locator("label", { has: radio }).locator("img").click({ timeout: 2000 });
-    await expect(radio).toBeChecked({ timeout: 1000 });
+    await page.getByRole("button", { name: "Open the design vault" }).click({ timeout: 2000 });
+    await expect(vault).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
+  await vault.getByRole("button", { name: `Try ${name}`, exact: true }).click();
+  await expect(vault).toBeHidden();
 }
 
 test("two people open shops, stay apart, and an administrator can suspend one", async ({ page: ada, browser }) => {
@@ -21,7 +23,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
 
   // From the landing page to an open shop.
   await ada.goto(url(null));
-  await ada.getByRole("link", { name: "Sell on èki" }).first().click();
+  await ada.getByRole("link", { name: /^(Sell on èki|See how|Open)/ }).first().click();
   await expect(ada).toHaveURL(/\/sell$/);
   await ada.getByLabel("What is your shop called?").fill("Ada Fabrics");
   await expect(ada.getByText(own ? "ada-fabrics.localhost" : "localhost/shop/ada-fabrics")).toBeVisible();
@@ -94,7 +96,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(visitor).toHaveURL(shopAt(`new-${id}`));
 
   // Every design shows the same shop.
-  for (const design of ["glow", "lounge", "gallery", "counter", "aisle", "runway", "oven", "grill", "harvest", "signal", "remedy", "locket", "depot", "parlour"]) {
+  for (const design of ["Market", "Glow", "Lounge", "Gallery", "Counter", "Aisle", "Runway", "Oven", "Grill", "Harvest", "Signal", "Remedy", "Locket", "Depot", "Parlour"]) {
     await ada.goto(url("app", `/stores/${shopA}/design`));
     await pickDesign(ada, design);
     await ada.getByRole("button", { name: "Save changes" }).click();
@@ -160,6 +162,35 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await desk.getByLabel("Why are you reinstating it?").fill("Checked the goods");
   await desk.getByRole("button", { name: "Reinstate shop" }).click();
   await expect(desk.getByText("Shop reinstated")).toBeVisible();
+  expect((await visitor.goto(url(`new-${id}`)))!.status()).toBe(200);
+
+  // The vault: a new design is hidden until it is published, then sellers can wear it.
+  await desk.goto(url("admin", "/designs"));
+  await desk.getByRole("link", { name: "Add a design" }).click();
+  await desk.getByLabel("Name", { exact: true }).fill(`Fair ${id}`);
+  await desk.getByLabel("What sellers read about it").fill("Warm and round, for shops that sell cloth.");
+  await desk.getByLabel("Layout").selectOption("glow");
+  await desk.getByLabel("Letters").selectOption("friendly");
+  await desk.getByLabel("Fashion and clothing").check();
+  await expect(desk.frameLocator('iframe[title="How it looks"]').getByRole("heading", { level: 1 })).toBeVisible();
+  await desk.getByRole("button", { name: "Add to the vault" }).click();
+  await expect(desk.getByText("Added. Sellers cannot see it until you publish it.")).toBeVisible();
+  await ada.goto(url("app", `/stores/${shopA}/design?vault=1`));
+  await expect(ada.getByRole("button", { name: "Try Market", exact: true })).toBeVisible();
+  await expect(ada.getByRole("button", { name: `Try Fair ${id}` })).toHaveCount(0);
+  await desk.getByLabel(/^Published/).check();
+  await desk.getByRole("button", { name: "Save design" }).click();
+  await expect(desk.getByText("Saved. Sellers can choose it now.")).toBeVisible();
+  await ada.goto(url("app", `/stores/${shopA}/design`));
+  await pickDesign(ada, `Fair ${id}`);
+  await ada.getByRole("button", { name: "Save changes" }).click();
+  await expect(ada.getByText("Saved. Your shop is updated.")).toBeVisible();
+  await visitor.goto(url(`new-${id}`));
+  await expect(visitor.getByText("₦12,500").first()).toBeVisible();
+  // Taken out again, it stays on the shop that wears it.
+  await desk.getByLabel(/^Published/).uncheck();
+  await desk.getByRole("button", { name: "Save design" }).click();
+  await expect(desk.getByText("Saved. Sellers cannot see it until you publish it.")).toBeVisible();
   expect((await visitor.goto(url(`new-${id}`)))!.status()).toBe(200);
 
   // Signing in again as an administrator asks for the code.
@@ -236,7 +267,9 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
 
   // The preview follows the editor before anything is saved.
   await page.goto(url("app", `/stores/${shop}/design`));
-  await pickDesign(page, "glow");
+  await pickDesign(page, "Glow");
+  // On a phone, choosing one shows the shop in it. The words are a tap back.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Caption").fill("Skin that drinks up the morning");
   await page.getByLabel("Delivery").fill("Lagos in two days, ₦2,500.");
   await page.getByLabel("Cover photo file").setInputFiles({ name: "c.png", mimeType: "image/png", buffer: await photo("#C2185B") });
@@ -265,15 +298,15 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
   expect(facts.offers).toMatchObject({ price: "12000.00", priceCurrency: "NGN" });
   await visitor.getByRole("button", { name: "One more", exact: true }).click();
   await expect(visitor.getByRole("button", { name: "One more", exact: true })).toBeDisabled();
-  await visitor.getByRole("button", { name: /^Add to bag/ }).click();
-  await expect(visitor.getByRole("heading", { name: "Your bag (2)" })).toBeVisible();
+  await visitor.getByRole("button", { name: /^Add to cart/ }).click();
+  await expect(visitor.getByRole("heading", { name: "Your cart (2)" })).toBeVisible();
   await expect(visitor.getByRole("button", { name: "One more Honey serum" })).toBeDisabled();
   await visitor.getByLabel("Where should it go?").fill("12 Allen Avenue, Ikeja");
   const order = new URL((await visitor.getByRole("link", { name: "Send order on WhatsApp" }).getAttribute("href"))!);
   expect(order.origin + order.pathname).toBe("https://wa.me/2348031234567");
   expect(order.searchParams.get("text")).toBe("Hello Ife Skin, I would like to order:\n2 x Honey serum (₦24,000)\nTotal: ₦24,000\nDeliver to: 12 Allen Avenue, Ikeja");
   await visitor.reload();
-  await visitor.getByRole("button", { name: "Bag, 2 items" }).click();
+  await visitor.getByRole("button", { name: "Cart, 2 items" }).click();
   await visitor.getByRole("button", { name: "Remove Honey serum" }).click();
   await expect(visitor.getByText("Nothing in here yet.")).toBeVisible();
   expect((await visitor.goto(url(`ife-${id}`, "/products/gone-00000000")))!.status()).toBe(404);
@@ -317,13 +350,28 @@ test("sign-in rules and password reset", async ({ page, browser }) => {
   await expect(page.getByText("data breach")).toBeVisible();
   await page.getByLabel("New password").fill(changed);
   await page.getByRole("button", { name: "Save password" }).click();
+  // Someone with no shop is here to buy, so signing in opens the market. Their orders are one tap away.
+  await expect(page).toHaveURL(url(null));
+  await expect(page.getByRole("link", { name: "Cart, 0 items" })).toBeVisible();
+  // On eki.space the app tells the market that someone is signed in. Browsers do not share cookies between *.localhost
+  // addresses, so this checks what the app sends and then hands it over, as a browser would.
+  const told = async () => (await page.goto(url("app", "/account")))!.headerValue("set-cookie");
+  expect(await told()).toMatch(/eki_in=1;.*Domain=localhost.*HttpOnly/i);
   await expect(page.getByRole("heading", { name: "Hello, Chi" })).toBeVisible();
+  await page.context().addCookies([{ name: "eki_in", value: "1", url: url(null) }]);
+  await page.goto(url(null));
+  await expect(page.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("href", url("app", "/account"));
 
   const elsewhere = await (await browser.newContext()).newPage();
   await signIn(elsewhere, email);
   await expect(elsewhere.getByText("do not match an account")).toBeVisible();
   await signInOnNewDevice(elsewhere, email, changed);
-  await expect(elsewhere.getByRole("heading", { name: "Hello, Chi" })).toBeVisible();
+  await expect(elsewhere).toHaveURL(url(null));
+  await elsewhere.goto(url("app", "/account"));
+  await elsewhere.getByRole("button", { name: "Sign out" }).click();
+  await expect(elsewhere.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await elsewhere.goto(url(null));
+  await expect(elsewhere.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
 });
 
 test("setup saves progress and explains mistakes", async ({ page }) => {

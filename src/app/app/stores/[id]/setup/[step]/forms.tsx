@@ -5,8 +5,8 @@ import { Submit } from "@/components/submit";
 import { contrast, shopColors } from "@/lib/color";
 import { useTyped } from "@/components/typed";
 import { Captions } from "@/modules/storefront/caption-picker";
-import { templatesFor } from "@/modules/storefront/catalogue";
-import { previews } from "@/modules/storefront/previews";
+import { suits, type Design } from "@/modules/storefront/catalogue";
+import { New, Shot } from "@/modules/storefront/vault";
 import { checkAddress, saveAddress, saveBusiness, saveCategory, saveLook, saveTemplate, setPublished, startStore, uploadLogo, type FormState } from "@/modules/stores/actions";
 import { suggestSlug } from "@/modules/stores/slug";
 import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
@@ -113,23 +113,32 @@ export function AddressForm({ id, around, shopName, current, open, cta }: { id: 
   );
 }
 
-export function TemplateForm({ id, category, chosen, cta }: { id: string; category: string; chosen: string; cta: string }) {
+const FIRST = 6;
+export function TemplateForm({ id, category, designs, chosen, cta }: { id: string; category: string; designs: Design[]; chosen: string; cta: string }) {
+  const rows = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4";
+  const card = (t: Design) => (
+    <label key={t.key} className="cursor-pointer overflow-hidden border-2 border-line hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep">
+      <Shot design={t} live={`/stores/${id}/preview?draft=1&template=${t.key}`} className="border-b-2 border-line" />
+      <span className="block p-3 sm:p-4">
+        <span className="flex flex-wrap items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-market-deep" /><span>{t.name}</span>{t.fresh && <New />}</span>
+        {suits(t, category) && <span className="mt-1.5 block font-medium text-market-deep">Made for your kind of shop</span>}
+        <span className="mt-1.5 block text-[15px] leading-snug text-soft">{t.about}</span>
+      </span>
+    </label>
+  );
   const [state, action] = useActionState(saveTemplate.bind(null, id), none);
   return (
     <form action={action} className="space-y-6">
       <Problem state={state} />
-      <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <fieldset>
         <legend className="sr-only">Design</legend>
-        {templatesFor(category).map((t) => (
-          <label key={t.key} className="cursor-pointer overflow-hidden border-2 border-line hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep">
-            <img src={previews[t.key].src} width={previews[t.key].width} height={previews[t.key].height} alt="" className="block aspect-[4/5] w-full border-b-2 border-line object-cover object-top" />
-            <span className="block p-3 sm:p-4">
-              <span className="flex items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-market-deep" />{t.name}</span>
-              {t.trade === category && <span className="mt-1.5 block font-medium text-market-deep">Made for your kind of shop</span>}
-              <span className="mt-1.5 block text-[15px] leading-snug text-soft">{t.text}</span>
-            </span>
-          </label>
-        ))}
+        <div className={rows}>{designs.slice(0, FIRST).map(card)}</div>
+        {designs.length > FIRST && (
+          <details open={designs.slice(FIRST).some((d) => d.key === chosen)} className="mt-6">
+            <summary className="btn-quiet w-full list-none sm:w-auto [&::-webkit-details-marker]:hidden">See more from the design vault</summary>
+            <div className={`${rows} mt-6`}>{designs.slice(FIRST).map(card)}</div>
+          </details>
+        )}
       </fieldset>
       <Submit busy="Saving">{cta}</Submit>
     </form>

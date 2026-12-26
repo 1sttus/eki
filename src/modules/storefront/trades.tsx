@@ -221,7 +221,7 @@ export function Signal(props: Props) {
               <h2 className="break-words text-3xl !font-medium !leading-none md:text-4xl"><a href={base + productPath(lead)} className="hover:underline hover:decoration-2 hover:underline-offset-8">{lead.name}</a></h2>
               {lead.description && <p className="mt-3 line-clamp-3 leading-snug text-(--muted)">{lead.description}</p>}
               <Price shop={shop} p={lead} className="mt-4 text-2xl font-medium" />
-              <div className="mt-5 flex items-center gap-2.5">{lead.stock !== 0 && <Add p={lead} base={base} className="shop-btn">Add to bag</Add>}<a href={`${base}/shop`} aria-label="Shop all" className="grid h-12 w-12 place-items-center rounded-full bg-(--shop) text-(--shop-on) hover:bg-(--ink) hover:text-white"><Arrow className="h-5 w-5 -rotate-45" /></a></div>
+              <div className="mt-5 flex items-center gap-2.5">{lead.stock !== 0 && <Add p={lead} base={base} className="shop-btn">Add to cart</Add>}<a href={`${base}/shop`} aria-label="Shop all" className="grid h-12 w-12 place-items-center rounded-full bg-(--shop) text-(--shop-on) hover:bg-(--ink) hover:text-white"><Arrow className="h-5 w-5 -rotate-45" /></a></div>
             </div>
             {second && <a href={base + productPath(second)} className="absolute bottom-4 right-4 hidden w-64 items-center gap-3 rounded-[1.4rem] bg-(--page) p-2.5 hover:outline-2 hover:outline-(--ink) lg:flex"><Picture {...props} p={second} className="h-20 w-20 shrink-0 rounded-[1rem]" /><span className="min-w-0 leading-tight"><span className="line-clamp-2 font-medium">{second.name}</span><Price shop={shop} p={{ ...second, wasPriceMinor: null }} className="mt-1 text-(--muted)" /></span></a>}
           </div>

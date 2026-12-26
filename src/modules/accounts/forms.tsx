@@ -124,7 +124,7 @@ export function SignUpForm({ shop, join, buying }: { shop: string; join: string 
 
   return (
     <AuthFrame title={buying ? "Create your free account to order" : "Create your account"}>
-      {buying && <p className="-mt-3 mb-5 text-lg">Your bag is kept. One account works in every shop on èki. <Link className="link" href={`/sign-in${carry(join)}`}>I already have one</Link></p>}
+      {buying && <p className="-mt-3 mb-5 text-lg">Your cart is kept. One account works in every shop on èki. <Link className="link" href={`/sign-in${carry(join)}`}>I already have one</Link></p>}
       <form method="post" className="space-y-5" onSubmit={(event) => {
         const v = read(event);
         const [firstName, ...rest] = v("name").split(/\s+/);

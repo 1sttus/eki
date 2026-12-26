@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { Logo, Tile } from "@/components/ui";
+import { cookies } from "next/headers";
+import { BAGS, SIGNED_IN } from "@/lib/bags";
 import { appUrl } from "@/lib/shop-url";
 import { listAisles, type Aisle, type Goods, type Stall } from "@/modules/marketplace/service";
+import { CartLink, QuickAdd } from "./cart-link";
 
 export const page = "mx-auto w-full max-w-[96rem] px-3 md:px-6";
 const line = { viewBox: "0 0 24 24", "aria-hidden": true, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -25,6 +28,7 @@ function Aisles({ aisles }: { aisles: Aisle[] }) {
             </li>
           ))}
         </ul>
+        <a href="/sell" className="btn-dark mt-6 w-full">Sell on èki</a>
       </nav>
     </div>
   );
@@ -32,8 +36,9 @@ function Aisles({ aisles }: { aisles: Aisle[] }) {
 
 /** Around every marketplace page. With `search`, the header has the search box and the departments. */
 export async function Market({ search, q = "", category = "", children }: { search?: boolean; q?: string; category?: string; children: ReactNode }) {
-  const aisles = search ? await listAisles() : [];
-  const foot = [["/find", "Everything on sale"], ["/shops", "Shops"], ["/sell", "Sell on èki"], [appUrl(), "Your orders"], ["/credits", "Credits"]] as const;
+  const [aisles, jar] = await Promise.all([search ? listAisles() : [], cookies()]);
+  const signedIn = jar.has(SIGNED_IN);
+  const foot = [["/find", "Everything on sale"], ["/shops", "Shops"], ["/sell", "Sell on èki"], [appUrl("/account"), "Your orders"], ["/credits", "Credits"]] as const;
   const top = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-market-deep";
   return (
     <div className="flex min-h-dvh flex-col">
@@ -54,8 +59,9 @@ export async function Market({ search, q = "", category = "", children }: { sear
           )}
           <nav aria-label="èki" className="ml-auto flex items-center">
             {!search && <><a className={`${top} max-sm:hidden`} href="/shops">Shops</a><a className={`${top} max-sm:hidden`} href="/find">Everything on sale</a></>}
-            <a className={`${top} gap-2`} href={appUrl()}><Person /><span className="max-[359px]:sr-only">Account</span></a>
-            <a className={`${top} bg-ink text-white hover:bg-market-deep hover:!text-white`} href="/sell">Sell on èki</a>
+            <a className={`${top} gap-2 max-md:px-2`} href={appUrl(signedIn ? "/account" : "/sign-in")}><Person /><span className="max-[359px]:sr-only">{signedIn ? "Account" : "Sign in"}</span></a>
+            <CartLink initial={jar.get(BAGS)?.value ?? ""} className={`${top} gap-3.5 max-md:px-2 md:mr-3`} />
+            <a className={`${top} max-md:hidden bg-ink text-white hover:bg-market-deep hover:!text-white`} href="/sell">Sell on èki</a>
           </nav>
         </div>
         {aisles.length > 0 && (
@@ -98,9 +104,12 @@ export function GoodsCard({ g, first }: { g: Goods; first?: boolean }) {
       </div>
       <div className="flex flex-1 flex-col px-2.5 pb-3 pt-2 md:px-3">
         <h3 className="line-clamp-2 break-words text-[15px] !font-normal !leading-snug !tracking-normal group-hover:underline md:text-base"><a href={g.href} className="after:absolute after:inset-0">{g.name}</a></h3>
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight tabular-nums md:text-xl">{g.price}{g.was && <><span className="sr-only">was</span><s className="text-[15px] font-normal text-soft">{g.was}</s></>}</p>
-        {(g.soldOut || g.left) && <p className="mt-0.5 text-[15px] font-medium text-red">{g.soldOut ? "Sold out" : `Only ${g.left} left`}</p>}
-        <p className="mt-auto truncate pt-1 text-[15px] text-soft">{g.shop}</p>
+        <p className="mt-0.5 truncate text-[15px] text-soft">{g.shop}</p>
+        {(g.soldOut || g.left) && <p className="text-[15px] font-medium text-red">{g.soldOut ? "Sold out" : `Only ${g.left} left`}</p>}
+        <div className="mt-auto flex items-end justify-between gap-2 pt-1.5">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight tabular-nums md:text-xl">{g.price}{g.was && <><span className="sr-only">was</span><s className="text-[15px] font-normal text-soft">{g.was}</s></>}</p>
+          {!g.soldOut && !g.choose && <QuickAdd store={g.store} product={g.id} name={g.name} stock={g.stock} />}
+        </div>
       </div>
     </article>
   );

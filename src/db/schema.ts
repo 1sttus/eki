@@ -27,6 +27,21 @@ export const categories = pgTable("categories", {
   active: boolean().notNull(),
 });
 
+/** The design vault: what sellers choose their shop's look from. */
+export const designs = pgTable("designs", {
+  key: text().primaryKey(),
+  layout: text().notNull(),
+  name: text().notNull(),
+  about: text().notNull(),
+  trades: text().array().notNull().default([]),
+  style: jsonb().$type<Record<string, string>>().notNull().default({}),
+  published: boolean().notNull().default(false),
+  fresh: boolean().notNull().default(false),
+  sort: smallint().notNull().default(100),
+  createdAt: when("created_at").notNull().defaultNow(),
+  updatedAt: when("updated_at").notNull().defaultNow(),
+});
+
 /** The kinds of thing sold on the market. Each belongs to one of the categories above. */
 export const kinds = pgTable("kinds", {
   key: text().primaryKey(),

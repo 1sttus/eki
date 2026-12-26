@@ -57,7 +57,7 @@ export default async function Home() {
                 <h2 id="kinds" className={`${h2} px-4 md:px-6`}>Shop by category</h2>
                 <ul className="mt-4 flex snap-x gap-1 overflow-x-auto px-3 [scrollbar-width:thin] md:px-5">
                   {kinds.map((k) => (
-                    <li key={k.key} className="w-28 shrink-0 snap-start md:w-36">
+                    <li key={k.key} className="w-28 shrink-0 snap-start md:w-auto md:min-w-36 md:max-w-48 md:flex-1">
                       <a href={aisleHref(k.department, k.key)} className="group block p-1.5 text-center">
                         <span className="mx-auto block aspect-square overflow-hidden rounded-full bg-sheet"><img src={k.image!} alt="" loading="lazy" className="h-full w-full object-cover mix-blend-multiply transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" /></span>
                         <span className="mt-2 block text-[15px] font-medium leading-tight group-hover:underline md:text-base">{k.name}</span>

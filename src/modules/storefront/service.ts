@@ -1,7 +1,9 @@
 import { and, asc, eq, getTableColumns, gt, isNull, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { asPublic } from "@/db/client";
-import { countries, kinds, productPhotos, products, productVariants, storeDomains, storeProfiles, stores } from "@/db/schema";
+import { countries, designs, kinds, productPhotos, products, productVariants, storeDomains, storeProfiles, stores } from "@/db/schema";
+import { readStyle } from "./catalogue";
+import { layoutOf } from "./designs";
 import { findProduct, type Product, type View } from "./parts";
 
 export function withVariants<P extends { id: string }, V extends { productId: string }>(items: P[], variants: V[]) {
@@ -23,18 +25,19 @@ export const getOpenShop = cache((slug: string) =>
     if (!found) return null;
     const [shop] = await tx
       .select({
-        id: stores.id, name: stores.name, category: stores.category, template: stores.template, currency: stores.currency, demo: stores.demo, publishedAt: stores.publishedAt,
+        id: stores.id, name: stores.name, category: stores.category, layout: designs.layout, style: designs.style, currency: stores.currency, demo: stores.demo, publishedAt: stores.publishedAt,
         profile: getTableColumns(storeProfiles), country: getTableColumns(countries), slug: storeDomains.slug,
       })
       .from(stores)
       .innerJoin(storeProfiles, eq(storeProfiles.storeId, stores.id))
       .innerJoin(countries, eq(countries.code, stores.country))
+      .innerJoin(designs, eq(designs.key, stores.template))
       .innerJoin(storeDomains, and(eq(storeDomains.storeId, stores.id), storeDomains.isPrimary))
       .where(eq(stores.id, found.storeId));
     if (!shop) return null;
     const items = await tx.select().from(products).where(eq(products.storeId, shop.id)).orderBy(asc(products.createdAt)).limit(200);
     const variants = await tx.select().from(productVariants).where(eq(productVariants.storeId, shop.id)).orderBy(asc(productVariants.sort));
-    return { ...shop, moved: !found.isPrimary, products: inSections(withVariants(items, variants), await tx.select().from(kinds)) };
+    return { ...shop, layout: layoutOf(shop.layout), style: readStyle(shop.style), moved: !found.isPrimary, products: inSections(withVariants(items, variants), await tx.select().from(kinds)) };
   }),
 );
 export type OpenShop = NonNullable<Awaited<ReturnType<typeof getOpenShop>>>;

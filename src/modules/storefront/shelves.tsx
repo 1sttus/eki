@@ -26,7 +26,7 @@ export function Sections({ round, ...props }: Props & { round?: boolean }) {
   return round ? (
     <ul className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] md:gap-7">
       {names.map((name) => (
-        <li key={name} className="w-20 shrink-0 md:w-28">
+        <li key={name} className="w-20 shrink-0 md:w-auto md:min-w-28 md:max-w-36 md:flex-1">
           <a href={props.base + sectionPath(name)} className="block text-center text-[15px] font-medium leading-tight hover:underline"><Picture {...props} p={{ ...lead(name), name }} className="mb-2 aspect-square w-full rounded-full bg-(--tile)" />{name}</a>
         </li>
       ))}

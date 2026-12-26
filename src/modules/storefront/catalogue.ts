@@ -1,22 +1,38 @@
-/** `trade` is the kind of shop a design was drawn for, if there is one. Any shop can use any design. */
-export const templates = [
-  { key: "runway", trade: "fashion", name: "Runway", text: "Your caption in huge letters, running across the photo. For clothes and shoes." },
-  { key: "grill", trade: "food", name: "Grill", text: "Half photo, half caption, then a chequerboard menu. For restaurants and street food." },
-  { key: "oven", trade: "bakery", name: "Oven", text: "A tray of colourful cards sliding out of a cake box. For cakes, bread and small chops." },
-  { key: "harvest", trade: "groceries", name: "Harvest", text: "Big, open and fast to shop, with every aisle as a list. For groceries and provisions." },
-  { key: "signal", trade: "electronics", name: "Signal", text: "Your best product standing in front of a white stage. For phones, sound and gadgets." },
-  { key: "remedy", trade: "health", name: "Remedy", text: "Coloured folders with tabs, so people find the right thing quickly. For pharmacies and health." },
-  { key: "locket", trade: "crafts", name: "Locket", text: "One rich panel with a round window, and each piece in an arch. For jewellery, crafts and gifts." },
-  { key: "depot", trade: "general", name: "Depot", text: "Your goods scattered around the caption, then a list of departments. For shops that sell everything." },
-  { key: "glow", trade: "beauty", name: "Glow", text: "Opens on one full photo, with your products floating over it. For beauty, fashion and anything people want to touch." },
-  { key: "lounge", trade: "home", name: "Lounge", text: "Your colour everywhere and big product cards to swipe through. For furniture, gifts and bold brands." },
-  { key: "parlour", trade: null, name: "Parlour", text: "A dark, dressed up opening with your caption across a tall photo. For furniture, fashion and beauty." },
-  { key: "gallery", trade: null, name: "Gallery", text: "Dark and quiet, one product filling the screen at a time. For art, jewellery and pieces made in small numbers." },
-  { key: "atelier", trade: null, name: "Atelier", text: "Tall photos, edge to edge, and very few words. For clothes, shoes and bags." },
-  { key: "counter", trade: null, name: "Counter", text: "A menu with photos and prices, one tap to add. For food, drinks and short lists." },
-  { key: "aisle", trade: null, name: "Aisle", text: "Search, sections and offers up front. For shops with a lot to sell." },
-] as const;
-export type TemplateKey = (typeof templates)[number]["key"];
-export const isTemplate = (key: string): key is TemplateKey => templates.some((t) => t.key === key);
-/** The designs with the one made for this trade first. */
-export const templatesFor = (category: string) => [...templates].sort((a, b) => Number(b.trade === category) - Number(a.trade === category));
+/** The layouts that exist in code. What èki offers sellers, and under which name, is in the `designs` table: the vault. */
+export const layouts = {
+  market: "Market", runway: "Runway", grill: "Grill", oven: "Oven", harvest: "Harvest", signal: "Signal", remedy: "Remedy", locket: "Locket",
+  depot: "Depot", glow: "Glow", lounge: "Lounge", parlour: "Parlour", gallery: "Gallery", atelier: "Atelier", counter: "Counter", aisle: "Aisle",
+} as const;
+export type LayoutKey = keyof typeof layouts;
+export const isLayout = (key: string): key is LayoutKey => Object.hasOwn(layouts, key);
+
+/** Pairs of typefaces a design can use instead of its layout's own: headings, then text. */
+export const letters = {
+  clean: { name: "Clean", display: "Plus Jakarta Sans Variable", text: "Plus Jakarta Sans Variable" },
+  friendly: { name: "Friendly", display: "Gabarito Variable", text: "Familjen Grotesk Variable" },
+  bold: { name: "Bold", display: "Bricolage Grotesque Variable", text: "Host Grotesk Variable" },
+  sharp: { name: "Sharp", display: "Schibsted Grotesk Variable", text: "Host Grotesk Variable" },
+  dressy: { name: "Dressy", display: "Libre Caslon Condensed Variable", text: "Familjen Grotesk Variable" },
+  bookish: { name: "Bookish", display: "Source Serif 4 Variable", text: "Instrument Sans Variable" },
+} as const;
+export const corners = { square: { name: "Square", radius: "0px" }, soft: { name: "Soft", radius: "0.75rem" }, round: { name: "Round", radius: "1.5rem" } } as const;
+/** What a design changes about its layout. Anything left out stays as the layout has it. */
+export interface Style { page?: string; letters?: keyof typeof letters; corners?: keyof typeof corners }
+
+export function readStyle(value: unknown): Style {
+  const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const style: Style = {};
+  if (typeof v.page === "string" && /^#[0-9a-f]{6}$/i.test(v.page)) style.page = v.page.toUpperCase();
+  if (typeof v.letters === "string" && Object.hasOwn(letters, v.letters)) style.letters = v.letters as Style["letters"];
+  if (typeof v.corners === "string" && Object.hasOwn(corners, v.corners)) style.corners = v.corners as Style["corners"];
+  return style;
+}
+
+/** A design as sellers see it in the vault. */
+export interface Design { key: string; layout: LayoutKey; name: string; about: string; trades: string[]; fresh: boolean; style: Style }
+export const suits = (design: Pick<Design, "trades">, category: string) => design.trades.includes(category);
+/** Those made for this trade come first, after the one every shop starts with. */
+export const inOrder = <D extends Pick<Design, "trades" | "key">>(designs: D[], category: string) =>
+  [...designs].sort((a, b) => Number(b.key === START) - Number(a.key === START) || Number(suits(b, category)) - Number(suits(a, category)));
+/** What every new shop opens in. */
+export const START = "market";

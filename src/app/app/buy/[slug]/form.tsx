@@ -73,7 +73,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
   const quote = state.quote ?? answer.quote;
   if (!ready) return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Check out</h1></main>;
   if (!lines.length)
-    return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Your bag is empty</h1><a href={shopHref} className="shop-btn mt-6">See what is in the shop</a></main>;
+    return <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6"><h1 className="text-4xl">Your cart is empty</h1><a href={shopHref} className="shop-btn mt-6">See what is in the shop</a></main>;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

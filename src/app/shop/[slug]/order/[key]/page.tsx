@@ -4,6 +4,8 @@ import { shopBase, shopUrl } from "@/lib/shop-url";
 import { expireOrder, moneyIn, orderForCustomer, shopOfOrder } from "@/modules/orders/checkout";
 import { methodName, paymentName, statusName } from "@/modules/orders/workflow";
 import { confirmPayment } from "@/modules/payments/service";
+import { readStyle } from "@/modules/storefront/catalogue";
+import { layoutOf } from "@/modules/storefront/designs";
 import { DemoNote, Look } from "@/modules/storefront/storefront";
 import { CancelButton, EmptyBag, PayButton, RiderForm, SentButton, Watch } from "./buttons";
 
@@ -47,7 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : o.status === "completed" ? ["All done", `Thank you, ${o.name.split(" ")[0]}.`]
     : [o.status === "new" ? `Thank you, ${o.name.split(" ")[0]}` : statusName(o), o.status === "new" ? `${shop.store.name} has your order.` : ""];
   return (
-    <Look color={shop.profile.color} template={shop.store.template}>
+    <Look color={shop.profile.color} layout={layoutOf(shop.store.layout)} style={readStyle(shop.store.style)}>
       <EmptyBag storeId={found.storeId} />
       {shop.store.demo && <DemoNote>Do not send real money. Nothing will be delivered.</DemoNote>}
       <header className="mx-auto w-full max-w-3xl px-4 py-5 md:px-6"><a href={base || "/"} className="font-display text-2xl font-bold tracking-[-0.03em]">{shop.store.name}</a></header>

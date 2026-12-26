@@ -1,5 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { SIGNED_IN } from "@/lib/bags";
 import { env } from "@/lib/env";
 import { resolveHost, urlFor } from "@/lib/hosts";
 import { hasOwnAddress, shopUrl } from "@/lib/shop-url";
@@ -25,8 +26,8 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   const signIn = surface.kind === "app" || surface.kind === "admin";
   const clerk = signIn ? env.clerkOrigin : "";
   const nonce = btoa(crypto.randomUUID());
-  // Only a shop's preview may be framed, and only by the editor beside it on the same address.
-  const framed = surface.kind === "app" && /^\/stores\/[^/]+\/preview(\/|$)/.test(pathname);
+  // Only a preview may be framed, and only by the editor beside it on the same address.
+  const framed = (surface.kind === "app" && /^\/stores\/[^/]+\/preview(\/|$)/.test(pathname)) || (surface.kind === "admin" && pathname === "/look");
   const dev = process.env.NODE_ENV === "development";
   const csp = [
     "default-src 'self'",
@@ -58,18 +59,21 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   headers.delete("x-eki-base");
   if (shop) headers.set("x-eki-base", shop[0]);
 
-  const respond = () => {
+  const respond = (userId?: string | null) => {
     const url = request.nextUrl.clone();
     // The hosting crashes on an address that ends in a backslash. Nothing here has one, so it is shown as not found.
     const path = /%5c$/i.test(pathname) ? "/not-found" : pathname;
     if (!shop) url.pathname = (surface.kind === "shop" ? `/shop/${surface.slug}` : folders[surface.kind]) + (path === "/" ? "" : path);
     const response = NextResponse.rewrite(url, { request: { headers } });
     response.headers.set("Content-Security-Policy", csp);
+    // The market never loads sign-in, so it is told only whether to say "Account" or "Sign in". This proves nothing and opens nothing.
+    if (surface.kind === "app" && userId !== undefined && Boolean(userId) !== request.cookies.has(SIGNED_IN))
+      response.cookies.set(SIGNED_IN, "1", { domain: base.replace(/:\d+$/, ""), path: "/", httpOnly: true, sameSite: "lax", secure: !dev && !base.startsWith("localhost"), maxAge: userId ? 30 * 86400 : 0 });
     return response;
   };
   if (!signIn) return respond();
   // A session is accepted only from the address it was issued to, so one from app. does not open admin.
-  return clerkMiddleware(respond, { authorizedParties: [urlFor(base, surface.kind, "")], signInUrl: "/sign-in" })(request, event);
+  return clerkMiddleware(async (auth) => respond((await auth()).userId), { authorizedParties: [urlFor(base, surface.kind, "")], signInUrl: "/sign-in" })(request, event);
 }
 
 export const config = { matcher: "/((?!_next/static/|_next/image|favicon\\.ico$|icon.svg|apple-icon.png|demo/[a-z0-9-]+\\.webp$).*)" };

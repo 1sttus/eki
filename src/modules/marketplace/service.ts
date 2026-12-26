@@ -9,10 +9,12 @@ export interface Goods {
   id: string; name: string; section: string; about: string; tags: string[];
   price: string; lowMinor: number; currency: string; was: string | null; off: number; left: number | null; soldOut: boolean;
   href: string; image: string | null; shop: string; shopHref: string; category: string; kind: string | null; demo: boolean;
+  /** What a tap on "add" needs. A product with sizes or colours has to be opened first. */
+  store: string; stock: number | null; choose: boolean;
 }
 interface Row extends Record<string, unknown> {
   id: string; name: string; section: string; description: string; tags: string[]; low: string; high: string; was: string | null; currency: string; stock: number | null; image_id: string | null;
-  shop: string; slug: string; demo: boolean; category: string; kind: string | null; decimals: number; locale: string;
+  store_id: string; choose: boolean; shop: string; slug: string; demo: boolean; category: string; kind: string | null; decimals: number; locale: string;
 }
 
 /** Shops open on the main address, so the marketplace links and pictures need no other domain. */
@@ -25,13 +27,13 @@ const toGoods = (r: Row): Goods => {
   return {
     id: r.id, name: r.name, section: r.section, about: r.description, tags: r.tags, price: one ? money(low) : `From ${money(low)}`, lowMinor: low, currency: r.currency,
     was: was === null ? null : money(was), off: was ? Math.floor((1 - low / was) * 100) : 0, left: r.stock !== null && r.stock > 0 && r.stock <= 5 ? r.stock : null, soldOut: r.stock === 0,
-    href: shopPath(r.slug) + productPath(r), image: r.image_id && picture(r.slug, r.image_id), shop: r.shop, shopHref: shopPath(r.slug), category: r.category, kind: r.kind, demo: r.demo,
+    href: shopPath(r.slug) + productPath(r), image: r.image_id && picture(r.slug, r.image_id), shop: r.shop, shopHref: shopPath(r.slug), category: r.category, kind: r.kind, demo: r.demo, store: r.store_id, stock: r.stock, choose: r.choose,
   };
 };
 // The database shows this role only open shops, products on sale, and places on the market that are approved and paid for.
 // A product is filed by its own kind, so a shop that sells bags and lamps has goods in two departments.
 const goods = sql`select p.id, p.name, p.section, p.description, p.tags, p.currency, p.stock, p.image_id, p.was_price_minor as was, p.created_at,
-    coalesce(v.low, p.price_minor) as low, coalesce(v.high, p.price_minor) as high,
+    coalesce(v.low, p.price_minor) as low, coalesce(v.high, p.price_minor) as high, v.low is not null as choose,
     s.id as store_id, s.name as shop, s.demo, d.slug, c.key as category_key, c.name as category, k.key as kind_key, k.name as kind, n.currency_decimals as decimals, n.locale,
     p.words || setweight(to_tsvector('english', s.name || ' ' || c.name || ' ' || coalesce(k.name, '')), 'B') as words
   from products p join stores s on s.id = p.store_id join market_listings m on m.store_id = s.id join store_domains d on d.store_id = s.id and d.is_primary

@@ -3,7 +3,7 @@ import { asStore } from "@/db/client";
 import { kinds } from "@/db/schema";
 import { listProducts, readStore, requireStore } from "@/modules/stores/service";
 import { listPhotos } from "@/modules/stores/photos";
-import { isTemplate } from "@/modules/storefront/catalogue";
+import { findDesign } from "@/modules/storefront/designs";
 import { samplesFor } from "@/modules/storefront/samples";
 import { inSections, readView, type Query } from "@/modules/storefront/service";
 import { Storefront } from "@/modules/storefront/storefront";
@@ -31,12 +31,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ...(color && /^#[0-9a-f]{6}$/i.test(color) ? { color: color.toUpperCase() } : {}),
     ...(cover === undefined ? {} : { coverId: /^[0-9a-f-]{36}$/.test(cover) ? cover : null }),
   };
-  const template = draft("template", 20) ?? store.template;
+  const wanted = draft("template", 30);
+  const design = (await asStore(id, async (tx) => (wanted && (await findDesign(tx, wanted))) || findDesign(tx, store.template)))!;
   return (
     <>
       <Live />
       {(!own.length || query.draft !== "1") && <p className="bg-sun px-5 py-2 text-center text-[15px] font-medium text-ink">{own.length ? "Preview. Only your team can see this page." : "These are sample goods, and only your team can see them. Yours take their place as you add them."}</p>}
-      <Storefront category={store.category} shop={{ id: `preview-${id}`, name: store.name || "Your shop", template: isTemplate(template) ? template : store.template, profile: shown, country, products }} media={`/stores/${id}/media/`} base={`/stores/${id}/preview`} view={view} />
+      <Storefront category={store.category} shop={{ id: `preview-${id}`, name: store.name || "Your shop", layout: design.layout, style: design.style, profile: shown, country, products }} media={`/stores/${id}/media/`} base={`/stores/${id}/preview`} view={view} />
     </>
   );
 }

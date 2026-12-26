@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import market from "./previews/market.webp";
 import aisle from "./previews/aisle.webp";
 import atelier from "./previews/atelier.webp";
 import counter from "./previews/counter.webp";
@@ -14,7 +15,7 @@ import remedy from "./previews/remedy.webp";
 import locket from "./previews/locket.webp";
 import depot from "./previews/depot.webp";
 import parlour from "./previews/parlour.webp";
-import type { TemplateKey } from "./catalogue";
+import type { LayoutKey } from "./catalogue";
 
 /** Pictures of the real designs, filled with sample goods. */
-export const previews: Record<TemplateKey, StaticImageData> = { glow, lounge, gallery, atelier, counter, aisle, runway, grill, oven, harvest, signal, remedy, locket, depot, parlour };
+export const previews: Record<LayoutKey, StaticImageData> = { market, glow, lounge, gallery, atelier, counter, aisle, runway, grill, oven, harvest, signal, remedy, locket, depot, parlour };

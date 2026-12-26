@@ -62,7 +62,7 @@ export function Parlour(props: Props) {
                 <h2 className="break-words text-3xl">{p.name}</h2>
                 {p.description && <p className="mt-3 line-clamp-4 text-(--muted)">{p.description}</p>}
                 <Price shop={shop} p={p} className="mt-3 text-lg font-medium" />
-                {p.stock !== 0 && <Add p={p} base={base} className="mt-6 inline-flex min-h-12 items-center border border-(--ink) px-6 font-medium hover:bg-(--ink) hover:text-(--page)">Add to bag</Add>}
+                {p.stock !== 0 && <Add p={p} base={base} className="mt-6 inline-flex min-h-12 items-center border border-(--ink) px-6 font-medium hover:bg-(--ink) hover:text-(--page)">Add to cart</Add>}
               </div>
             </article>
           ))}

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { env } from "@/lib/env";
 import "./globals.css";
 
 // Every page depends on its host and carries a per-request script nonce.
@@ -9,7 +10,7 @@ export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-home={env.baseDomain.replace(/:\d+$/, "")}>
       <body>{children}</body>
     </html>
   );

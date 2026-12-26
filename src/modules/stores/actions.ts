@@ -8,7 +8,7 @@ import { assets, productPhotos, products, storeProfiles, stores } from "@/db/sch
 import { requirePerson } from "@/modules/accounts/session";
 import { askForPlace, readListing } from "@/modules/marketplace/listing";
 import { dropUnused, ImageProblem, prepareImage, readImage, saveImage } from "@/modules/media/images";
-import { isTemplate } from "@/modules/storefront/catalogue";
+import { listDesigns } from "@/modules/storefront/designs";
 import { attempt, fieldErrors, photo, text, values, type FormState } from "./form-state";
 import { listKinds } from "./kinds";
 import { readProductForm, writeProduct } from "./products";
@@ -96,15 +96,23 @@ export async function saveAddress(storeId: string, _: FormState, form: FormData)
   return state.error ? state : next(storeId, 4);
 }
 
+/** A shop may take any published design, or keep the one it has. */
+async function offered(tx: Tx, template: string) {
+  const { store } = await service.readStore(tx);
+  return (await listDesigns(tx, store.template)).some((d) => d.key === template);
+}
+
 export async function saveTemplate(storeId: string, _: FormState, form: FormData): Promise<FormState> {
   const { person } = await service.requireStore(storeId, "store.edit");
   const template = String(form.get("template"));
-  if (!isTemplate(template)) return { error: "Choose a design." };
-  await asStore(storeId, async (tx) => {
+  const chosen = await asStore(storeId, async (tx) => {
+    if (!(await offered(tx, template))) return false;
     await tx.update(stores).set({ template }).where(eq(stores.id, storeId));
     await advance(tx, storeId, 5);
     await service.record(tx, storeId, person.id, "template.set", { template });
+    return true;
   });
+  if (!chosen) return { error: "Choose a design." };
   return next(storeId, 5);
 }
 
@@ -242,7 +250,7 @@ export async function applyScene(storeId: string, productId: string, photoId: st
 }
 
 const design = z.object({
-  template: z.string().refine(isTemplate, "Choose a design."),
+  template: z.string().max(30),
   color: look.shape.color,
   headline: look.shape.headline,
   description: business.shape.description,
@@ -262,6 +270,7 @@ export async function saveDesign(storeId: string, _: FormState, form: FormData):
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values: values(form) };
   const { template, ...profile } = parsed.data;
   const state = await attempt(form, () => asStore(storeId, async (tx) => {
+    if (!(await offered(tx, template))) throw new service.StoreProblem("That design is no longer in the vault. Choose another.");
     if (profile.coverId) {
       const [cover] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, profile.coverId), eq(assets.kind, "cover")));
       if (!cover) throw new service.StoreProblem("That cover photo is no longer there. Upload it again.");

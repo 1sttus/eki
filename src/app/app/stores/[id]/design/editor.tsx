@@ -6,13 +6,13 @@ import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
 import { saveDesign, uploadCover } from "@/modules/stores/actions";
 import { Captions } from "@/modules/storefront/caption-picker";
 import { captionsFor } from "@/modules/storefront/captions";
-import { templatesFor } from "@/modules/storefront/catalogue";
-import { previews } from "@/modules/storefront/previews";
+import { suits, type Design } from "@/modules/storefront/catalogue";
+import { New, Shot, Vault, type Trade } from "@/modules/storefront/vault";
 
 type Draft = Record<"template" | "color" | "headline" | "description" | "announcement" | "delivery" | "returns" | "instagram" | "coverId", string>;
 const swatches = ["#2336FF", "#0B7043", "#C2185B", "#FF5A1F", "#FFC22E", "#FFC2D4", "#6A3FD1", "#8A6A4A", "#1F1F1F"];
 
-export function Editor({ storeId, category, saved, live }: { storeId: string; category: string; saved: Draft; live: string | null }) {
+export function Editor({ storeId, category, designs, trades, vault, saved, live }: { storeId: string; category: string; designs: Design[]; trades: Trade[]; vault: boolean; saved: Draft; live: string | null }) {
   const [draft, setDraft] = useState(saved);
   const [kept, setKept] = useState(saved);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -20,6 +20,7 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
   const [saving, startSave] = useTransition();
   const [uploading, startUpload] = useTransition();
   const [showing, setShowing] = useState<"edit" | "shop">("edit");
+  const [looking, setLooking] = useState(vault);
   const [phone, setPhone] = useState(true);
   const frame = useRef<HTMLIFrameElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -69,6 +70,11 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
     } catch { setNote({ tone: "bad", text: "The upload did not finish. Check your connection and try again." }); }
   });
 
+  const miniature = (key: string) => `/stores/${storeId}/preview?${new URLSearchParams({ draft: "1", template: key })}`;
+  // The one in hand, then the best few for this kind of shop. The rest are in the vault.
+  const inHand = designs.find((d) => d.key === draft.template);
+  const short = [...new Set([designs.find((d) => d.key === kept.template), ...designs])].filter((d) => d !== undefined).slice(0, 6);
+  const few = inHand && !short.includes(inHand) ? [inHand, ...short.slice(0, 5)] : short;
   const tab = "min-h-11 flex-1 px-5 font-display font-medium aria-pressed:bg-ink aria-pressed:text-white";
   return (
     <div className="flex h-dvh flex-col">
@@ -85,12 +91,13 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
         <div className={`min-h-0 space-y-9 overflow-y-auto px-4 py-6 md:px-5 ${showing === "shop" ? "max-lg:hidden" : ""}`}>
           <fieldset>
             <legend className="mb-3 font-display text-xl font-semibold">Design</legend>
+            <button type="button" className="btn-dark mb-4 w-full" onClick={() => setLooking(true)}>Open the design vault</button>
             <div className="grid grid-cols-3 gap-3">
-              {templatesFor(category).map((t) => (
+              {few.map((t) => (
                 <label key={t.key} className="cursor-pointer font-medium leading-tight">
                   <input type="radio" name="template" value={t.key} checked={draft.template === t.key} onChange={() => set("template", t.key)} className="peer sr-only" />
-                  <img src={previews[t.key].src} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover object-top outline-offset-2 peer-checked:outline-3 peer-checked:outline-market-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
-                  {t.name}{t.trade === category && <span className="block text-[15px] font-normal text-market-deep">For your trade</span>}
+                  <Shot design={t} live={miniature(t.key)} className="mb-1.5 outline-offset-2 peer-checked:outline-3 peer-checked:outline-market-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
+                  <span className="flex flex-wrap items-center gap-1.5">{t.name}{t.fresh && <New />}</span>{suits(t, category) && <span className="block text-[15px] font-normal text-market-deep">For your trade</span>}
                 </label>
               ))}
             </div>
@@ -135,6 +142,8 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
           <iframe ref={frame} src={`/stores/${storeId}/preview?draft=1`} title="Your shop" className={`min-h-0 w-full flex-1 bg-white ${phone ? "lg:mx-auto lg:mb-5 lg:max-w-[390px]" : ""}`} />
         </div>
       </div>
+      <Vault designs={designs} trades={trades} category={category} chosen={draft.template} saved={kept.template} live={miniature} open={looking} close={() => setLooking(false)}
+        choose={(key) => { set("template", key); setLooking(false); setShowing("shop"); }} />
       <div className="flex gap-1 border-t-2 border-line p-2 lg:hidden">
         <button type="button" className={tab} aria-pressed={showing === "edit"} onClick={() => setShowing("edit")}>Edit</button>
         <button type="button" className={tab} aria-pressed={showing === "shop"} onClick={() => setShowing("shop")}>See my shop</button>

@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { saveBag } from "@/lib/use-bags";
 import { changeMind, payNow, sendRider, sentMoney } from "@/modules/orders/actions";
 
 /** Looks again every few seconds while a payment is being confirmed. */
@@ -18,7 +19,7 @@ export function Watch() {
 export function EmptyBag({ storeId }: { storeId: string }) {
   useEffect(() => {
     if (window.location.hash !== "#placed") return;
-    try { localStorage.removeItem(`bag:${storeId}`); } catch { /* Private browsing. */ }
+    saveBag(storeId, {});
     history.replaceState(history.state, "", window.location.pathname);
   }, [storeId]);
   return null;

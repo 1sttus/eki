@@ -8,6 +8,7 @@
 
 | Design | Idea | Faces |
 | --- | --- | --- |
+| Market (every new shop) | The èki homepage in the shop's own colour: search, sections, big picture, price cuts, everything | Plus Jakarta Sans |
 | Glow | One photo fills the stage, products float over it | Archivo, widened |
 | Lounge | The name and the colour at full size, cards over the edge | Gabarito, Lexend |
 | Gallery | Black, the first three pieces numbered and full screen | Libre Caslon Condensed, Familjen Grotesk |
@@ -24,7 +25,13 @@
 | Locket (crafts) | One panel with a round window, pieces in arches | Source Serif 4, Instrument Sans |
 | Depot (general) | Goods scattered round the caption, a list of departments | Host Grotesk |
 
-The eight for one trade are adapted from free MIT templates, credited in [third-party.md](third-party.md). `catalogue.ts` says which trade each is for, and `categories.suggested_template` must agree with it. A test checks that.
+The eight for one trade are adapted from free MIT templates, credited in [third-party.md](third-party.md). 
+
+**The design vault.** The table above is the *layouts*, which are code. What a seller chooses is a *design*: a row in `designs` that names a layout and may give it its own letters, corners and page colour, with a name, a sentence about it and the kinds of shop it was made for. Administrators add, change, publish and withdraw designs at `admin.eki.space/designs`, with no release. A layout nobody has drawn yet still has to be written in code first. A shop keeps a design that was withdrawn, and changing a design changes every shop that wears it. Sellers open the vault from "Design your shop", try a design on their own goods, and save when they like it.
+
+**The cart.** One word everywhere: cart. The number on it counts things from every shop. It shows only when there is something to count, and pops when it changes. Products that need no size or colour can be added from any card with one tap.
+
+**Figma.** The colours, letter styles, spacing and main parts are in the Figma file "èki design system and screens". The code is the source: change `globals.css` first, then the file.
 
 **Captions.** Every shop opens with one. `captions.ts` holds three for each trade, and the first stands in until the seller writes their own.
 

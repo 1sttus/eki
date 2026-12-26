@@ -140,3 +140,15 @@ Brought forward before subscriptions.
 **Not built**
 - Paying the subscription online, which needs Paystack. Until then an administrator records how it was paid
 - A price for the subscription, which the owner of èki has to set
+
+## Shop design, the vault and the cart (asked for after the market)
+
+**Works and tested**
+- The Market design, laid out like èki's front page in the shop's own colour. Every new shop opens in it, and every existing shop was moved to it. The audit log holds what each had before (`design.moved`)
+- The design vault: administrators add designs from the sixteen layouts with their own letters, corners and page colour, and publish or withdraw them. Sellers look through them by kind of shop and try one before saving
+- Someone with no shop lands on the market after signing in, with "Account" in the bar
+- A cart number on the market that counts every shop, one-tap adding from product cards, and a cart page grouped by shop with a checkout for each
+
+**Not built**
+- One payment for several shops at once, which needs Paystack and comes after single-shop payment works live
+- New layouts from the vault screen. A new layout is still written in code

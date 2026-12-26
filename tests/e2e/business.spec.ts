@@ -74,7 +74,19 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await buyer.getByRole("radio", { name: "Large" }).check();
   await buyer.getByRole("radio", { name: "Red" }).check();
   await expect(buyer.getByText("₦12,000").first()).toBeVisible();
-  await buyer.getByRole("button", { name: /^Add to bag/ }).click();
+  await buyer.getByRole("button", { name: /^Add to cart/ }).click();
+  await expect(buyer.getByRole("link", { name: "Check out" })).toBeVisible();
+  // The market counts it too, adds a second thing with one tap, and keeps both on its cart page.
+  await buyer.goto(url(null, "/find?q=plain+cap&sort=new"));
+  await expect(buyer.getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
+  await buyer.locator("main article", { has: buyer.locator(`a[href*="nkem-${id}"]`) }).getByRole("button", { name: "Add Plain cap to cart" }).click();
+  await buyer.getByRole("link", { name: "Cart, 2 items" }).click();
+  await expect(buyer.getByRole("heading", { name: "Your cart" })).toBeVisible();
+  await expect(buyer.getByText("Large, Red")).toBeVisible();
+  await expect(buyer.getByText("₦14,000")).toBeVisible();
+  await noSideways(buyer, "the cart");
+  await buyer.getByRole("button", { name: "Remove Plain cap" }).click();
+  await expect(buyer.getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
   await buyer.getByRole("link", { name: "Check out" }).click();
   // Ordering needs an èki account. The bag is still there after making one.
   await expect(buyer.getByRole("heading", { name: "Create your free account to order" })).toBeVisible();
@@ -108,8 +120,8 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   const link = buyer.url();
   // The bag is empty now, and the order is listed in the account.
   await buyer.goto(url(null, `/shop/nkem-${id}`));
-  await expect(buyer.getByRole("button", { name: "Bag, empty" }).or(buyer.getByRole("button", { name: /^Bag, 0/ })).or(buyer.getByRole("button", { name: "Bag", exact: true }))).toBeVisible();
-  await buyer.goto(url("app"));
+  await expect(buyer.getByRole("button", { name: "Cart, empty" }).or(buyer.getByRole("button", { name: /^Cart, 0/ })).or(buyer.getByRole("button", { name: "Cart", exact: true }))).toBeVisible();
+  await buyer.goto(url("app", "/account"));
   await buyer.getByRole("link", { name: "Nkem Wears" }).click();
   await expect(buyer).toHaveURL(link);
   expect((await buyer.goto(`${link}/receipt`))!.status(), "no receipt before the money").toBe(404);
@@ -248,7 +260,7 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
   };
   await buyer.goto(url(`kemi-${id}`, "/shop"));
   await press("Meat pie", "link");
-  await press(/^Add to bag/, "button");
+  await press(/^Add to cart/, "button");
   await press("Check out", "link");
   // The total comes slowly, as on a weak connection. Every control still has to be reachable.
   await buyer.route("**/buy/**", async (route) => { if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });

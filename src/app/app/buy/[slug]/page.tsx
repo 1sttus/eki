@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!options.open) redirect(shopUrl(shop.slug));
   const { chat, email } = reach(shop);
   return (
-    <Look color={shop.profile.color} template={shop.template}>
+    <Look color={shop.profile.color} layout={shop.layout} style={shop.style}>
       <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout: appUrl(`/buy/${shop.slug}`) }} items={bagItems(shop.products, `/buy/${shop.slug}/media/`)} start={bag}>
         {shop.demo && <DemoNote />}
         <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-5 md:px-6">

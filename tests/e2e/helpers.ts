@@ -83,6 +83,9 @@ export async function openShop(page: Page, o: { name: string; slug: string; cate
   await page.getByLabel("Your shop's address").fill(o.slug);
   await expect(page.getByText("This address is free.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
+  const more = page.getByText("See more from the design vault");
+  await expect(page.getByText("Market", { exact: true })).toBeVisible();
+  if (!(await page.getByText(o.template, { exact: true }).isVisible())) await more.click();
   await page.getByText(o.template, { exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await chooseLogo(page, { name: "logo.png", mimeType: "image/png", buffer: await photo("#0B7043") });

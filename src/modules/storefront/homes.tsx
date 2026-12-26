@@ -1,3 +1,5 @@
+import type { LayoutKey } from "./catalogue";
+import { MarketHome } from "./market";
 import type { JSX } from "react";
 import { Add, Block, Card, Flag, Grid, Shelf, Picture, Price, productPath, sectionsOf, src, wide, type Props } from "./parts";
 import { About, all, Cover, Empty, leads, Sections, Shelves } from "./shelves";
@@ -71,7 +73,7 @@ function Lounge(props: Props) {
               <h2 className="break-words text-4xl md:text-5xl">{star.name}</h2>
               <p className="mt-4 line-clamp-5 max-w-md whitespace-pre-line text-lg leading-snug text-(--muted)">{star.description}</p>
               <Price shop={shop} p={star} className="mt-5 font-display text-2xl font-bold" />
-              <div className="mt-6 flex flex-wrap gap-3">{star.stock !== 0 && <Add p={star} base={base} className="shop-btn">Add to bag</Add>}<a href={base + productPath(star)} className="shop-btn-quiet">See details</a></div>
+              <div className="mt-6 flex flex-wrap gap-3">{star.stock !== 0 && <Add p={star} base={base} className="shop-btn">Add to cart</Add>}<a href={base + productPath(star)} className="shop-btn-quiet">See details</a></div>
             </div>
           </div>
         </section>
@@ -102,7 +104,7 @@ function Gallery(props: Props) {
             <Price shop={shop} p={p} className="mt-3 text-lg" />
             {p.description && <p className="mt-4 line-clamp-4 max-w-md leading-snug text-white/80">{p.description}</p>}
             <div className="mt-auto flex items-center gap-6 pt-8 md:mt-0">
-              {p.stock !== 0 ? <Add p={p} base={base} className="shop-btn">Add to bag</Add> : <span>Sold out</span>}
+              {p.stock !== 0 ? <Add p={p} base={base} className="shop-btn">Add to cart</Add> : <span>Sold out</span>}
               <a href={base + productPath(p)} className="py-2 underline underline-offset-4">Details</a>
             </div>
           </div>
@@ -233,4 +235,4 @@ function Aisle(props: Props) {
   );
 }
 
-export const homes: Record<string, (props: Props) => JSX.Element> = { glow: Glow, lounge: Lounge, gallery: Gallery, atelier: Atelier, counter: Counter, aisle: Aisle, runway: Runway, oven: Oven, grill: Grill, harvest: Harvest, signal: Signal, remedy: Remedy, locket: Locket, depot: Depot, parlour: Parlour };
+export const homes: Record<LayoutKey, (props: Props) => JSX.Element> = { market: MarketHome, glow: Glow, lounge: Lounge, gallery: Gallery, atelier: Atelier, counter: Counter, aisle: Aisle, runway: Runway, oven: Oven, grill: Grill, harvest: Harvest, signal: Signal, remedy: Remedy, locket: Locket, depot: Depot, parlour: Parlour };

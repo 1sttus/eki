@@ -1,6 +1,7 @@
 import { Symbol } from "@/components/ui";
 import { addressParts, appUrl, marketUrl } from "@/lib/shop-url";
-import { templates } from "@/modules/storefront/catalogue";
+import { asPublic } from "@/db/client";
+import { listDesigns } from "@/modules/storefront/designs";
 import { previews } from "@/modules/storefront/previews";
 import { Market } from "../parts";
 import { NameYourShop } from "./name-your-shop";
@@ -9,7 +10,10 @@ export const metadata = { title: "Open a free shop on èki", description: "Get y
 
 const grounds = ["#e3f6ea", "#fff4d6", "#eef4f0", "#f4f7f5"];
 
-export default function Landing() {
+export default async function Landing() {
+  // Pictures show the layouts as they come, so a design with its own letters or colours is left for the vault.
+  const designs = (await asPublic((tx) => listDesigns(tx))).filter((d) => !Object.keys(d.style).length);
+  const front = designs.slice(0, 10), rest = designs.length - front.length;
   const signUp = appUrl("/sign-up");
   return (
     <Market>
@@ -19,20 +23,20 @@ export default function Landing() {
         <section id="designs" className="mx-auto max-w-7xl scroll-mt-4 px-2.5 pt-20 md:px-4 md:pt-28">
           <div className="px-2.5 md:flex md:items-end md:justify-between md:gap-12 md:px-4">
             <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">A design made for what you sell</h2>
-            <p className="mt-4 max-w-sm text-lg text-soft md:mt-0">Pick a design now and swap it any day. Your products stay where they are.</p>
+            <p className="mt-4 max-w-sm text-lg text-soft md:mt-0">Every shop opens looking like the èki market. Swap to another design from the vault any day. Your products stay where they are.</p>
           </div>
           <ul className="mt-9 grid grid-cols-2 gap-2.5 md:mt-12 md:gap-4 lg:grid-cols-5">
-            {templates.filter((t) => t.trade).map((look, i) => (
+            {front.map((look, i) => (
               <li key={look.key} className="flex flex-col overflow-hidden px-3.5 pt-5 md:px-5 md:pt-7" style={{ background: grounds[i % 4] }}>
                 <h3 className="text-2xl md:text-3xl">{look.name}</h3>
-                <p className="mb-5 mt-1.5 max-md:text-[15px] max-md:leading-snug">{look.text}</p>
+                <p className="mb-5 mt-1.5 max-md:text-[15px] max-md:leading-snug">{look.about}</p>
                 <div className="mt-auto aspect-[10/13] w-full overflow-hidden border-x-[5px] border-t-[5px] border-ink bg-ink">
-                  <img src={previews[look.key].src} width={previews[look.key].width} height={previews[look.key].height} alt={`A sample shop in the ${look.name} design`} loading="lazy" className="block h-auto w-full" />
+                  <img src={previews[look.layout].src} width={previews[look.layout].width} height={previews[look.layout].height} alt={`A sample shop in the ${look.name} design`} loading="lazy" className="block h-auto w-full" />
                 </div>
               </li>
             ))}
           </ul>
-          <p className="mt-4 px-2.5 text-soft md:px-4">These are sample shops with sample goods. Five more designs, {templates.filter((t) => !t.trade).map((t) => t.name).join(", ").replace(/, (?!.*, )/, " and ")}, suit any trade.</p>
+          <p className="mt-4 px-2.5 text-soft md:px-4">These are sample shops with sample goods.{rest > 0 && ` ${rest} more ${rest === 1 ? "is" : "are"} in the design vault, and èki keeps adding to it.`}</p>
         </section>
 
         <section id="how" className="mx-auto max-w-7xl scroll-mt-4 px-5 py-20 md:px-8 md:py-28">
