@@ -141,3 +141,6 @@ export const send = (host: string, path: string, method = "GET", headers: Record
     });
     request.on("error", reject).end(body);
   });
+
+export const settle = (page: Page, text: string) => expect(page.getByText(text).first()).toBeVisible();
+export const noSideways = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} scrolls sideways`).toBeLessThanOrEqual(0);

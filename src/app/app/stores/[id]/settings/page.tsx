@@ -8,7 +8,8 @@ import { asStore } from "@/db/client";
 import { deliveryAreas, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
 import { moneyIn } from "@/modules/orders/checkout";
-import { listBanks, type Bank } from "@/modules/payments/paystack";
+import type { Bank } from "@/modules/payments/gateway";
+import { gateway } from "@/modules/payments/gateways";
 import { addArea, removeArea, saveBank, saveHours, saveNotices, savePayOnDelivery, saveCustomerRider, savePickup, saveSearch, switchOnline } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
@@ -29,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const money = (minor: number) => moneyIn(country, minor, store.currency);
   const bank = can(role, "bank.edit");
   let banks: Bank[] = [];
-  if (bank && env.paystackKey) banks = await listBanks(store.currency).catch(() => []);
+  if (bank && env.paystackKey) banks = await gateway.banks(store.currency).catch(() => []);
   const base = `/stores/${id}`;
   const box = "h-5 w-5 shrink-0 accent-market-deep";
   return (

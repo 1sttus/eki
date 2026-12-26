@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { asStore, type Tx } from "@/db/client";
-import { orderEvents, orderLines, orders, payments, refunds } from "@/db/schema";
+import { orderEvents, orderLines, orders, payments, refundRequests, refunds } from "@/db/schema";
+import { gatewayFor } from "@/modules/payments/gateways";
 import { receiveMoney, totalRefunds } from "@/modules/payments/service";
 import { can, type Role } from "@/modules/stores/permissions";
 import { readStore, record, StoreProblem } from "@/modules/stores/service";
@@ -11,14 +12,16 @@ import { isOpen, needsManager, needsMoney, nextStep, statusName, type counterMet
 
 export const ORDERS_ON_A_PAGE = 30;
 export const filters = {
-  open: "To do", waiting: "Waiting for payment", completed: "Completed", stopped: "Cancelled", all: "All",
+  open: "To do", waiting: "Waiting for payment", completed: "Completed", stopped: "Cancelled", refunds: "Refund requests", all: "All",
 } as const;
 export type Filter = keyof typeof filters;
+const asked = sql<boolean>`exists (select 1 from refund_requests r where r.store_id = orders.store_id and r.order_id = orders.id and r.status = 'open')`;
 const inFilter: Record<Filter, SQL | undefined> = {
   open: inArray(orders.status, ["new", "accepted", "preparing", "ready", "sent"]),
   waiting: eq(orders.status, "waiting"),
   completed: eq(orders.status, "completed"),
   stopped: inArray(orders.status, ["cancelled", "expired"]),
+  refunds: asked,
   all: undefined,
 };
 
@@ -30,7 +33,7 @@ export async function listOrders(tx: Tx, filter: Filter, q: string, page: number
     ? or(/^\d{1,9}$/.test(q) ? eq(orders.number, Number(q)) : undefined, ...(contacts ? [ilike(orders.name, like), ilike(orders.email, like), digits.length >= 4 ? sql`regexp_replace(${orders.phone}, '\\D', '', 'g') like ${`%${digits.replace(/^0/, "")}%`}` : undefined] : [])) ?? sql`false`
     : undefined;
   const where = and(inFilter[filter], found);
-  const rows = await tx.select().from(orders).where(where).orderBy(desc(orders.placedAt), desc(orders.number)).limit(ORDERS_ON_A_PAGE).offset((page - 1) * ORDERS_ON_A_PAGE);
+  const rows = await tx.select({ ...getTableColumns(orders), asked }).from(orders).where(where).orderBy(desc(orders.placedAt), desc(orders.number)).limit(ORDERS_ON_A_PAGE).offset((page - 1) * ORDERS_ON_A_PAGE);
   const [total] = await tx.select({ n: count() }).from(orders).where(where);
   return { rows, total: total!.n };
 }
@@ -48,6 +51,7 @@ export async function readOrder(tx: Tx, id: string) {
     events: await tx.select().from(orderEvents).where(eq(orderEvents.orderId, id)).orderBy(orderEvents.id),
     payments: await tx.select().from(payments).where(eq(payments.orderId, id)).orderBy(payments.createdAt),
     refunds: await tx.select().from(refunds).where(eq(refunds.orderId, id)).orderBy(refunds.createdAt),
+    requests: await tx.select().from(refundRequests).where(eq(refundRequests.orderId, id)).orderBy(refundRequests.askedAt),
     /** Some of its goods are still counted as gone. */
     goodsOut: (await goodsOut(tx, id)).length > 0,
   };
@@ -127,6 +131,7 @@ export const nameRider = (who: Actor, id: string, name: string, phone: string) =
     if (order.riderBy !== "shop" || !isOpen(order.status)) throw new StoreProblem("The rider for this order can no longer be changed.");
     await tx.update(orders).set({ riderName: name, riderPhone: phone }).where(eq(orders.id, id));
     await record(tx, who.storeId, who.personId, "order.rider", { order: order.number });
+    return order.key;
   });
 
 /** The shop has seen the money in its own bank or hand. */
@@ -157,12 +162,14 @@ export const stopOrder = (who: Actor, id: string, reason: string, restock: boole
     if (order.status !== "waiting" && !isOpen(order.status)) throw new StoreProblem("This order is already closed.");
     if (order.status === "waiting") throw new StoreProblem("The customer may be paying right now. If they do not, it closes by itself in 15 minutes.");
     if (needsManager(order) && !can(who.role, "refunds.make")) throw new StoreProblem("Ask an owner or administrator to cancel this one.");
-    await release(tx, order, "cancelled", reason, { restock, actorId: who.personId });
-    await record(tx, who.storeId, who.personId, "order.cancelled", { order: order.number, reason });
-    return { key: order.key, paid: order.payment === "paid" };
+    // Saying no to an order nobody has started on is not the same as calling one off.
+    const declined = order.status === "new";
+    await release(tx, order, "cancelled", reason, { restock, actorId: who.personId, declined });
+    await record(tx, who.storeId, who.personId, declined ? "order.declined" : "order.cancelled", { order: order.number, reason });
+    return { key: order.key, paid: order.payment === "paid", declined };
   });
 
-/** Writes a refund down. Paystack ones are sent afterwards; the others record money the shop has sent itself. `restock` puts back whatever is still out. */
+/** Writes a refund down. Online ones are sent afterwards; the others record money the shop has sent itself. `restock` puts back whatever is still out. */
 export const writeRefund = (who: Actor, id: string, amountMinor: number, reason: string, restock = false) =>
   asStore(who.storeId, async (tx) => {
     if (!can(who.role, "refunds.make")) throw new StoreProblem("Ask an owner or administrator to make refunds.");
@@ -170,13 +177,14 @@ export const writeRefund = (who: Actor, id: string, amountMinor: number, reason:
     const [payment] = await tx.select().from(payments).where(and(eq(payments.orderId, id), eq(payments.status, "paid"))).orderBy(payments.createdAt).limit(1);
     if (!payment || order.payment !== "paid") throw new StoreProblem("There is no payment to refund.");
     if (amountMinor <= 0 || amountMinor > order.totalMinor - order.refundedMinor) throw new StoreProblem("That is more than is left to refund.");
-    const online = payment.provider === "paystack";
+    const online = Boolean(gatewayFor(payment.provider));
     const refundId = crypto.randomUUID();
     await tx.insert(refunds).values({
-      id: refundId, storeId: who.storeId, orderId: id, paymentId: payment.id, provider: online ? "paystack" : "manual",
+      id: refundId, storeId: who.storeId, orderId: id, paymentId: payment.id, provider: online ? (payment.provider as "paystack") : "manual",
       reference: `refund-${refundId}`, amountMinor, reason, actorId: who.personId, status: online ? "pending" : "done",
     });
     await totalRefunds(tx, id);
+    await tx.update(refundRequests).set({ status: "refunded", decidedAt: sql`now()` as never, actorId: who.personId }).where(and(eq(refundRequests.orderId, id), eq(refundRequests.status, "open")));
     if (restock && !isOpen(order.status)) {
       const out = await goodsOut(tx, id);
       if (out.length) await returnStock(tx, who.storeId, id, out, who.personId);
@@ -186,3 +194,14 @@ export const writeRefund = (who: Actor, id: string, amountMinor: number, reason:
     return { key: order.key, refundId: online ? refundId : null };
   });
 
+/** Says no to a customer who asked for their money back. They see the answer. */
+export const declineRefund = (who: Actor, id: string, answer: string) =>
+  asStore(who.storeId, async (tx) => {
+    if (!can(who.role, "refunds.make")) throw new StoreProblem("Ask an owner or administrator to answer this.");
+    const order = await lock(tx, id);
+    const done = await tx.update(refundRequests).set({ status: "declined", answer, decidedAt: sql`now()` as never, actorId: who.personId }).where(and(eq(refundRequests.orderId, id), eq(refundRequests.status, "open")));
+    if (!done.rowCount) throw new StoreProblem("This request has already been answered. Refresh the page.");
+    await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: "refund_declined", actorId: who.personId, note: answer });
+    await record(tx, who.storeId, who.personId, "order.refund_declined", { order: order.number });
+    return order.key;
+  });

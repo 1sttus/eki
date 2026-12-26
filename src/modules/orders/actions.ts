@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { startPayment } from "@/modules/payments/service";
-import { cancelByCustomer, CheckoutProblem, claimTransfer, nameRider, shopOfOrder } from "./checkout";
+import { askRefund, cancelByCustomer, CheckoutProblem, claimTransfer, nameRider, shopOfOrder } from "./checkout";
 import { tell } from "./messages";
 
 const key = z.string().regex(/^[\w-]{32}$/);
@@ -36,6 +36,15 @@ export async function sendRider(value: string, name: string, phone: string): Pro
   if (!rider.success) return { error: "Enter the rider's name and phone number." };
   const storeId = await shopFor(value);
   if (!storeId || !(await nameRider(storeId, value, rider.data.name, rider.data.phone))) return { error: "This order can no longer be changed. Message the shop." };
+  revalidatePath("/", "layout");
+  return {};
+}
+export async function requestRefund(value: string, why: string): Promise<{ error?: string }> {
+  const reason = z.string().trim().min(5).max(500).safeParse(why);
+  if (!reason.success) return { error: "Tell the shop why, in 5 to 500 characters." };
+  const storeId = await shopFor(value);
+  if (!storeId || !(await askRefund(storeId, value, reason.data))) return { error: "You cannot ask for a refund here. Refresh the page, or message the shop." };
+  after(() => tell(storeId, value, "refund_asked"));
   revalidatePath("/", "layout");
   return {};
 }

@@ -4,13 +4,17 @@ process.env.TWO_STEP_SECRET ??= "t".repeat(64);
 import { createHmac } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { asStore } from "@/db/client";
-import { customers, deliveryAreas, discounts, notices, orders, payments, products, productVariants, refunds, stockMoves, stores, storeSettings } from "@/db/schema";
-import { cancelByCustomer, claimTransfer, expireOrder, placeOrder, PriceChanged, quoteOrder, withCode, type Placing } from "@/modules/orders/checkout";
-import { confirmMoney, moveOrder, stopOrder, writeRefund } from "@/modules/orders/manage";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { asAdmin, asCheckout, asStore } from "@/db/client";
+import { customers, deliveryAreas, discounts, mails, notices, orders, payments, products, productVariants, refundRequests, refunds, stockMoves, storeProfiles, stores, storeSettings } from "@/db/schema";
+import { deliverMail, forgetMail, tidyMail } from "@/modules/mail/outbox";
+import { listMyOrders } from "@/modules/orders/mine";
+import { tell, type Moment } from "@/modules/orders/messages";
+import { gateway, gatewayFor } from "@/modules/payments/gateways";
+import { askRefund, cancelByCustomer, claimTransfer, expireOrder, placeOrder, PriceChanged, quoteOrder, withCode, type Placing } from "@/modules/orders/checkout";
+import { confirmMoney, declineRefund, listOrders, moveOrder, nameRider, stopOrder, writeRefund } from "@/modules/orders/manage";
 import { isGenuine } from "@/modules/payments/paystack";
-import { checkRefunds, confirmPayment, saveMessage, sendRefund, startPayment } from "@/modules/payments/service";
+import { checkRefunds, closeOverdue, confirmPayment, saveMessage, sendRefund, startPayment } from "@/modules/payments/service";
 import { lowStock, readFigures, readPeriod } from "@/modules/stores/figures";
 import { addSheet, readProductSheet } from "@/modules/stores/import";
 import { setStock, writeProduct } from "@/modules/stores/products";
@@ -34,6 +38,7 @@ const stockOf = async (id: string) => (await asStore(shop, (tx) => tx.select({ s
 
 /** What the stand-in says about each payment and refund. */
 const bank = { payments: new Map<string, object>(), refunds: new Map<string, { status: string; amount: number }>(), sent: [] as string[], down: false };
+const post = { sent: [] as { once: string; to: string; subject: string; text: string }[], answer: 200 };
 beforeAll(async () => {
   owner = (await newPerson("seller")).id;
   buyer = (await newPerson("buyer")).id;
@@ -48,6 +53,12 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
     if (bank.down) throw new Error("no network");
     const url = new URL(input);
+    if (url.origin === "https://api.resend.com") {
+      if (post.answer !== 200) return new Response(JSON.stringify({ message: "Not today" }), { status: post.answer });
+      const { to, subject, text } = JSON.parse(String(init.body));
+      post.sent.push({ once: new Headers(init.headers).get("idempotency-key")!, to: to[0], subject, text });
+      return new Response(JSON.stringify({ id: `sent-${post.sent.length}` }));
+    }
     expect(url.origin).toBe("https://api.paystack.co");
     const body = init.body ? JSON.parse(String(init.body)) : {};
     const say = (data: unknown, status = 200) => new Response(JSON.stringify({ status: status === 200, message: status === 200 ? "ok" : "Transaction reference not found", data }), { status });
@@ -262,6 +273,184 @@ describe("Paystack's messages", () => {
     const once = Buffer.from(`{"id":"${tag}"}`);
     expect(await saveMessage(once, "charge.success", "eki-x")).toEqual(expect.any(Number));
     expect(await saveMessage(once, "charge.success", "eki-x")).toBeNull();
+  });
+});
+
+describe("the company behind a payment", () => {
+  test("is chosen by what the payment says, and money handed over has none", () => {
+    expect(gatewayFor("paystack")).toBe(gateway);
+    for (const none of ["cash", "transfer", "card", "manual", "constructor", "flutterwave"]) expect(gatewayFor(none)).toBeNull();
+  });
+  test("a payment page that is not the company's own is never opened", async () => {
+    const { key } = await order(await add(), { method: "paystack" });
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ status: true, message: "ok", data: { authorization_url: "https://paystack.com.example.net/pay" } })));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(startPayment(shop, key)).rejects.toThrow(/not working right now/);
+    spy.mockRestore();
+    log.mockRestore();
+  });
+});
+
+describe("saying no, and giving money back", () => {
+  test("turning down a new order is not the same as cancelling one", async () => {
+    const thing = await add();
+    const [fresh, begun] = [await order(thing), await order(thing)];
+    const a = await read(fresh.key), b = await read(begun.key);
+    await moveOrder(who(), b.id, "new");
+    expect((await stopOrder(who(), a.id, "We have none left", true)).declined).toBe(true);
+    expect((await stopOrder(who(), b.id, "The van broke down", true)).declined).toBe(false);
+    expect([await read(fresh.key), await read(begun.key)].map((o) => [o.status, o.declined])).toEqual([["cancelled", true], ["cancelled", false]]);
+    expect(await stockOf(thing)).toBe(5);
+    const mine = await listMyOrders(buyer);
+    expect(mine.find((o) => o.key === fresh.key)!.declined).toBe(true);
+    await expect(db.query("update orders set declined = true where key = $1", [(await order(thing)).key])).rejects.toThrow(/check constraint/);
+  });
+  const bought = async () => {
+    const { key } = await order(await add());
+    const { id } = await read(key);
+    await confirmMoney(who(), id);
+    return { key, id };
+  };
+  test("a customer asks once at a time, and only for money the shop has", async () => {
+    const unpaid = await order(await add());
+    expect(await askRefund(shop, unpaid.key, "Please refund")).toBe(false);
+    const { key, id } = await bought();
+    const tries = await Promise.all([1, 2, 3].map(() => askRefund(shop, key, "It is torn")));
+    expect(tries.filter(Boolean)).toHaveLength(1);
+    const { rows } = await asStore(shop, (tx) => listOrders(tx, "refunds", "", 1, true));
+    expect(rows.map((o) => o.id)).toContain(id);
+    expect((await listMyOrders(buyer)).find((o) => o.key === key)!.asked).toBe(true);
+    expect((await asStore(shop, (tx) => tx.select().from(notices).where(eq(notices.orderId, id)))).at(-1)!.text).toMatch(/asks for a refund/);
+  });
+  test("only an owner or administrator answers, once, and three requests are the most", async () => {
+    const { key, id } = await bought();
+    for (let i = 0; i < 3; i++) {
+      expect(await askRefund(shop, key, "It is torn")).toBe(true);
+      await expect(declineRefund({ ...who(), role: "order_manager" }, id, "No, sorry")).rejects.toThrow(/Ask an owner/);
+      expect(await declineRefund(who(), id, "It was sold as seen")).toBe(key);
+      await expect(declineRefund(who(), id, "Again")).rejects.toThrow(/already been answered/);
+    }
+    expect(await askRefund(shop, key, "Fourth time")).toBe(false);
+  });
+  test("making the refund answers the request, and a full one leaves nothing to ask for", async () => {
+    const { key, id } = await bought();
+    await askRefund(shop, key, "It is torn");
+    await writeRefund(who(), id, 200_000, "Half back");
+    expect((await asStore(shop, (tx) => tx.select().from(refundRequests).where(eq(refundRequests.orderId, id)))).map((r) => r.status)).toEqual(["refunded"]);
+    expect(await askRefund(shop, key, "The rest too")).toBe(true);
+    await writeRefund(who(), id, 300_000, "All back");
+    expect(await askRefund(shop, key, "More")).toBe(false);
+  });
+});
+
+describe("emails", () => {
+  const all = (orderId: string) => asCheckout("", "", (tx) => tx.select().from(mails).where(eq(mails.orderId, orderId)).orderBy(mails.createdAt, mails.subject));
+  const change = async (orderId: string, o: object) => { const [row] = await all(orderId); await asAdmin((tx) => tx.update(mails).set(o).where(eq(mails.id, row!.id))); };
+  const due = (orderId: string) => change(orderId, { nextAt: sql`now()` });
+  const quiet = async <T>(work: () => Promise<T>) => { const log = vi.spyOn(console, "error").mockImplementation(() => {}); try { return await work(); } finally { log.mockRestore(); } };
+  beforeAll(async () => {
+    await asStore(shop, (tx) => tx.update(storeProfiles).set({ email: `shop-${tag}@example.com` }));
+  });
+  beforeEach(() => { process.env.RESEND_API_KEY = "re_standin"; post.answer = 200; post.sent = []; });
+  afterEach(() => { delete process.env.RESEND_API_KEY; });
+
+  test("with email off, nothing is kept to go out later", async () => {
+    delete process.env.RESEND_API_KEY;
+    const { key } = await order(await add());
+    await tell(shop, key, "placed");
+    expect(await all((await read(key)).id)).toEqual([]);
+  });
+  test("the same news goes out once, however many times it is announced", async () => {
+    const { key } = await order(await add());
+    await Promise.all([1, 2, 3].map(() => tell(shop, key, "placed")));
+    expect(post.sent.map((m) => m.to).sort()).toEqual(["chidi@example.com", `shop-${tag}@example.com`]);
+    const rows = await all((await read(key)).id);
+    expect(rows.map((r) => r.status)).toEqual(["sent", "sent"]);
+    expect(rows.every((r) => r.linkUrl === null && r.lines.length === 0), "what was said is not kept").toBe(true);
+  });
+  test("one that fails is tried again later, under the same name, and never by two at once", async () => {
+    const { key } = await order(await add());
+    const { id } = await read(key);
+    post.answer = 503;
+    await quiet(() => tell(shop, key, "accepted"));
+    let [row] = await all(id);
+    expect(row).toMatchObject({ status: "waiting", tries: 1, problem: "503: Not today" });
+    expect(+row!.nextAt).toBeGreaterThan(Date.now() + 60_000);
+    post.answer = 200;
+    await deliverMail([row!.id]);
+    expect(post.sent, "not before its time").toEqual([]);
+    await due(id);
+    await Promise.all([1, 2, 3].map(() => deliverMail([row!.id])));
+    expect(post.sent.map((m) => m.once)).toEqual([row!.id]);
+    [row] = await all(id);
+    expect(row).toMatchObject({ status: "sent", tries: 2, problem: "" });
+  });
+  test("an address that is refused is not tried again, and a wrong key is", async () => {
+    const states = [];
+    for (const answer of [422, 401]) {
+      const { key } = await order(await add());
+      post.answer = answer;
+      await quiet(() => tell(shop, key, "accepted"));
+      states.push((await all((await read(key)).id))[0]!.status);
+    }
+    expect(states).toEqual(["failed", "waiting"]);
+  });
+  test("it gives up in the end, and old news is not sent late", async () => {
+    const [tired, old] = [await read((await order(await add())).key), await read((await order(await add())).key)];
+    post.answer = 503;
+    await quiet(() => Promise.all([tell(shop, tired.key, "accepted"), tell(shop, old.key, "accepted")]));
+    for (let i = 0; i < 7; i++) { await due(tired.id); await quiet(async () => deliverMail([(await all(tired.id))[0]!.id])); }
+    expect((await all(tired.id))[0]).toMatchObject({ status: "failed", tries: 8 });
+    await change(old.id, { createdAt: sql`now() - interval '4 days'` });
+    await tidyMail();
+    expect((await all(old.id))[0]!.status).toBe("failed");
+    await change(old.id, { createdAt: sql`now() - interval '31 days'` });
+    await tidyMail();
+    expect(await all(old.id)).toEqual([]);
+  });
+  test("every kind of news has words, or is left out on purpose", async () => {
+    const { key } = await order(await add(), { pickup: false, area: ikeja, address: "1 Allen Avenue", expectedMinor: 650_000 });
+    const { id } = await read(key);
+    await confirmMoney(who(), id);
+    for (const from of ["new", "accepted", "preparing"]) await moveOrder(who(), id, from);
+    await nameRider(who(), id, "Musa Bello", "0803 000 1111");
+    await tell(shop, key, "rider");
+    expect(post.sent, "the rider's name waits for the order to leave").toEqual([]);
+    await moveOrder(who(), id, "ready");
+    await askRefund(shop, key, "It is torn");
+    const to: Record<string, string[]> = {};
+    for (const moment of ["paid", "sent", "rider", "review", "completed", "refund_asked", "refund_declined", "refunded"] satisfies Moment[]) {
+      post.sent = [];
+      await tell(shop, key, moment);
+      to[moment] = post.sent.map((m) => (m.to.startsWith("shop-") ? "shop" : "customer")).sort();
+      for (const m of post.sent) expect(m.text).not.toMatch(/undefined|null|NaN/);
+      if (moment === "sent" || moment === "rider") expect(post.sent[0]!.text).toContain("Musa Bello");
+    }
+    expect(to).toEqual({ paid: ["customer"], sent: ["customer"], rider: ["customer"], review: ["customer", "shop"], completed: ["customer"], refund_asked: ["customer", "shop"], refund_declined: ["customer"], refunded: ["customer"] });
+  });
+  test("the customer hears when an unpaid order closes, and when their money came too late", async () => {
+    const id = await add({ stock: 1 });
+    const { key, reference } = await online(id);
+    await runOut(key);
+    await closeOverdue(shop);
+    expect(post.sent.map((m) => m.subject)).toEqual([expect.stringMatching(/has closed$/)]);
+    await order(id);
+    post.sent = [];
+    paid(reference);
+    await confirmPayment(reference);
+    expect(post.sent.map((m) => m.subject).sort()).toEqual([expect.stringMatching(/was paid after it closed$/), expect.stringMatching(/came late$/)]);
+  });
+  test("a shop that turned emails off sends none, and removing a customer removes theirs", async () => {
+    const { key } = await order(await add());
+    const { id } = await read(key);
+    await tell(shop, key, "accepted");
+    expect(await all(id)).toHaveLength(1);
+    await forgetMail([id]);
+    expect(await all(id)).toEqual([]);
+    await asStore(shop, (tx) => tx.update(storeSettings).set({ emailCustomers: false, emailOrders: false }));
+    await tell(shop, key, "placed");
+    expect(await all(id)).toEqual([]);
+    await asStore(shop, (tx) => tx.update(storeSettings).set({ emailCustomers: true, emailOrders: true }));
   });
 });
 

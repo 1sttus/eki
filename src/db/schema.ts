@@ -283,6 +283,7 @@ export const orders = pgTable("orders", {
   riderBy: text("rider_by").$type<"shop" | "customer">(),
   riderName: text("rider_name").notNull().default(""),
   riderPhone: text("rider_phone").notNull().default(""),
+  declined: boolean().notNull().default(false),
 });
 
 export const orderLines = pgTable("order_lines", {
@@ -354,11 +355,48 @@ export const refunds = pgTable("refunds", {
   createdAt: when("created_at").notNull().defaultNow(),
 });
 
+/** A customer asks for their money back, and the shop answers. */
+export const refundRequests = pgTable("refund_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  reason: text().notNull(),
+  status: text().$type<"open" | "refunded" | "declined">().notNull().default("open"),
+  answer: text().notNull().default(""),
+  askedAt: when("asked_at").notNull().defaultNow(),
+  decidedAt: when("decided_at"),
+  actorId: uuid("actor_id"),
+});
+
+export const mails = pgTable("mails", {
+  id: uuid().primaryKey().defaultRandom(),
+  storeId: uuid("store_id"),
+  orderId: uuid("order_id"),
+  once: text(),
+  toAddress: text("to_address").notNull(),
+  fromName: text("from_name").notNull().default(""),
+  replyTo: text("reply_to").notNull().default(""),
+  subject: text().notNull(),
+  lines: text().array().notNull(),
+  linkText: text("link_text"),
+  linkUrl: text("link_url"),
+  status: text().$type<"waiting" | "sent" | "failed">().notNull().default("waiting"),
+  tries: integer().notNull().default(0),
+  nextAt: when("next_at").notNull().defaultNow(),
+  problem: text().notNull().default(""),
+  providerId: text("provider_id"),
+  createdAt: when("created_at").notNull().defaultNow(),
+  sentAt: when("sent_at"),
+});
+
+export const chores = pgTable("chores", { name: text().primaryKey(), lastAt: when("last_at").notNull() });
+
 export const paymentMessages = pgTable("payment_messages", {
   id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   digest: text().notNull(),
   event: text().notNull(),
   reference: text().notNull(),
+  receivedAt: when("at").notNull().defaultNow(),
   handledAt: when("handled_at"),
 });
 

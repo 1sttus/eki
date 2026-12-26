@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, own, password, photo, send, shopAt, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
+import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, own, password, photo, send, shopAt, signIn, signInOnNewDevice, signUp, totp, unique, url, noSideways, settle } from "./helpers";
 
 /** Opens the vault and tries a design, as a person would. A tap that lands before the page is ready does nothing, so it tries again. */
 async function pickDesign(page: Page, name: string) {
@@ -163,6 +163,13 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await desk.getByRole("button", { name: "Reinstate shop" }).click();
   await expect(desk.getByText("Shop reinstated")).toBeVisible();
   expect((await visitor.goto(url(`new-${id}`)))!.status()).toBe(200);
+
+  // Payments and emails, both off here, and nothing pretends otherwise.
+  await desk.goto(url("admin", "/payments"));
+  await settle(desk, "Off. No key has been added, so shops cannot offer online payment.");
+  await settle(desk, "Off. No key has been added, so no order emails go out.");
+  await expect(desk.getByRole("button", { name: /test/i })).toHaveCount(0);
+  await noSideways(desk, "payments");
 
   // The vault: a new design is hidden until it is published, then sellers can wear it.
   await desk.goto(url("admin", "/designs"));

@@ -5,13 +5,13 @@ import type { Method, Status } from "./workflow";
 
 interface Row extends Record<string, unknown> {
   key: string; number: number; placed_at: Date | string; status: Status; payment: string; method: Method; pickup: boolean; total_minor: string; refunded_minor: string; currency: string;
-  store_name: string; slug: string | null; items: string | null; decimals: number; locale: string; timezone: string;
+  store_name: string; slug: string | null; items: string | null; decimals: number; locale: string; timezone: string; declined: boolean; asked: boolean;
 }
 /** What a signed-in person has ordered from any shop. The database function knows who is asking and shows only theirs. */
 export const listMyOrders = (personId: string) =>
   asPerson(personId, async (tx) =>
     (await tx.execute<Row>(sql`select o.*, n.currency_decimals as decimals, n.locale, n.timezone from my_orders() o join countries n on n.code = o.country order by o.placed_at desc`)).rows.map((r) => ({
-      key: r.key, number: r.number, status: r.status, payment: r.payment, method: r.method, pickup: r.pickup, totalMinor: Number(r.total_minor), refundedMinor: Number(r.refunded_minor),
+      key: r.key, number: r.number, status: r.status, payment: r.payment, method: r.method, pickup: r.pickup, declined: r.declined, asked: r.asked, totalMinor: Number(r.total_minor), refundedMinor: Number(r.refunded_minor),
       shop: r.store_name, slug: r.slug, items: r.items ?? "", total: formatMoney(Number(r.total_minor), r.currency, r.decimals, r.locale),
       placed: new Intl.DateTimeFormat(r.locale, { day: "numeric", month: "short", year: "numeric", timeZone: r.timezone }).format(new Date(r.placed_at)),
     })));

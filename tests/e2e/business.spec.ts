@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { address, confirmEmail, openShop, putOnMarket, send, shopAt, signUp, unique, url } from "./helpers";
+import { address, confirmEmail, openShop, putOnMarket, send, shopAt, signUp, unique, url, noSideways, settle } from "./helpers";
 
-const settle = (page: Page, text: string) => expect(page.getByText(text).first()).toBeVisible();
-const noSideways = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} scrolls sideways`).toBeLessThanOrEqual(0);
 
 test("a shop takes an order, is paid by transfer, delivers, refunds and shares the work", async ({ page, browser }) => {
   test.setTimeout(200_000);
@@ -160,6 +158,25 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await settle(page, "Partly refunded");
   await page.getByText("Refund this order").click();
   await expect(page.getByLabel("Put the goods back in stock"), "they are back").toHaveCount(0);
+  // The customer asks for the rest back. The shop says no, and says why.
+  await buyer.goto(link);
+  await buyer.getByRole("button", { name: "Ask for a refund" }).click();
+  await buyer.getByLabel("What went wrong?").fill("The sleeve is torn.");
+  await noSideways(buyer, "refund request");
+  await buyer.getByRole("button", { name: "Send request" }).click();
+  await settle(buyer, "will answer you here");
+  await expect(buyer.getByRole("button", { name: "Ask for a refund" })).toHaveCount(0);
+  await go(`/orders?show=refunds`);
+  await settle(page, "Asks for a refund");
+  await page.getByRole("link", { name: "1001" }).click();
+  await settle(page, "The sleeve is torn.");
+  await page.getByText("Refuse this refund").click();
+  await page.getByLabel("Your answer").fill("It left us whole.");
+  await noSideways(page, "refund answer");
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await settle(page, "Refund request refused");
+  await buyer.reload();
+  await settle(buyer, "It left us whole.");
   await go(`/orders`);
   await page.getByRole("link", { name: "Completed" }).click();
   await page.getByRole("link", { name: "1001" }).click();

@@ -5,15 +5,17 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { asStore } from "@/db/client";
-import { customers, deliveryAreas, discounts, notices, orders, storeProfiles, storeSettings, type Hours } from "@/db/schema";
+import { customers, deliveryAreas, discounts, notices, orders, refundRequests, storeProfiles, storeSettings, type Hours } from "@/db/schema";
 import { env } from "@/lib/env";
 import { urlFor } from "@/lib/hosts";
 import { parseMoney } from "@/lib/money";
 import { requirePerson } from "@/modules/accounts/session";
+import { forgetMail } from "@/modules/mail/outbox";
 import { sendMail } from "@/modules/mail/send";
 import * as manage from "@/modules/orders/manage";
 import { tell } from "@/modules/orders/messages";
-import * as paystack from "@/modules/payments/paystack";
+import { GatewayRefused, GatewaySilent } from "@/modules/payments/gateway";
+import { gateway } from "@/modules/payments/gateways";
 import { sendRefund } from "@/modules/payments/service";
 import { attempt, fieldErrors, text, values, type FormState } from "./form-state";
 import { addSheet, readProductSheet } from "./import";
@@ -61,7 +63,10 @@ export async function saveRider(storeId: string, orderId: string, _: FormState, 
   const v = values(form);
   const parsed = rider.safeParse(v);
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values: v };
-  return done(form, () => manage.nameRider(who, orderId, parsed.data.name, parsed.data.phone), "Saved. Your customer can see it.");
+  return done(form, async () => {
+    const key = await manage.nameRider(who, orderId, parsed.data.name, parsed.data.phone);
+    after(() => tell(storeId, key, "rider"));
+  }, "Saved. Your customer can see it.");
 }
 
 const sale = z.object({
@@ -90,7 +95,7 @@ async function refundNow(who: Awaited<ReturnType<typeof enter>>, orderId: string
   const problem = refundId ? await sendRefund(who.storeId, refundId) : null;
   if (problem) return { error: problem };
   after(() => tell(who.storeId, key, "refunded"));
-  return { ok: refundId ? "Refund sent to Paystack. It can take a few days to reach the customer." : "Refund recorded" };
+  return { ok: refundId ? `Refund sent to ${gateway.label}. It can take a few days to reach the customer.` : "Refund recorded" };
 }
 const readRefund = async (storeId: string, form: FormData) => {
   const { country } = await asStore(storeId, service.readStore);
@@ -110,10 +115,19 @@ export async function stopOrder(storeId: string, orderId: string, _: FormState, 
   const amount = typed ? await readRefund(storeId, form) : 0;
   if (amount === null) return { fields: { amount: "Enter an amount in numbers, or 0." }, values: values(form) };
   return done(form, async () => {
-    const { key, paid } = await manage.stopOrder(who, orderId, reason, form.get("restock") === "on");
-    after(() => tell(storeId, key, "cancelled"));
+    const { key, paid, declined } = await manage.stopOrder(who, orderId, reason, form.get("restock") === "on");
+    after(() => tell(storeId, key, declined ? "declined" : "cancelled"));
     if (paid && amount) return refundNow(who, orderId, amount, reason);
   }, "Order cancelled");
+}
+export async function declineRefund(storeId: string, orderId: string, _: FormState, form: FormData): Promise<FormState> {
+  const who = await enter(storeId, "refunds.make");
+  const answer = String(form.get("answer") ?? "").trim();
+  if (answer.length < 5 || answer.length > 300) return { fields: { answer: "Say why, in 5 to 300 characters. The customer sees this." }, values: values(form) };
+  return done(form, async () => {
+    const key = await manage.declineRefund(who, orderId, answer);
+    after(() => tell(storeId, key, "refund_declined"));
+  }, "Your answer is with the customer.");
 }
 
 // Stock
@@ -179,6 +193,7 @@ export async function saveCustomer(storeId: string, id: string, _: FormState, fo
 /** Takes someone's personal details off their record and closed orders. The amounts stay, because tax records need them. */
 export async function forgetCustomer(storeId: string, id: string, _: FormState, form: FormData): Promise<FormState> {
   const who = await enter(storeId, "store.edit");
+  let cleared: string[] = [];
   const state = await done(form, () => asStore(storeId, async (tx) => {
     const theirs = await tx.select({ id: orders.id, status: orders.status, number: orders.number }).from(orders).where(eq(orders.customerId, id)).for("update");
     if (theirs.some((o) => !["completed", "cancelled", "expired"].includes(o.status))) throw new service.StoreProblem("This customer has an order on the way. Finish or cancel it first.");
@@ -188,10 +203,15 @@ export async function forgetCustomer(storeId: string, id: string, _: FormState, 
       const ids = theirs.map((o) => o.id);
       await tx.update(orders).set({ name: "Details removed", phone: "", email: "", address: "", note: "" }).where(inArray(orders.id, ids));
       await tx.update(notices).set({ text: "Order from a customer whose details were removed" }).where(inArray(notices.orderId, ids));
+      await tx.update(refundRequests).set({ reason: "" }).where(inArray(refundRequests.orderId, ids));
+      cleared = ids;
     }
     await service.record(tx, storeId, who.personId, "customer.forgotten");
   }));
-  return state.error ? state : redirect(`/stores/${storeId}/customers?removed=1`);
+  if (state.error) return state;
+  // Emails are kept apart from the shop, which cannot reach them.
+  if (cleared.length) await forgetMail(cleared);
+  return redirect(`/stores/${storeId}/customers?removed=1`);
 }
 
 // Discounts
@@ -334,15 +354,15 @@ export async function connectPaystack(storeId: string, _: FormState & { found?: 
   if (!/^\d{6,20}$/.test(number)) return { fields: { number: "Enter the account number in digits." }, values: v };
   try {
     const { store, settings } = await asStore(storeId, async (tx) => ({ ...(await service.readStore(tx)), settings: (await tx.select().from(storeSettings))[0]! }));
-    const bank = (await paystack.listBanks(store.currency)).find((b) => b.code === v.bank);
+    const bank = (await gateway.banks(store.currency)).find((b) => b.code === v.bank);
     if (!bank) return { fields: { bank: "Choose your bank." }, values: v };
-    const name = await paystack.resolveAccount(number, bank.code);
+    const name = await gateway.accountName(number, bank.code);
     if (v.agreed !== name) return { found: name, values: v };
-    const code = await paystack.saveSubaccount(settings.paystackSubaccount, { name: store.name, bank: bank.code, number });
+    const code = await gateway.connect(settings.paystackSubaccount, { name: store.name, bank: bank.code, number });
     await saveSettings(storeId, who.personId, { paystackSubaccount: code, payoutBank: bank.name, payoutName: name, payoutLast4: number.slice(-4), payOnline: true }, "online payment account");
   } catch (error) {
-    if (error instanceof paystack.PaystackRefused) return { error: `Paystack could not accept that account: ${error.message}`, values: v };
-    if (error instanceof paystack.PaystackSilent) return { error: "Paystack is not answering. Try again in a few minutes.", values: v };
+    if (error instanceof GatewayRefused) return { error: `${gateway.label} could not accept that account: ${error.message}`, values: v };
+    if (error instanceof GatewaySilent) return { error: `${gateway.label} is not answering. Try again in a few minutes.`, values: v };
     throw error;
   }
   refresh();

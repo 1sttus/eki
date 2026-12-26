@@ -1,9 +1,10 @@
 import { createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { asCheckout, asPublic, type Tx } from "@/db/client";
-import { countries, deliveryAreas, designs, discounts, notices, orderEvents, orderLines, orders, payments, products, productVariants, refunds, storeDomains, storeProfiles, stores, storeSettings } from "@/db/schema";
+import { countries, deliveryAreas, designs, discounts, notices, orderEvents, orderLines, orders, payments, products, productVariants, refundRequests, refunds, storeDomains, storeProfiles, stores, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
 import { formatMoney } from "@/lib/money";
+import { PROVIDER } from "@/modules/payments/gateways";
 import { OutOfStock, returnStock, takeStock } from "./stock";
 import type { Method } from "./workflow";
 
@@ -176,7 +177,7 @@ export async function placeOrder(input: Placing): Promise<{ key: string; again: 
       }
       await tx.insert(orderEvents).values({ storeId: store.id, orderId: id, what: "placed" });
       const reference = online ? `eki-${id}` : null;
-      if (reference) await tx.insert(payments).values({ id: crypto.randomUUID(), storeId: store.id, orderId: id, provider: "paystack", reference, amountMinor: quote.totalMinor, currency: store.currency });
+      if (reference) await tx.insert(payments).values({ id: crypto.randomUUID(), storeId: store.id, orderId: id, provider: PROVIDER, reference, amountMinor: quote.totalMinor, currency: store.currency });
       else await tx.insert(notices).values({ storeId: store.id, kind: "order", text: `Order ${order!.number} from ${input.name}, ${moneyIn(country, quote.totalMinor, store.currency)}`, orderId: id });
       return { key, again: false, reference };
     }, input.buyerId);
@@ -206,21 +207,26 @@ export const orderForCustomer = (storeId: string, key: string) =>
       events: await tx.select({ id: orderEvents.id, at: orderEvents.at, what: orderEvents.what }).from(orderEvents).orderBy(asc(orderEvents.id)),
       payment: (await tx.select().from(payments).orderBy(desc(payments.createdAt)).limit(1))[0] ?? null,
       refunds: await tx.select({ amountMinor: refunds.amountMinor, status: refunds.status }).from(refunds),
+      requests: await tx.select().from(refundRequests).orderBy(desc(refundRequests.askedAt)),
     };
   });
 
 /** Puts an unpaid order's goods back on the shelf. Used when its time runs out, and when a customer changes their mind. */
-export async function release(tx: Tx, order: typeof orders.$inferSelect, status: "expired" | "cancelled", reason = "", { restock = true, actorId = null }: { restock?: boolean; actorId?: string | null } = {}) {
+export async function release(tx: Tx, order: typeof orders.$inferSelect, status: "expired" | "cancelled", reason = "", { restock = true, actorId = null, declined = false }: { restock?: boolean; actorId?: string | null; declined?: boolean } = {}) {
   if (order.holding && restock) await returnStock(tx, order.storeId, order.id, await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)), actorId);
   if (order.discountId) await tx.update(discounts).set({ uses: sql`greatest(${discounts.uses} - 1, 0)` }).where(eq(discounts.id, order.discountId));
-  await tx.update(orders).set({ status, holding: false, holdUntil: null, closedAt: sql`now()`, cancelReason: reason }).where(eq(orders.id, order.id));
-  await tx.insert(orderEvents).values({ storeId: order.storeId, orderId: order.id, what: status, note: reason, actorId });
+  await tx.update(orders).set({ status, holding: false, holdUntil: null, closedAt: sql`now()`, cancelReason: reason, ...(declined ? { declined } : {}) }).where(eq(orders.id, order.id));
+  await tx.insert(orderEvents).values({ storeId: order.storeId, orderId: order.id, what: declined ? "declined" : status, note: reason, actorId });
 }
 
 export const expireOrder = (storeId: string, key: string) =>
   asCheckout(storeId, key, async (tx) => {
     const [order] = await tx.select().from(orders).for("update");
-    if (order?.holdUntil && +order.holdUntil < Date.now() && order.payment === "unpaid" && ["waiting", "new", "accepted"].includes(order.status)) await release(tx, order, "expired");
+    if (order?.holdUntil && +order.holdUntil < Date.now() && order.payment === "unpaid" && ["waiting", "new", "accepted"].includes(order.status)) {
+      await release(tx, order, "expired");
+      return true;
+    }
+    return false;
   });
 
 export const cancelByCustomer = (storeId: string, key: string) =>
@@ -250,5 +256,20 @@ export const claimTransfer = (storeId: string, key: string) =>
     await tx.update(orders).set({ payment: "claimed", holdUntil: null }).where(eq(orders.id, order.id));
     await tx.insert(orderEvents).values({ storeId, orderId: order.id, what: "claimed" });
     await tx.insert(notices).values({ storeId, kind: "payment", text: `${order.name} says they have paid for order ${order.number}. Check your bank, then confirm it.`, orderId: order.id });
+    return true;
+  });
+
+const MOST_REQUESTS = 3;
+/** Whether the customer may ask for their money back. The shop decides, so this only stops asking twice or for nothing. */
+export const mayAskRefund = (o: typeof orders.$inferSelect, requests: { status: string }[]) =>
+  o.source === "online" && o.payment === "paid" && o.refundedMinor < o.totalMinor && requests.length < MOST_REQUESTS && !requests.some((r) => r.status === "open");
+
+export const askRefund = (storeId: string, key: string, reason: string) =>
+  asCheckout(storeId, key, async (tx) => {
+    const [order] = await tx.select().from(orders).for("update");
+    if (!order || !mayAskRefund(order, await tx.select({ status: refundRequests.status }).from(refundRequests))) return false;
+    await tx.insert(refundRequests).values({ storeId, orderId: order.id, reason });
+    await tx.insert(orderEvents).values({ storeId, orderId: order.id, what: "refund_asked" });
+    await tx.insert(notices).values({ storeId, kind: "problem", text: `${order.name} asks for a refund for order ${order.number}`, orderId: order.id });
     return true;
   });

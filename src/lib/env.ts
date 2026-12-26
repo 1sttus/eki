@@ -38,6 +38,12 @@ export const env = {
     if (key?.startsWith("sk_live_") && process.env.PAYSTACK_LIVE_CONFIRMED !== "yes") return null;
     return key;
   },
+  /** For administrators, who need to know why online payment is off. Says nothing of the key itself. */
+  get paystackState(): "off" | "test" | "live" | "unconfirmed" {
+    if (!process.env.PAYSTACK_SECRET_KEY) return "off";
+    if (!this.paystackKey) return "unconfirmed";
+    return this.paystackKey.startsWith("sk_live_") ? "live" : "test";
+  },
   get paystackWebhookSecret() {
     return process.env.PAYSTACK_WEBHOOK_SECRET || null;
   },

@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { shopBase, shopUrl } from "@/lib/shop-url";
-import { expireOrder, moneyIn, orderForCustomer, shopOfOrder } from "@/modules/orders/checkout";
+import { expireOrder, mayAskRefund, moneyIn, orderForCustomer, shopOfOrder } from "@/modules/orders/checkout";
+import { tell } from "@/modules/orders/messages";
 import { methodName, paymentName, statusName } from "@/modules/orders/workflow";
 import { confirmPayment } from "@/modules/payments/service";
 import { readStyle } from "@/modules/storefront/catalogue";
 import { layoutOf } from "@/modules/storefront/designs";
 import { DemoNote, Look } from "@/modules/storefront/storefront";
-import { CancelButton, EmptyBag, PayButton, RiderForm, SentButton, Watch } from "./buttons";
+import { CancelButton, EmptyBag, PayButton, RefundForm, RiderForm, SentButton, Watch } from "./buttons";
 
 export const metadata = { title: "Your order", robots: { index: false }, referrer: "no-referrer" as const };
 const load = async (key: string) => {
@@ -30,10 +32,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const late = found.order.holdUntil && +found.order.holdUntil < Date.now();
   // Coming back from Paystack proves nothing. Ask Paystack.
   if (found.payment?.status === "started" && (back || late)) await confirmPayment(found.payment.reference);
-  if (late) await expireOrder(found.storeId, key);
+  const { storeId } = found;
+  if (late && (await expireOrder(storeId, key))) after(() => tell(storeId, key, "expired"));
   if (back || late) found = (await load(key))!;
 
-  const { order: o, shop, lines, events, payment, refunds } = found;
+  const { order: o, shop, lines, events, payment, refunds, requests } = found;
+  const request = requests[0];
   const money = (minor: number) => moneyIn(shop.country, minor, o.currency);
   const when = (date: Date) => new Intl.DateTimeFormat(shop.country.locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: shop.country.timezone }).format(date);
   const tel = shop.profile.phone.replace(/[^\d+]/g, "");
@@ -41,11 +45,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const stopped = o.status === "cancelled" || o.status === "expired";
   const steps = o.pickup ? (["new", "accepted", "preparing", "ready", "completed"] as const) : (["new", "accepted", "preparing", "ready", "sent", "completed"] as const);
   const at = steps.findIndex((s) => s === o.status);
-  const names: Record<string, string> = { placed: "Order placed", paid: "Payment received", claimed: "You said the money is sent", unclaimed: "The shop has not found your payment yet", refunded: "Refund made" };
+  const names: Record<string, string> = { placed: "Order placed", paid: "Payment received", claimed: "You said the money is sent", unclaimed: "The shop has not found your payment yet", refunded: "Refund made", declined: "Order turned down", refund_asked: "You asked for a refund", refund_declined: "The shop answered your refund request" };
   const [title, lead]: [string, ReactNode] =
     o.status === "waiting" ? (back ? ["Checking your payment", "This can take a minute. This page updates by itself."] : ["Finish paying", o.holdUntil && <>Your goods are held until {when(o.holdUntil)}.</>])
     : o.status === "expired" ? (o.payment === "paid" ? ["Your payment came late", `The goods sold out before it arrived. ${shop.store.name} will refund you or agree something else with you.`] : ["This order ran out of time", "It was not paid in time, so the goods went back on sale. If money has left your account, message the shop with your order number."])
-    : o.status === "cancelled" ? ["This order is cancelled", o.cancelReason]
+    : o.status === "cancelled" ? [o.declined ? `${shop.store.name} could not take this order` : "This order is cancelled", o.cancelReason]
     : o.status === "completed" ? ["All done", `Thank you, ${o.name.split(" ")[0]}.`]
     : [o.status === "new" ? `Thank you, ${o.name.split(" ")[0]}` : statusName(o), o.status === "new" ? `${shop.store.name} has your order.` : ""];
   return (
@@ -60,6 +64,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {o.status === "waiting" && back && <Watch />}
         {o.status === "waiting" && payment?.status === "started" && <PayButton orderKey={key} label={`Pay ${money(o.totalMinor)}`} quiet={back} />}
         {payment?.status === "review" && <p role="alert" className="mt-5 rounded-[min(var(--card-r),0.8rem)] bg-(--tile) p-4 font-semibold">Your payment does not match this order. {shop.store.name} is checking it.</p>}
+
+        {request?.status === "open" && <p className="mt-5 rounded-[min(var(--card-r),0.8rem)] bg-(--tile) p-4 font-semibold">You asked for a refund on {when(request.askedAt)}. {shop.store.name} will answer you here.</p>}
+        {request?.status === "declined" && <div className="mt-5 rounded-[min(var(--card-r),0.8rem)] bg-(--tile) p-4"><p className="font-semibold">{shop.store.name} has not agreed to your refund.</p>{request.answer && <p className="mt-1">{request.answer}</p>}</div>}
 
         {o.method === "transfer" && !stopped && o.payment !== "paid" && (
           <section className="mt-7 rounded-(--card-r) bg-(--tile) p-5 md:p-6">
@@ -109,6 +116,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {chat && <a href={chat} rel="noreferrer" className="shop-btn-quiet">Message the shop</a>}
           {o.payment === "unpaid" && (o.status === "waiting" || o.status === "new") && !back && <CancelButton orderKey={key} />}
         </div>
+        {mayAskRefund(o, requests) && <RefundForm orderKey={key} shop={shop.store.name} />}
         <p className="mt-6 text-[15px] text-(--muted)">Keep this page&apos;s address to come back to your order. Anyone who has it can see these details.</p>
       </main>
     </Look>

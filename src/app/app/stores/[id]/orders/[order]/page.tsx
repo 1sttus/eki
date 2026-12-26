@@ -1,21 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Form, Input, Tick } from "@/components/form";
+import { Area, Form, Input, Tick } from "@/components/form";
 import { Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
 import { shopUrl } from "@/lib/shop-url";
 import { moneyIn } from "@/modules/orders/checkout";
 import { readOrder } from "@/modules/orders/manage";
 import { isOpen, methodName, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
-import { confirmMoney, moveOrder, notReceived, refundOrder, saveRider, stopOrder } from "@/modules/stores/business-actions";
+import { confirmMoney, declineRefund, moveOrder, notReceived, refundOrder, saveRider, stopOrder } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 import { listTeam } from "@/modules/stores/team";
 import { dateIn, Manage, Status } from "../../manage";
 
 export const metadata = { title: "Order" };
-const happened: Record<string, string> = { placed: "Order placed", sold: "Sold in person", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made" };
+const happened: Record<string, string> = { placed: "Order placed", sold: "Sold in person", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made", declined: "Order turned down", refund_asked: "Customer asked for a refund", refund_declined: "Refund request refused" };
 const refundName = { pending: "on its way", done: "done", failed: "failed", attention: "needs the customer's bank details, which Paystack will ask for" };
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="bg-sheet p-5"><h2 className="mb-3 text-xl">{title}</h2>{children}</section>;
 
@@ -24,7 +24,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
   const { role } = await requireStore(id, "store.view");
   const found = await asStore(id, async (tx) => ({ current: await readStore(tx), team: await listTeam(tx), read: await readOrder(tx, orderId) }));
   if (!found.read) notFound();
-  const { current: { store, country, slug }, team, read: { order: o, lines, events, payments, refunds, goodsOut } } = found;
+  const { current: { store, country, slug }, team, read: { order: o, lines, events, payments, refunds, requests, goodsOut } } = found;
+  const request = requests.find((r) => r.status === "open");
+  const isNew = o.status === "new";
   const money = (minor: number) => moneyIn(country, minor, o.currency);
   const edit = can(role, "orders.edit"), contacts = can(role, "orders.contacts"), manager = can(role, "refunds.make");
   const to = nextStep(o);
@@ -47,6 +49,15 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           {owesRefund(o) && <Notice tone="bad">This order is closed but the customer has paid. Refund {money(left)}{manager ? " below" : ". Ask an owner or administrator"}, or agree something else with them.</Notice>}
           {odd && <Notice tone="bad">A payment for this order needs checking: {odd.problem.toLowerCase()}. Reference {odd.reference}. Look it up in Paystack before you send anything.</Notice>}
           {o.status === "waiting" && <Notice tone="plain">The customer is on Paystack&apos;s page. Do not prepare this yet. It closes by itself if they do not pay.</Notice>}
+
+          {request && (
+            <section className="border-2 border-line p-5">
+              <h2 className="text-xl">{contacts ? o.name : "The customer"} asks for a refund</h2>
+              {request.reason && <p className="mt-2 whitespace-pre-line break-words">{request.reason}</p>}
+              <p className="mt-2 text-soft">{!manager ? "An owner or administrator answers this." : isOpen(o.status) ? "To refund, cancel the order below and choose the amount. To refuse, tell the customer why." : "To refund, use the form below. To refuse, tell the customer why."}</p>
+              {manager && <details className="mt-3"><summary className="link cursor-pointer">Refuse this refund</summary><div className="mt-4 max-w-md"><Form action={declineRefund.bind(null, id, o.id)} button="Send answer" busy="Sending" look="btn-quiet"><Area label="Your answer" name="answer" maxLength={300} hint="The customer sees this." /></Form></div></details>}
+            </section>
+          )}
 
           {edit && waitMoney && (
             <section className="border-2 border-line p-5">
@@ -80,10 +91,10 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
             <p className="mt-4 flex flex-wrap gap-x-5">{contacts && <><Link className="link" href={`/stores/${id}/orders/${o.id}/print`} target="_blank">Print invoice</Link>{o.payment === "paid" && <Link className="link" href={`/stores/${id}/orders/${o.id}/print?as=receipt`} target="_blank">Print receipt</Link>}</>}</p>
           </section>
           {o.note && <section><h2 className="mb-2 text-xl">Note from the customer</h2><p className="whitespace-pre-line break-words">{o.note}</p></section>}
-          {o.cancelReason && <section><h2 className="mb-2 text-xl">Why it was cancelled</h2><p>{o.cancelReason}{goodsOut && o.status === "cancelled" && " The goods were not put back in stock."}</p></section>}
+          {o.cancelReason && <section><h2 className="mb-2 text-xl">{o.declined ? "Why it was turned down" : "Why it was cancelled"}</h2><p>{o.cancelReason}{goodsOut && o.status === "cancelled" && " The goods were not put back in stock."}</p></section>}
 
           {manager && left > 0 && !isOpen(o.status) && (
-            <details className="border-t-2 border-line pt-5" open={owesRefund(o)}>
+            <details className="border-t-2 border-line pt-5" open={owesRefund(o) || Boolean(request)}>
               <summary className="link cursor-pointer">Refund this order</summary>
               <div className="mt-4 max-w-md">
                 <p className="mb-4">{paid?.provider === "paystack" ? "Paystack sends the money back the way it came. It can take a few days." : "Send the money yourself first, then record it here."}</p>
@@ -97,9 +108,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           )}
           {canStop && (
             <details className="border-t-2 border-line pt-5">
-              <summary className="link cursor-pointer">Cancel this order</summary>
+              <summary className="link cursor-pointer">{isNew ? "Turn down this order" : "Cancel this order"}</summary>
               <div className="mt-4 max-w-md">
-                <Form action={stopOrder.bind(null, id, o.id)} button="Cancel order" busy="Cancelling" look="btn-danger">
+                <Form action={stopOrder.bind(null, id, o.id)} button={isNew ? "Turn down order" : "Cancel order"} busy="Saving" look="btn-danger">
                   <Input label="Why?" name="reason" maxLength={300} hint="The customer sees this." />
                   {left > 0 && <Input label={`Refund now (${o.currency})`} name="amount" inputMode="decimal" initial={plain(left)} hint={paid?.provider === "paystack" ? `They paid ${money(left)}. Use 0 to refund later.` : `They paid ${money(left)}. Send it back yourself first, or use 0 and record it later.`} />}
                   <Tick name="restock" initial>Put the goods back in stock</Tick>

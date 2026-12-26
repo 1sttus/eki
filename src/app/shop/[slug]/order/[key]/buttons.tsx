@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { saveBag, useReady } from "@/lib/use-bags";
-import { changeMind, payNow, sendRider, sentMoney } from "@/modules/orders/actions";
+import { changeMind, payNow, requestRefund, sendRider, sentMoney } from "@/modules/orders/actions";
 
 /** Looks again every few seconds while a payment is being confirmed. */
 export function Watch() {
@@ -81,6 +81,26 @@ export function RiderForm({ orderKey, name, phone, ready }: { orderKey: string; 
       <div><label htmlFor="rider" className="mb-1.5 block font-medium">Rider&apos;s name</label><input id="rider" name="rider" defaultValue={name} required maxLength={80} autoComplete="off" className={box} /></div>
       <div><label htmlFor="rider-phone" className="mb-1.5 block font-medium">Rider&apos;s phone</label><input id="rider-phone" name="rider-phone" type="tel" defaultValue={phone} required maxLength={20} autoComplete="off" className={box} /></div>
       <button className="shop-btn" disabled={busy || !loaded}>{busy ? "Saving" : "Save rider"}</button>
+    </form>
+  );
+}
+
+/** The shop decides. This asks, and gives its reason. */
+export function RefundForm({ orderKey, shop }: { orderKey: string; shop: string }) {
+  const { busy, error, run } = useWork();
+  const [open, setOpen] = useState(false);
+  const loaded = useReady();
+  if (!open) return <button type="button" disabled={!loaded} onClick={() => setOpen(true)} className="mt-6 min-h-11 font-medium underline underline-offset-4">Ask for a refund</button>;
+  return (
+    <form className="mt-6 max-w-md space-y-4 rounded-(--card-r) bg-(--tile) p-5" onSubmit={(event) => {
+      event.preventDefault();
+      const why = String(new FormData(event.currentTarget).get("why"));
+      void run(async () => { const done = await requestRefund(orderKey, why); if (!done.error) setOpen(false); return done; });
+    }}>
+      <p>Your money is with {shop}, so they decide. They will answer you on this page.</p>
+      {error && <p role="alert" className="font-semibold">{error}</p>}
+      <div><label htmlFor="why" className="mb-1.5 block font-medium">What went wrong?</label><textarea id="why" name="why" rows={3} required minLength={5} maxLength={500} className="block w-full rounded-[min(var(--card-r),0.8rem)] border border-(--line) bg-transparent px-3.5 py-2.5" /></div>
+      <div className="flex flex-wrap gap-3"><button className="shop-btn" disabled={busy}>{busy ? "Sending" : "Send request"}</button><button type="button" onClick={() => setOpen(false)} className="shop-btn-quiet">Close</button></div>
     </form>
   );
 }

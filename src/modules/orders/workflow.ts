@@ -22,8 +22,8 @@ export const needsMoney = (to: Status, o: Pick<Order, "payment" | "method">) => 
 /** Money was received for an order that is not going ahead. */
 export const owesRefund = (o: Order) => o.payment === "paid" && (o.status === "cancelled" || o.status === "expired") && o.refundedMinor < o.totalMinor;
 
-export const statusName = (o: Pick<Order, "status" | "pickup">) =>
-  ({
+export const statusName = (o: Pick<Order, "status" | "pickup"> & { declined?: boolean }) =>
+  o.declined ? "Turned down" : ({
     waiting: "Waiting for payment", new: "New", accepted: "Accepted", preparing: "Being prepared", ready: o.pickup ? "Ready to collect" : "Ready to go",
     sent: "On its way", completed: "Completed", cancelled: "Cancelled", expired: "Not paid in time",
   })[o.status];

@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import { Submit } from "@/components/submit";
 import { Field, Notice } from "@/components/ui";
-import type { Bank } from "@/modules/payments/paystack";
+import type { Bank } from "@/modules/payments/gateway";
 import { connectPaystack } from "@/modules/stores/business-actions";
 
 export function PaystackForm({ storeId, banks }: { storeId: string; banks: Bank[] }) {

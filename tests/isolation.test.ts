@@ -3,8 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { asAdmin, asCheckout, asPerson, asPublic, asStore, asAuth, type Tx } from "@/db/client";
-import { assets, auditLog, customers, deliveryAreas, discounts, notices, orderEvents, orderLines, orders, payments, productPhotos, products, productVariants, refunds, stockMoves, storeInvites, storeSettings, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
-import { placeOrder } from "@/modules/orders/checkout";
+import { assets, auditLog, customers, deliveryAreas, discounts, notices, orderEvents, orderLines, orders, mails, payments, productPhotos, products, productVariants, refundRequests, refunds, stockMoves, storeInvites, storeSettings, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
+import { askRefund, placeOrder } from "@/modules/orders/checkout";
 import { confirmMoney, writeRefund } from "@/modules/orders/manage";
 import { invite } from "@/modules/stores/team";
 import { createStore, listMyStores, memberRole, setSlug, slugIsFree } from "@/modules/stores/service";
@@ -54,12 +54,13 @@ beforeAll(async () => {
   const who = { storeId: b.store, personId: b.person, role: "owner" as const };
   await confirmMoney(who, orderB.id);
   await writeRefund(who, orderB.id, 50, "test");
+  await askRefund(b.store, orderB.key, "A private reason");
   await invite(b.store, b.person, "new@example.com", "order_manager");
   await asStore(b.store, (tx) => tx.update(stores).set({ publishedAt: null }));
 });
 afterAll(() => owner.end());
 
-const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog, storeSettings, productVariants, customers, deliveryAreas, discounts, orders, orderLines, orderEvents, stockMoves, payments, refunds, notices, storeInvites };
+const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog, storeSettings, productVariants, customers, deliveryAreas, discounts, orders, orderLines, orderEvents, stockMoves, payments, refunds, refundRequests, notices, storeInvites };
 
 describe("one shop against another", () => {
   test.each(Object.entries(tenantTables))("reads only its own %s", async (_, table) => {
@@ -120,7 +121,30 @@ describe("orders and customers", () => {
     const { rows } = await owner.query(`select distinct table_name from information_schema.columns where table_schema = 'public' and column_name = 'store_id' and table_name in (select tablename from pg_tables where schemaname = 'public') order by 1`);
     const listed = Object.keys(tenantTables).map((n) => n.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
     // A shop may not read every column of its place on the market, so that table has its own test below.
-    expect(rows.map((r) => r.table_name).filter((n) => !listed.includes(n) && n !== "market_listings")).toEqual([]);
+    expect(rows.map((r) => r.table_name).filter((n) => !listed.includes(n) && n !== "market_listings" && n !== "mails")).toEqual([]);
+  });
+  test("no shop can read or write emails, and a refund request opens only with its own order's key", async () => {
+    const anyone: ((tx: Tx) => PromiseLike<unknown>)[] = [(tx: Tx) => tx.select({ id: mails.id }).from(mails), (tx: Tx) => tx.update(mails).set({ status: "waiting" }), (tx: Tx) => tx.delete(mails)];
+    for (const run of anyone) {
+      const work = async (tx: Tx) => run(tx);
+      await refused(asStore(a.store, work), /permission denied/);
+      await refused(asPublic(work), /permission denied/);
+      await refused(asPerson(a.person, work), /permission denied/);
+    }
+    // An administrator sees that an email is stuck, and never the link inside it, which would open the order.
+    await refused(asAdmin((tx) => tx.select({ url: mails.linkUrl }).from(mails)), /permission denied/);
+    await refused(asAdmin((tx) => tx.select().from(refundRequests)), /permission denied/);
+    await refused(asAdmin((tx) => tx.select({ key: orders.key }).from(orders)), /permission denied/);
+    await refused(asAdmin((tx) => tx.select({ name: orders.name }).from(orders)), /permission denied/);
+    const see = (store: string, key: string) => asCheckout(store, key, (tx) => tx.select().from(refundRequests));
+    expect(await see(b.store, orderB.key)).toHaveLength(1);
+    for (const [store, key] of [[b.store, ""], [b.store, "x".repeat(32)], [a.store, orderB.key]] as const) expect(await see(store, key)).toEqual([]);
+    await refused(asCheckout(b.store, "x".repeat(32), (tx) => tx.insert(refundRequests).values({ storeId: b.store, orderId: orderB.id, reason: "Not mine" })), /row-level security/);
+    await refused(asCheckout(b.store, orderB.key, (tx) => tx.insert(refundRequests).values({ storeId: b.store, orderId: orderB.id, reason: "Mine", status: "refunded" })), /row-level security/);
+    await refused(asCheckout(b.store, orderB.key, (tx) => tx.update(refundRequests).set({ status: "refunded" })), /permission denied/);
+    // A shop answers requests. It cannot make one up.
+    await refused(asStore(b.store, (tx) => tx.insert(refundRequests).values({ storeId: b.store, orderId: orderB.id, reason: "Made up" })), /permission denied/);
+    expect((await asStore(a.store, (tx) => tx.update(refundRequests).set({ status: "declined" }).where(eq(refundRequests.orderId, orderB.id)))).rowCount).toBe(0);
   });
   test("a customer's key opens that order and nothing else", async () => {
     const see = (store: string, key: string) => asCheckout(store, key, async (tx) => [(await tx.select().from(orders)).length, (await tx.select().from(orderLines)).length, (await tx.select().from(payments)).length]);
