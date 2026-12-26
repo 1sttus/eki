@@ -96,7 +96,7 @@ Brought forward before subscriptions.
 - "Your orders" across every shop
 - Receipts: the customer's own once an order is paid, and one for sales made in person, which take stock and count in the figures. Print, save as PDF or send by WhatsApp
 - Riders: the shop delivers and names its rider, or lets customers send their own and name them
-- Demo shops, marked on every page, card and receipt. They come after real shops and do not use up their owner's five
+- Six demo shops, one of them for services, marked on every page, card and receipt. They come after real shops and do not use up their owner's five
 
 - New buyers create an account as the first step of checking out, with signing in one tap away
 - The front page advertises a free shop with its own address, and carries the name typed there into sign-up

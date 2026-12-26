@@ -43,4 +43,4 @@ SOFTWARE.
 
 ## Photos
 
-Sample goods and demo shops use the Amazon Berkeley Objects dataset (CC BY 4.0). The credit is shown at `/credits`.
+Sample goods and demo shops use the Amazon Berkeley Objects dataset (CC BY 4.0). The credit is shown at `/credits`. The drawings `public/demo/work-*.webp`, used by the demo services shop, were made for èki.
