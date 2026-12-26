@@ -7,19 +7,19 @@ const local = () => /^localhost(:|$)/.test(env.baseDomain);
 export const marketUrl = (path = "/") => urlFor(env.baseDomain, local() ? null : "www", path);
 export const appUrl = (path = "/") => urlFor(env.baseDomain, "app", path);
 
-/**
- * A shop's address. Every shop opens at eki.space/shop/name. Its own subdomain works too once the domain has a
- * certificate for all subdomains, and SHOP_SUBDOMAINS=yes makes that the address EKI gives out.
- */
-export const shopUrl = (slug: string, path = "/") =>
-  env.shopSubdomains ? urlFor(env.baseDomain, slug, path) : marketUrl(`/shop/${slug}${path === "/" ? "" : path}`);
+/** Whether name.eki.space opens without a security warning. See SHOP_SUBDOMAINS in env.ts. */
+export const hasOwnAddress = (slug: string) => env.shopSubdomains === "all" || env.shopSubdomains.includes(slug);
 
-/** The address as people write it down, around the part the seller chooses. */
+/** The address EKI gives out for a shop: name.eki.space when that is safe to open, and eki.space/shop/name until then. */
+export const shopUrl = (slug: string, path = "/") =>
+  hasOwnAddress(slug) ? urlFor(env.baseDomain, slug, path) : marketUrl(`/shop/${slug}${path === "/" ? "" : path}`);
+
+/** The address a new shop will have, around the part the seller chooses. */
 export const addressParts = () => {
   const base = env.baseDomain.replace(/:\d+$/, "");
-  return env.shopSubdomains ? { before: "", after: `.${base}` } : { before: `${base}/shop/`, after: "" };
+  return env.shopSubdomains === "all" ? { before: "", after: `.${base}` } : { before: `${base}/shop/`, after: "" };
 };
-export const shopLabel = (slug: string) => { const { before, after } = addressParts(); return before + slug + after; };
+export const shopLabel = (slug: string) => shopUrl(slug).replace(/^https?:\/\/(www\.)?/, "").replace(/:\d+/, "").replace(/\/$/, "");
 
 /** What goes before a link on a shop page: "/shop/name" on the main address, nothing on the shop's own. Set by proxy.ts. */
 export const shopBase = async () => (await headers()).get("x-eki-base") ?? "";

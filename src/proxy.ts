@@ -2,6 +2,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { resolveHost, urlFor } from "@/lib/hosts";
+import { hasOwnAddress, shopUrl } from "@/lib/shop-url";
 
 // The host decides whether eki.space or www.eki.space is the main one. Both show the same pages, so neither choice can loop.
 const folders = { marketplace: "/site", www: "/site", app: "/app", admin: "/admin" } as const;
@@ -51,6 +52,9 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
   headers.set("x-nonce", nonce);
   // Shops open at eki.space/shop/name as well as at name.eki.space. The pages need to know which, to write their links.
   const shop = surface.kind === "marketplace" || surface.kind === "www" ? /^\/shop\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?=\/|$)/.exec(pathname) : null;
+  // A shop with its own address opens only there, because a bag is kept by one address. The marketplace still shows its pictures.
+  if (shop && hasOwnAddress(shop[1]!) && !pathname.startsWith(`${shop[0]}/media/`))
+    return NextResponse.redirect(shopUrl(shop[1]!, (pathname.slice(shop[0].length) || "/") + request.nextUrl.search), 307);
   headers.delete("x-eki-base");
   if (shop) headers.set("x-eki-base", shop[0]);
 

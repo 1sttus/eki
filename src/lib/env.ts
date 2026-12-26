@@ -9,9 +9,13 @@ export const env = {
   get baseDomain() {
     return (process.env.BASE_DOMAIN || "localhost:3000").toLowerCase();
   },
-  /** True once every shop's own subdomain opens, which needs a certificate for *.the domain. */
-  get shopSubdomains() {
-    return process.env.SHOP_SUBDOMAINS === "yes";
+  /**
+   * Shops whose own subdomain has a certificate: "yes" for all of them, or their names with commas between.
+   * Giving out an address without one would show visitors a security warning.
+   */
+  get shopSubdomains(): "all" | string[] {
+    const value = (process.env.SHOP_SUBDOMAINS ?? "").trim().toLowerCase();
+    return value === "yes" ? "all" : value.split(/[\s,]+/).filter(Boolean);
   },
   get databaseUrl() {
     return required("DATABASE_URL");

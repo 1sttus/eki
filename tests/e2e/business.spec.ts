@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { address, confirmEmail, openShop, send, signUp, unique, url } from "./helpers";
+import { address, confirmEmail, openShop, send, shopAt, signUp, unique, url } from "./helpers";
 
 const settle = (page: Page, text: string) => expect(page.getByText(text).first()).toBeVisible();
 const noSideways = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} scrolls sideways`).toBeLessThanOrEqual(0);
@@ -40,7 +40,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   // Until there is a way to pay, the shop has no checkout.
   const buyer = await (await browser.newContext()).newPage();
   await buyer.goto(url(`nkem-${id}`, "/checkout"));
-  await expect(buyer).toHaveURL(url(null, `/shop/nkem-${id}`));
+  await expect(buyer).toHaveURL(shopAt(`nkem-${id}`));
   await go("/settings");
   await page.getByLabel("Where do you deliver?").fill("Ikeja");
   await page.getByLabel(/^Delivery price/).fill("1500");
@@ -68,7 +68,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   // They find it on the marketplace, and shop at EKI's own address.
   await buyer.goto(url(null, `/find?q=adire+shirt`));
   await buyer.getByRole("listitem").filter({ hasText: "Nkem Wears" }).getByRole("link", { name: "Adire shirt" }).first().click();
-  await expect(buyer).toHaveURL(new RegExp(`/shop/nkem-${id}/products/`));
+  await expect(buyer).toHaveURL(new RegExp(shopAt(`nkem-${id}`, "/products/")));
   await expect(buyer.getByText("₦10,000").first()).toBeVisible();
   await buyer.getByRole("radio", { name: "Large" }).check();
   await buyer.getByRole("radio", { name: "Red" }).check();

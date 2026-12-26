@@ -80,7 +80,7 @@ Whole numbers of the smallest unit (kobo) with a currency code. Currency, decima
 
 ## The marketplace
 
-Shops open in two places: `eki.space/shop/name`, and `name.eki.space` once there is a wildcard certificate. `src/proxy.ts` tells the pages which one they are on, and `src/lib/shop-url.ts` writes every link. Set `SHOP_SUBDOMAINS=yes` to make the second form the main one.
+A shop opens at `name.eki.space` when that address has a certificate, and at `eki.space/shop/name` until then. `src/proxy.ts` tells the pages which one they are on, and `src/lib/shop-url.ts` writes every link. `SHOP_SUBDOMAINS` lists the shops whose own address has a certificate, or is `yes` once a wildcard covers them all. Those shops open only at their own address: `eki.space/shop/name` forwards there, so a customer never has two bags.
 
 Only the `app` address has sign-in. So the bag travels there in the link, as product ids and numbers only, and the server looks up every name and price again. `accounts/join.ts` lists the only places a sign-in link may lead to.
 

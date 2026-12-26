@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, password, photo, send, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
+import { address, chooseLogo, confirmEmail, emailCode, grantAdmin, jarPhoto, openShop, own, password, photo, send, shopAt, signIn, signInOnNewDevice, signUp, totp, unique, url } from "./helpers";
 
 /** Taps the picture of a design, as a person would. A tap that lands before the page is ready does nothing, so it tries again. */
 async function pickDesign(page: Page, design: string) {
@@ -24,7 +24,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await ada.getByRole("link", { name: "Sell on EKI" }).first().click();
   await expect(ada).toHaveURL(/\/sell$/);
   await ada.getByLabel("What is your shop called?").fill("Ada Fabrics");
-  await expect(ada.getByText("localhost/shop/ada-fabrics")).toBeVisible();
+  await expect(ada.getByText(own ? "ada-fabrics.localhost" : "localhost/shop/ada-fabrics")).toBeVisible();
   await ada.getByRole("button", { name: "Open your shop" }).click();
   await expect(ada).toHaveURL(/app\.localhost.*shop=Ada/);
   await signUp(ada, "Ada Obi", people.ada, "Ada Fabrics");
@@ -84,14 +84,14 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   // Changing address keeps the old one working.
   await ada.goto(url("app", `/stores/${shopA}/setup/3`));
   await ada.getByLabel("Your shop's address").fill(`bayo-${id}`);
-  await expect(ada.getByText("That address is taken.")).toBeVisible();
+  await expect(ada.getByText("That address is already used.")).toBeVisible();
   await ada.getByLabel("Your shop's address").fill(`new-${id}`);
   await ada.getByRole("button", { name: "Save changes" }).click();
   await expect(ada.getByText("Saved")).toBeVisible();
   await visitor.goto(url(`ada-${id}`));
-  await expect(visitor).toHaveURL(url(null, `/shop/new-${id}`));
+  await expect(visitor).toHaveURL(shopAt(`new-${id}`));
   await visitor.goto(url(null, `/shop/ada-${id}`));
-  await expect(visitor).toHaveURL(url(null, `/shop/new-${id}`));
+  await expect(visitor).toHaveURL(shopAt(`new-${id}`));
 
   // Every design shows the same shop.
   for (const design of ["glow", "lounge", "gallery", "counter", "aisle", "runway", "oven", "grill", "harvest", "signal", "remedy", "locket", "depot", "parlour"]) {
@@ -318,7 +318,7 @@ test("setup saves progress and explains mistakes", async ({ page }) => {
   expect(reloads, "saving a step must not reload the whole page").toBe(0);
   await page.getByLabel("Your shop's address").fill("admin");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "taken" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "already used" })).toBeVisible();
   // Leave and come back.
   await page.goto(url("app"));
   await page.getByRole("link", { name: /Efe Bakes/ }).click();

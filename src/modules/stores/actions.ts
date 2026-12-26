@@ -80,7 +80,7 @@ export async function checkAddress(storeId: string, slug: string): Promise<{ ok:
   const problem = slugProblem(String(slug));
   if (problem) return { ok: false, message: problem };
   const free = await asStore(storeId, (tx) => service.slugIsFree(tx, slug, storeId));
-  return free ? { ok: true, message: "This address is free." } : { ok: false, message: "That address is taken. Try another." };
+  return free ? { ok: true, message: "This address is free." } : { ok: false, message: "That address is already used. Try another." };
 }
 
 export async function saveAddress(storeId: string, _: FormState, form: FormData): Promise<FormState> {

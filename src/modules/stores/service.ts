@@ -99,7 +99,7 @@ export async function setSlug(tx: Tx, storeId: string, personId: string, slug: s
   const current = held.find((d) => d.isPrimary);
   if (current?.slug === slug) return;
   await tx.execute(sql`select release_expired_slug(${slug})`);
-  if (!(await slugIsFree(tx, slug, storeId))) throw new StoreProblem("That address is taken. Try another.");
+  if (!(await slugIsFree(tx, slug, storeId))) throw new StoreProblem("That address is already used. Try another.");
   if (current && store.publishedAt) {
     if (held.length > MAX_OLD_ADDRESSES) throw new StoreProblem("You have changed address several times recently. Wait for an old one to expire.");
     await tx
@@ -115,7 +115,7 @@ export async function setSlug(tx: Tx, storeId: string, personId: string, slug: s
     else await tx.insert(storeDomains).values({ storeId, slug, isPrimary: true });
   } catch (error) {
     // Two people can pass the check at the same moment. The unique index lets only one through.
-    if ((error as { cause?: { code?: string } }).cause?.code === "23505") throw new StoreProblem("That address is taken. Try another.");
+    if ((error as { cause?: { code?: string } }).cause?.code === "23505") throw new StoreProblem("That address is already used. Try another.");
     throw error;
   }
   await record(tx, storeId, personId, "address.set", { from: current?.slug ?? null, to: slug });

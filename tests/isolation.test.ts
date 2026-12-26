@@ -89,7 +89,7 @@ describe("one shop against another", () => {
   test("writing in another shop's activity log is refused", () =>
     refused(asStore(a.store, (tx) => tx.insert(auditLog).values({ storeId: b.store, actorKind: "store", action: "x", details: {} })), /row-level security/));
   test("taking another shop's address is refused", async () => {
-    await expect(asStore(a.store, (tx) => setSlug(tx, a.store, a.person, `bayo-${tag}`))).rejects.toThrow(/taken/);
+    await expect(asStore(a.store, (tx) => setSlug(tx, a.store, a.person, `bayo-${tag}`))).rejects.toThrow(/already used/);
     await refused(asStore(a.store, (tx) => tx.insert(storeDomains).values({ storeId: a.store, slug: "admin", isPrimary: true })), /reserved/);
   });
   test.each(["clerk", "accounts", "clkmail"])("the sign-in service's address %s is refused", (slug) =>
