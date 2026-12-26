@@ -31,7 +31,7 @@ export function MarketHeader(props: Props) {
         </form>
         <div className="ml-auto flex shrink-0 items-center">
           {chat && <a href={chat} rel="noreferrer" className={`${link} gap-2 max-md:px-2`}><Icon name="chat" /><span className="max-xl:sr-only">Ask the shop</span></a>}
-          <BagButton className="flex min-h-11 items-center gap-2 px-2 pr-4 font-medium hover:text-(--shop-strong)"><Icon name="bag" /><span className="max-md:sr-only">Cart</span></BagButton>
+          <BagButton badge="left-5 top-0" className="flex min-h-11 items-center gap-2 px-2 font-medium hover:text-(--shop-strong)"><Icon name="bag" /><span className="max-md:sr-only">Cart</span></BagButton>
         </div>
       </div>
       {names.length > 0 && (

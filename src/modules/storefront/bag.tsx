@@ -133,12 +133,12 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
   );
 }
 
-export function BagButton({ children, className }: { children: ReactNode; className: string }) {
+export function BagButton({ children, className, badge = "right-0 top-0.5" }: { children: ReactNode; className: string; badge?: string }) {
   const { count, open } = useBag();
   return (
     <button type="button" onClick={open} aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`} className={`relative ${className}`}>
       {children}
-      {count > 0 && <span className="absolute right-0 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-(--shop-strong) px-1 text-xs font-bold tabular-nums text-white">{count}</span>}
+      {count > 0 && <span className={`absolute ${badge} grid h-5 min-w-5 place-items-center rounded-full bg-(--shop-strong) px-1 text-xs font-bold tabular-nums text-white`}>{count}</span>}
     </button>
   );
 }
