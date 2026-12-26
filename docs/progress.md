@@ -48,7 +48,7 @@ Phases 1 to 5 make the first release.
 - Behaviour under heavy traffic
 
 **Known limits**
-- A shop with no delivery or payment set up still takes orders as messages. They are not recorded in EKI
+- A shop with no delivery or payment set up still takes orders as messages. They are not recorded in èki
 - A shop page shows up to 200 products
 - The studio takes 60 new photos a day for each shop, and works on one photo at a time on each server
 - Uploads are limited to 4 MB because Vercel refuses more than 4.5 MB. The browser shrinks larger photos first
@@ -90,7 +90,7 @@ Phases 1 to 5 make the first release.
 Brought forward before subscriptions.
 
 **Works and tested**
-- The front page of EKI: newest products, at most four from each shop, then the shops themselves, and search across all of them
+- The front page of èki: newest products, at most four from each shop, then the shops themselves, and search across all of them
 - Every shop also opens at eki.space/shop/name. The old landing page for sellers is at /sell
 - One account for everyone. Looking around needs none, ordering does, and the bag survives signing up. The database refuses an order that does not belong to the person placing it
 - "Your orders" across every shop
@@ -100,7 +100,7 @@ Brought forward before subscriptions.
 
 - New buyers create an account as the first step of checking out, with signing in one tap away
 - The front page advertises a free shop with its own address, and carries the name typed there into sign-up
-- EKI's own pages (market, sign-in, dashboard) follow the owner's shop template: bronze, navy and square corners
+- èki's own pages (market, sign-in, dashboard) follow the owner's shop template, in the èki.space brand colours: green, sun yellow and forest, with square corners
 - Fifteen shop designs, eight of them new and made for one trade each. A new shop is offered its trade's design first
 - Every shop opens with a caption, suggested by trade until its owner writes one
 
@@ -109,7 +109,7 @@ Brought forward before subscriptions.
 
 **Not built**
 - Paid and premium places on the front page
-- Booking and tracking riders inside EKI, which is phase 7
+- Booking and tracking riders inside èki, which is phase 7
 - Reviews, favourites and following a shop
 
 ## Stage 0 of the audit plan: Repairs
@@ -130,8 +130,8 @@ Brought forward before subscriptions.
 ## The market (asked for after the audit)
 
 **Works and tested**
-- EKI's front page is laid out like a large online market: search with a category, departments, a picture for each kind of thing, price cuts, then every item from every shop in one grid
-- Every product is filed under a department and a kind. EKI chooses from the product's name, and the seller can choose instead. A lamp in a fashion shop is found with the lamps. Shop pages use the kind as the section when the seller gave none
+- èki's front page is laid out like a large online market: search with a category, departments, a picture for each kind of thing, price cuts, then every item from every shop in one grid
+- Every product is filed under a department and a kind. èki chooses from the product's name, and the seller can choose instead. A lamp in a fashion shop is found with the lamps. Shop pages use the kind as the section when the seller gave none
 - Search with categories, price limits, price cuts, hiding sold out goods, four orders and pages. All of it is in the address, so it can be shared and works without scripts
 - A shop's products join the market only after an administrator approves it and records its subscription. They leave by themselves after the last paid day. The database enforces this, so it covers the front page, search and the assistant
 - Sellers ask from their dashboard and see where they stand, with the reason if refused. A shop's own address works either way
@@ -139,4 +139,4 @@ Brought forward before subscriptions.
 
 **Not built**
 - Paying the subscription online, which needs Paystack. Until then an administrator records how it was paid
-- A price for the subscription, which the owner of EKI has to set
+- A price for the subscription, which the owner of èki has to set

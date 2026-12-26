@@ -50,7 +50,7 @@ export function Assistant({ ideas }: { ideas: string[] }) {
                     <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
                       {t.answer.goods.map((g) => (
                         <li key={g.id}><a href={g.href} className="flex h-full items-center gap-3.5 bg-sheet p-2.5 hover:outline-2 hover:outline-ink">
-                          {g.image ? <img src={g.image} alt="" className="h-20 w-20 shrink-0 rounded-lg bg-white object-cover" /> : <span className="h-20 w-20 shrink-0 rounded-lg bg-bronze-deep" />}
+                          {g.image ? <img src={g.image} alt="" className="h-20 w-20 shrink-0 rounded-lg bg-white object-cover" /> : <span className="h-20 w-20 shrink-0 rounded-lg bg-market-deep" />}
                           <span className="min-w-0"><span className="line-clamp-2 break-words font-medium leading-snug">{g.name}</span><span className="block font-display font-semibold tabular-nums">{g.price}</span><span className="block truncate text-[15px] text-soft">{g.shop}{g.demo && ", demo shop"}{g.soldOut && ", sold out"}</span></span>
                         </a></li>
                       ))}
@@ -62,12 +62,12 @@ export function Assistant({ ideas }: { ideas: string[] }) {
           ))}
         </ol>
       )}
-      <form action="/find" onSubmit={submit} className="flex items-center gap-2 bg-white p-1.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-bronze">
+      <form action="/find" onSubmit={submit} className="flex items-center gap-2 bg-white p-1.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-market">
         <label htmlFor="ask" className="sr-only">What are you looking for?</label>
         <input id="ask" name="q" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} autoComplete="off" placeholder={started ? "Say more" : "A gift under ₦30,000"} className="min-h-12 w-full min-w-0 flex-1 px-4 text-lg text-ink placeholder:text-soft focus:outline-none md:px-5" />
-        <button disabled={busy} className="btn-dark shrink-0">{busy ? "Looking" : "Ask EKI"}</button>
+        <button disabled={busy} className="btn-dark shrink-0">{busy ? "Looking" : "Ask èki"}</button>
       </form>
-      {chips.length > 0 && <ul className="mt-3.5 flex flex-wrap gap-2">{chips.map((c) => <li key={c}><button type="button" disabled={busy} onClick={() => void ask(c)} className="min-h-11 border border-white/40 px-4 py-1.5 text-left font-medium leading-tight hover:border-bronze hover:bg-bronze hover:text-ink">{c}</button></li>)}</ul>}
+      {chips.length > 0 && <ul className="mt-3.5 flex flex-wrap gap-2">{chips.map((c) => <li key={c}><button type="button" disabled={busy} onClick={() => void ask(c)} className="min-h-11 border border-white/40 px-4 py-1.5 text-left font-medium leading-tight hover:border-market hover:bg-market hover:text-ink">{c}</button></li>)}</ul>}
       <p className="mt-3.5 text-[15px] leading-snug">{started ? "Answers come from an AI and can be wrong. Check the product page before you order." : "An AI looks through every shop for you. Leave out private details."}</p>
     </div>
   );

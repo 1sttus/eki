@@ -1,8 +1,9 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+/* The faces below belong to shop designs. A browser downloads one only when a page uses it.
+   Jost has no naira sign, so prices there borrow it from Lexend. */
 @import "@fontsource-variable/jost";
-/* Jost has no naira sign, so prices borrow it from Lexend. */
 @import "@fontsource-variable/lexend";
-/* The faces below belong to shop designs. A browser downloads one only when a page uses it. */
 @import "@fontsource-variable/gabarito";
 @import "@fontsource-variable/familjen-grotesk";
 @import "@fontsource-variable/archivo/wdth.css";
@@ -18,47 +19,48 @@
   --color-*: initial;
   --color-white: #ffffff;
   --color-black: #000000;
-  --color-bronze: #bd844c;
-  --color-bronze-deep: #98632f;
-  --color-gold: #ffda67;
+  /* Market green. White text on it is too faint at small sizes: use market-deep there. */
+  --color-market: #00a35a;
+  --color-market-deep: #007a43;
+  --color-sun: #ffc21a;
   --color-red: #c8232b;
-  --color-ink: #010f1c;
-  --color-soft: #55585b;
-  --color-sheet: #f6f6f6;
-  --color-line: #dfe0e1;
-  --color-mint: #f0f6ef;
-  --color-cream: #f8f1e6;
-  --color-mist: #eff1f5;
+  --color-ink: #06331f;
+  --color-soft: #4c5b53;
+  --color-sheet: #f4f7f5;
+  --color-line: #dae3dd;
+  --color-mint: #e3f6ea;
+  --color-sun-sheet: #fff4d6;
+  --color-mist: #eef4f0;
   --color-leaf: #0b7043;
   --color-leaf-sheet: #e2f5ec;
   --color-red-sheet: #fdecec;
-  --font-display: "Jost Variable", "Lexend Variable", sans-serif;
-  --font-sans: "Jost Variable", "Lexend Variable", sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", sans-serif;
   --radius-md: 0px;
   --radius-lg: 0px;
 }
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-white font-sans text-[17px] leading-relaxed text-ink; }
-  h1, h2, h3 { @apply font-display leading-[1.1] text-balance; font-weight: var(--head-weight, 500); letter-spacing: var(--head-space, -0.01em); }
+  body { @apply bg-white font-sans text-[16px] leading-relaxed text-ink; }
+  h1, h2, h3 { @apply font-display leading-[1.1] text-balance; font-weight: var(--head-weight, 700); letter-spacing: var(--head-space, -0.025em); }
   button, a, label[for], select, input[type="color"] { cursor: pointer; }
   button:disabled { cursor: default; }
-  :focus-visible { outline: 3px solid var(--color-bronze-deep); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-market-deep); outline-offset: 2px; }
   p { text-wrap: pretty; }
 }
 
 @layer components {
   /* The second colour slides in from the left. */
-  .btn, .btn-quiet, .btn-danger, .btn-dark { @apply inline-flex min-h-13 items-center justify-center border px-7 py-2.5 text-center font-display text-[17px] font-medium disabled:opacity-60; background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0 100% no-repeat var(--ground); transition: background-size 0.35s ease-in-out, color 0.35s, border-color 0.35s; }
+  .btn, .btn-quiet, .btn-danger, .btn-dark { @apply inline-flex min-h-13 items-center justify-center border px-7 py-2.5 text-center font-display text-[16px] font-semibold disabled:opacity-60; background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0 100% no-repeat var(--ground); transition: background-size 0.35s ease-in-out, color 0.35s, border-color 0.35s; }
   :is(.btn, .btn-quiet, .btn-danger, .btn-dark):hover:not(:disabled) { background-size: 100% 100%; }
-  .btn { @apply border-transparent text-white; --ground: var(--color-bronze-deep); --fill: var(--color-ink); }
-  .btn-dark { @apply border-transparent text-white; --ground: var(--color-ink); --fill: var(--color-bronze-deep); }
+  .btn { @apply border-transparent text-white; --ground: var(--color-market-deep); --fill: var(--color-ink); }
+  .btn-dark { @apply border-transparent text-white; --ground: var(--color-ink); --fill: var(--color-market-deep); }
   .btn-danger { @apply border-transparent text-white; --ground: var(--color-red); --fill: #97151c; }
   .btn-quiet { @apply border-ink text-ink; --ground: transparent; --fill: var(--color-ink); }
   .btn-quiet:hover:not(:disabled) { @apply text-white; }
-  .link { @apply font-medium text-bronze-deep underline decoration-1 underline-offset-4 hover:text-ink; }
-  .input { @apply block min-h-12 w-full border border-[#8b8f94] bg-white px-4 py-2.5 text-ink placeholder:text-soft focus:border-bronze-deep focus:outline-none; }
+  .link { @apply font-medium text-market-deep underline decoration-1 underline-offset-4 hover:text-ink; }
+  .input { @apply block min-h-12 w-full border border-[#8b8f94] bg-white px-4 py-2.5 text-ink placeholder:text-soft focus:border-market-deep focus:outline-none; }
   .input[aria-invalid="true"] { @apply border-red; }
 }
 

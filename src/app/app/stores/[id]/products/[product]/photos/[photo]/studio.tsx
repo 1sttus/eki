@@ -60,14 +60,14 @@ export function Studio({ storeId, productId, photoId, name, original, ready: cut
                 {scenes.map((s) => (
                   <label key={s.key} className="cursor-pointer text-[15px] leading-tight">
                     <input type="radio" name="scene" value={s.key} checked={scene === s.key} onChange={() => setScene(s.key)} className="peer sr-only" />
-                    <img src={`${address}?scene=${s.key}&size=small`} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-bronze-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
+                    <img src={`${address}?scene=${s.key}&size=small`} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-market-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
                     {s.name}
                   </label>
                 ))}
                 {current && (
                   <label className="cursor-pointer text-[15px] leading-tight">
                     <input type="radio" name="scene" value="" checked={scene === ""} onChange={() => setScene("")} className="peer sr-only" />
-                    <img src={mine} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-bronze-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
+                    <img src={mine} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover outline-offset-2 peer-checked:outline-3 peer-checked:outline-market-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
                     My own photo
                   </label>
                 )}

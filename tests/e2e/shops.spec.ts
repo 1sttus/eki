@@ -21,7 +21,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
 
   // From the landing page to an open shop.
   await ada.goto(url(null));
-  await ada.getByRole("link", { name: "Sell on EKI" }).first().click();
+  await ada.getByRole("link", { name: "Sell on èki" }).first().click();
   await expect(ada).toHaveURL(/\/sell$/);
   await ada.getByLabel("What is your shop called?").fill("Ada Fabrics");
   await expect(ada.getByText(own ? "ada-fabrics.localhost" : "localhost/shop/ada-fabrics")).toBeVisible();
@@ -105,12 +105,12 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${design} scrolls sideways`).toBeLessThanOrEqual(0);
   }
 
-  // Open, but not on the market until EKI approves it.
+  // Open, but not on the market until èki approves it.
   const onMarket = async () => { await visitor.goto(url(null, `/find?q=${encodeURIComponent(`gown new-${id}`)}`)); return visitor.locator("main h3 a", { hasText: "Ankara gown" }).evaluateAll((links, slug) => links.filter((a) => (a as HTMLAnchorElement).href.includes(slug)).length, `new-${id}`); };
   expect(await onMarket()).toBe(0);
   await ada.goto(url("app", `/stores/${shopA}`));
   await ada.getByRole("button", { name: "Ask for a place" }).click();
-  await expect(ada.getByRole("heading", { name: "EKI has your request" })).toBeVisible();
+  await expect(ada.getByRole("heading", { name: "èki has your request" })).toBeVisible();
 
   // Administration: closed to others, needs two-step sign-in, can suspend.
   const office = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, isMobile: false })).newPage();
@@ -128,7 +128,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   const backup = await desk.getByTestId("backup-codes").locator("li").first().innerText();
   await desk.getByLabel("Code from your authenticator app").fill(totp(secret));
   await desk.getByRole("button", { name: "Turn on" }).click();
-  await expect(desk.getByRole("heading", { name: "Today on EKI" })).toBeVisible();
+  await expect(desk.getByRole("heading", { name: "Today on èki" })).toBeVisible();
   await desk.goto(url("admin", `/shops?q=new-${id}`));
   await desk.getByRole("link", { name: "Ada Fabrics" }).click();
   // Approving needs a day and how it was paid. Then the goods are on the market, until they are taken off.
@@ -142,7 +142,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(desk.getByText("This shop is on the market.")).toBeVisible();
   expect(await onMarket()).toBe(1);
   await ada.reload();
-  await expect(ada.getByRole("heading", { name: "You are on the EKI market" })).toBeVisible();
+  await expect(ada.getByRole("heading", { name: "You are on the èki market" })).toBeVisible();
   await expect(ada.getByText("Bank transfer 1234")).toHaveCount(0);
   await desk.getByLabel("Why are you taking it off the market?").fill("The photos are not yours");
   await desk.getByRole("button", { name: "Take off the market" }).click();
@@ -173,7 +173,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
   await expect(again.getByText("That code is not right.")).toBeVisible();
   await again.getByLabel("Code from your authenticator app").fill(backup);
   await again.getByRole("button", { name: "Continue" }).click();
-  await expect(again.getByRole("heading", { name: "Today on EKI" })).toBeVisible();
+  await expect(again.getByRole("heading", { name: "Today on èki" })).toBeVisible();
   // A session from the app address, copied to the admin address, is refused.
   const thief = await browser.newContext();
   const stolen = (await other.cookies(url("app"))).filter((c) => c.name.startsWith("__session"));
@@ -223,7 +223,7 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
   const cookie = (await page.context().cookies(studio)).map((c) => `${c.name}=${c.value}`).join("; ");
   const start = (origin: string) => send(host, pathname, "POST", { origin, cookie });
   expect((await start("https://evil.example")).status).toBe(403);
-  // The same request from EKI's own page is not turned away, so it is the address that made the difference.
+  // The same request from èki's own page is not turned away, so it is the address that made the difference.
   expect((await start(new URL(studio).origin)).status).not.toBe(403);
   const visitor = await (await browser.newContext()).newPage();
   expect((await visitor.goto(studio))!.status()).toBe(404);

@@ -4,7 +4,7 @@
 
 Eight shop designs in `src/modules/storefront/trades.tsx` are adapted from free templates made by 8B. We rebuilt the layouts as React components that show a seller's own products. None of the templates' photos, words, scripts or logos are used.
 
-| EKI design | Adapted from |
+| èki design | Adapted from |
 | --- | --- |
 | Runway | https://github.com/8bsite/fashion-brand-website-template (Outre) |
 | Grill | https://github.com/8bsite/burger-restaurant-website-template (Dilly's) |

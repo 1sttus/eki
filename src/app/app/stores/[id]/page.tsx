@@ -56,9 +56,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <Manage id={id} title={store.name || "Unnamed shop"} active="Home" aside={live ? <a className="btn-quiet" href={address!}>Visit shop</a> : <a className="btn-quiet" href={`${base}/preview`} target="_blank">Preview</a>}>
       <div className="space-y-10">
         {(query.saved || (query.opened && live)) && <Notice tone="good">{query.opened ? "Your shop is open. Share the address below." : "Saved"}</Notice>}
-        {store.suspendedAt && <Notice tone="bad">EKI has suspended this shop, so customers cannot see it. Reason: {store.suspendedReason}</Notice>}
+        {store.suspendedAt && <Notice tone="bad">èki has suspended this shop, so customers cannot see it. Reason: {store.suspendedReason}</Notice>}
         {live ? <p className="-mt-4"><a className="link break-all text-lg" href={address!}>{address!.replace(/^https?:\/\/(www\.)?/, "")}</a></p> : !store.suspendedAt && (
-          <section className="bg-bronze-deep p-6 text-white">
+          <section className="bg-market-deep p-6 text-white">
             <h2 className="text-2xl">Your shop is not open yet</h2>
             <div className="mt-4 [&_.btn]:bg-white [&_.btn]:text-ink">{missing.length ? edit && <Link className="btn" href={`${base}/setup/${missing[0]!.step}`}>{missing[0]!.text}</Link> : can(role, "store.publish") && <PublishForm id={id} open label="Open my shop" />}</div>
           </section>
@@ -66,7 +66,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {todo.length > 0 && (
           <section>
             <h2 className={h2}>Get ready to sell</h2>
-            <ul className="divide-y divide-line border-y border-line">{todo.map(([title, text, href]) => <li key={title}><Link href={href} className="block px-1 py-3.5 hover:bg-sheet"><span className="block font-display text-lg font-medium text-bronze-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}</ul>
+            <ul className="divide-y divide-line border-y border-line">{todo.map(([title, text, href]) => <li key={title}><Link href={href} className="block px-1 py-3.5 hover:bg-sheet"><span className="block font-display text-lg font-medium text-market-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}</ul>
           </section>
         )}
         {live && !store.demo && <MarketPlace id={id} place={listing.place} until={listing.paidUntil && dayName(listing.paidUntil)} reason={listing.reason} market={marketUrl()} may={can(role, "store.publish")} />}

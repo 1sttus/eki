@@ -34,7 +34,7 @@ export async function Manage({ id, title, active, back, aside, children }: { id:
             {links.map(([text, href, n]) => (
               <li key={text}>
                 <Link href={href} aria-current={text === active ? "page" : undefined} className="flex min-h-11 items-center justify-between gap-2 whitespace-nowrap px-4 font-display font-medium hover:bg-sheet aria-[current=page]:bg-ink aria-[current=page]:text-white">
-                  {text}{Boolean(n) && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-bronze px-1.5 text-sm font-semibold tabular-nums text-ink"><span className="sr-only">, </span>{n! > 99 ? "99+" : n}<span className="sr-only"> new</span></span>}
+                  {text}{Boolean(n) && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-market px-1.5 text-sm font-semibold tabular-nums text-ink"><span className="sr-only">, </span>{n! > 99 ? "99+" : n}<span className="sr-only"> new</span></span>}
                 </Link>
               </li>
             ))}
@@ -65,7 +65,7 @@ export function Pages({ page, total, size, href }: { page: number; total: number
 export const pageOf = (value: unknown) => (typeof value === "string" && /^[1-9]\d{0,4}$/.test(value) ? Number(value) : 1);
 export const one = (value: unknown, max = 80) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
-const tones = { new: "bg-gold", accepted: "bg-sheet", preparing: "bg-sheet", ready: "bg-sheet", sent: "bg-sheet", completed: "bg-leaf-sheet text-leaf", waiting: "bg-white outline-2 -outline-offset-2 outline-line", cancelled: "bg-white text-soft outline-2 -outline-offset-2 outline-line", expired: "bg-white text-soft outline-2 -outline-offset-2 outline-line" };
+const tones = { new: "bg-sun", accepted: "bg-sheet", preparing: "bg-sheet", ready: "bg-sheet", sent: "bg-sheet", completed: "bg-leaf-sheet text-leaf", waiting: "bg-white outline-2 -outline-offset-2 outline-line", cancelled: "bg-white text-soft outline-2 -outline-offset-2 outline-line", expired: "bg-white text-soft outline-2 -outline-offset-2 outline-line" };
 export const Status = ({ status, children }: { status: keyof typeof tones; children: ReactNode }) => <span className={`inline-block whitespace-nowrap px-3 py-1 text-sm font-semibold ${tones[status]}`}>{children}</span>;
 
 export const dateIn = (country: { locale: string; timezone: string }, date: Date, time = true) =>

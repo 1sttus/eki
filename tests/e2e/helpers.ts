@@ -7,7 +7,7 @@ import { expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 export const url = (sub: string | null, path = "/") => `http://${sub ? `${sub}.` : ""}localhost:3100${path}`;
-/** Where EKI says a shop is. Run with SHOP_SUBDOMAINS=yes to test shops on their own addresses. */
+/** Where èki says a shop is. Run with SHOP_SUBDOMAINS=yes to test shops on their own addresses. */
 export const own = process.env.SHOP_SUBDOMAINS === "yes";
 export const shopAt = (slug: string, path = "") => (own ? url(slug, path || "/") : url(null, `/shop/${slug}${path}`));
 export const unique = () => Math.random().toString(36).slice(2, 9);

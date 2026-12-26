@@ -12,21 +12,21 @@ export function NameYourShop({ around, signUp }: { around: { before: string; aft
     <section className="relative overflow-hidden bg-ink text-white">
       <div className="mx-auto grid max-w-7xl grid-cols-1 lg:min-h-[min(48rem,calc(100svh-6.5rem))] lg:gap-4 lg:pl-10 lg:grid-cols-[35.5rem_minmax(0,1fr)]">
         <div className="px-5 pt-9 md:px-10 md:pt-14 lg:self-center lg:px-0 lg:pb-28 lg:pt-10">
-          <h1 className="text-[clamp(2.5rem,10.5vw,4.6rem)] !font-normal leading-[0.98] tracking-[-0.03em]">Get your own shop on EKI, free</h1>
+          <h1 className="text-[clamp(2.4rem,10vw,4.3rem)] leading-[1.02] tracking-[-0.035em]">Get your own shop on èki, free</h1>
           <form action={signUp} className="mt-7 max-w-lg">
             <label htmlFor="shop" className="mb-2 block text-lg">What is your shop called?</label>
-            <div className="flex flex-col gap-2 bg-white p-1.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold sm:flex-row">
+            <div className="flex flex-col gap-2 bg-white p-1.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-sun sm:flex-row">
               <input ref={box} id="shop" name="shop" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="organization" placeholder="Mama Tega Fabrics" className="min-h-12 w-full min-w-0 flex-1 px-5 text-lg text-ink placeholder:text-soft focus:outline-none" />
               <button className="btn-dark shrink-0">Open your shop</button>
             </div>
           </form>
         </div>
         <div className="relative mx-auto w-full max-w-[52rem] self-end [container-type:inline-size]" aria-hidden>
-          <div className="absolute bottom-0 left-1/2 h-[15.4%] w-[300vw] -translate-x-1/2 bg-gradient-to-b from-bronze to-[#a87440]" />
+          <div className="absolute bottom-0 left-1/2 h-[15.4%] w-[300vw] -translate-x-1/2 bg-gradient-to-b from-[#bd844c] to-[#a87440]" />
           <img src={stall.src} width={stall.width} height={stall.height} alt="" className="relative block h-auto w-full [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_95.5%,transparent)]" fetchPriority="high" />
           <div className="absolute flex flex-col items-center justify-center text-center text-ink" style={{ left: "22%", top: "9.9%", width: "56%", height: "15.9%" }}>
             <p className="max-w-full truncate px-[1cqw] font-semibold leading-[1.15] tracking-[-0.035em]" style={{ fontSize: `${Math.max(2.9, Math.min(6.4, 84 / sign.length))}cqw` }}>{sign}</p>
-            <p className="max-w-full truncate px-[1cqw] leading-tight text-bronze-deep" style={{ fontSize: `${Math.max(1.9, Math.min(2.7, 82 / address.length))}cqw` }}>{address}</p>
+            <p className="max-w-full truncate px-[1cqw] leading-tight text-market-deep" style={{ fontSize: `${Math.max(1.9, Math.min(2.7, 82 / address.length))}cqw` }}>{address}</p>
           </div>
         </div>
       </div>

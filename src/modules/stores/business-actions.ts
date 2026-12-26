@@ -243,7 +243,7 @@ export async function invitePerson(storeId: string, _: FormState & { link?: stri
   return done(form, async () => {
     const link = urlFor(env.baseDomain, "app", `/join/${await invite(storeId, who.personId, email, role)}`);
     const { store } = await asStore(storeId, service.readStore);
-    const sent = await sendMail({ to: email, subject: `Join ${store.name} on EKI`, lines: [`${who.person.name} has invited you to help run ${store.name} as ${roleNames[role].toLowerCase()}.`, "The link works for 7 days, and only with this email address."], link: { text: "Join the team", url: link } });
+    const sent = await sendMail({ to: email, subject: `Join ${store.name} on èki`, lines: [`${who.person.name} has invited you to help run ${store.name} as ${roleNames[role].toLowerCase()}.`, "The link works for 7 days, and only with this email address."], link: { text: "Join the team", url: link } });
     return { ok: sent ? `We emailed ${email}. You can also send them this link.` : `Send this link to ${email}. It works for 7 days, and only with that email.`, link };
   });
 }

@@ -1,12 +1,12 @@
-# Putting EKI online
+# Putting èki online
 
-EKI runs on Vercel for now and moves to Render later. The domain's DNS stays in Hostinger for both.
+èki runs on Vercel for now and moves to Render later. The domain's DNS stays in Hostinger for both.
 
 ## 1. Database
 
-EKI's database is the Supabase project `eki` in Frankfurt. Every file in `migrations` up to 0014 is applied there.
+èki's database is the Supabase project `eki` in Frankfurt. Every file in `migrations` up to 0014 is applied there.
 
-- **EKI uses Supabase as plain PostgreSQL.** Sign-in is Clerk, and Supabase's web API is shut out of every table. Leave it that way.
+- **èki uses Supabase as plain PostgreSQL.** Sign-in is Clerk, and Supabase's web API is shut out of every table. Leave it that way.
 - **Connect through the shared pooler.** In Supabase, choose Connect and copy the string. Port 5432 (session mode) suits a server that stays on, and is required for `npm run db:migrate`. Port 6543 (transaction mode) suits serverless hosting.
 - **`DATABASE_URL`** is that string with the database password. `npm run db:migrate` needs it, and sets `eki_app`'s password from `APP_DB_PASSWORD`, so give it the same value the host has. On Vercel, `DATABASE_URL` holds no password, because the app only ever logs in as `eki_app`.
 - **The free plan** pauses a project that nobody uses for a week, holds 500 MB and keeps no downloadable backups. Move to a paid plan before real shops depend on it.
@@ -54,7 +54,7 @@ The live version for eki.space exists, with the same settings as the test one. T
 
 Clerk also asks for a `_dmarc` record. It is `v=DMARC1; p=reject`.
 
-Before launch, in [Clerk](https://dashboard.clerk.com) with EKI and Production chosen:
+Before launch, in [Clerk](https://dashboard.clerk.com) with èki and Production chosen:
 
 1. In Domains, turn on Allowed subdomains and list only `app` and `admin`. Without this, any shop address may call sign-in.
 2. In Attack protection, turn on bot sign-up protection.
@@ -89,7 +89,7 @@ Before the move, change `render.yaml` to use Supabase: it still describes a data
 
 1. In [Render](https://dashboard.render.com), choose New, then Blueprint, and pick this repository. It reads `render.yaml` and creates a web service and a database. Both cost money each month, and Render shows the price first.
 2. It asks for two Clerk keys. The app cannot sign anyone in without them, and changing the publishable key needs a new deploy.
-3. Wait for the first deploy, then open `https://<service>.onrender.com/healthz`. It should say `ok`. Other pages answer "Not found" there, because EKI works by address.
+3. Wait for the first deploy, then open `https://<service>.onrender.com/healthz`. It should say `ok`. Other pages answer "Not found" there, because èki works by address.
 
 The first deploy creates database roles. If it stops with "permission denied to create role", the database user lacks that right and Render support needs to grant it.
 

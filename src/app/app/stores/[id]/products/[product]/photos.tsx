@@ -42,7 +42,7 @@ export function Photos({ storeId, productId, name, photos, most }: { storeId: st
         {photos.length < most && (
           <li>
             <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Add a photo" tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload(file); }} />
-            <button type="button" disabled={busy} onClick={() => picker.current?.click()} className="grid aspect-[4/5] w-full place-items-center border-2 border-dashed border-soft p-3 text-center font-display font-medium hover:border-bronze-deep hover:bg-sheet">{busy ? "One moment" : "Add a photo"}</button>
+            <button type="button" disabled={busy} onClick={() => picker.current?.click()} className="grid aspect-[4/5] w-full place-items-center border-2 border-dashed border-soft p-3 text-center font-display font-medium hover:border-market-deep hover:bg-sheet">{busy ? "One moment" : "Add a photo"}</button>
           </li>
         )}
       </ul>

@@ -89,8 +89,8 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
               {templatesFor(category).map((t) => (
                 <label key={t.key} className="cursor-pointer font-medium leading-tight">
                   <input type="radio" name="template" value={t.key} checked={draft.template === t.key} onChange={() => set("template", t.key)} className="peer sr-only" />
-                  <img src={previews[t.key].src} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover object-top outline-offset-2 peer-checked:outline-3 peer-checked:outline-bronze-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
-                  {t.name}{t.trade === category && <span className="block text-[15px] font-normal text-bronze-deep">For your trade</span>}
+                  <img src={previews[t.key].src} alt="" className="mb-1.5 aspect-[4/5] w-full bg-sheet object-cover object-top outline-offset-2 peer-checked:outline-3 peer-checked:outline-market-deep peer-focus-visible:outline-3 peer-focus-visible:outline-ink" />
+                  {t.name}{t.trade === category && <span className="block text-[15px] font-normal text-market-deep">For your trade</span>}
                 </label>
               ))}
             </div>
@@ -98,7 +98,7 @@ export function Editor({ storeId, category, saved, live }: { storeId: string; ca
           <fieldset>
             <legend className="mb-3 font-display text-xl font-semibold">Colour</legend>
             <div className="flex flex-wrap items-center gap-2.5">
-              {swatches.map((c) => <button key={c} type="button" aria-label={`Use ${c}`} aria-pressed={draft.color === c} onClick={() => set("color", c)} className="h-11 w-11 rounded-full outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-bronze-deep" style={{ background: c }} />)}
+              {swatches.map((c) => <button key={c} type="button" aria-label={`Use ${c}`} aria-pressed={draft.color === c} onClick={() => set("color", c)} className="h-11 w-11 rounded-full outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-market-deep" style={{ background: c }} />)}
               <label htmlFor="color" className="sr-only">Any colour</label>
               <input id="color" name="color" type="color" value={draft.color} onChange={(e) => set("color", e.target.value.toUpperCase())} className="h-11 w-20 border-2 border-line bg-white p-1" />
             </div>

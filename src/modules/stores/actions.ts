@@ -296,21 +296,21 @@ export async function finishProducts(storeId: string) {
   redirect(`/stores/${storeId}/setup/7`);
 }
 
-/** Asks EKI to put an open shop's products on the market. */
+/** Asks èki to put an open shop's products on the market. */
 export async function askForMarket(storeId: string, _: FormState): Promise<FormState> {
   const { person } = await service.requireStore(storeId, "store.publish");
   const problem = await asStore(storeId, async (tx) => {
     const { store } = await service.readStore(tx);
     if (!store.publishedAt || store.suspendedAt) return "Open your shop first.";
-    if (!["none", "ended", "refused"].includes((await readListing(tx)).place)) return "EKI already has your request.";
-    if (!(await service.listProducts(tx)).some((p) => !p.hidden)) return "Add a product first, so EKI has something to look at.";
+    if (!["none", "ended", "refused"].includes((await readListing(tx)).place)) return "èki already has your request.";
+    if (!(await service.listProducts(tx)).some((p) => !p.hidden)) return "Add a product first, so èki has something to look at.";
     await askForPlace(tx, storeId);
     await service.record(tx, storeId, person.id, "market.asked");
     return null;
   });
   if (problem) return { error: problem };
   revalidatePath("/", "layout");
-  return { ok: "EKI has your request." };
+  return { ok: "èki has your request." };
 }
 
 export async function setPublished(storeId: string, open: boolean): Promise<FormState> {

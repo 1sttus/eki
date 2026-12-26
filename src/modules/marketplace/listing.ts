@@ -19,6 +19,6 @@ export async function readListing(tx: Tx) {
   return { place: placeOf(found), paidUntil: found?.paidUntil ?? null, reason: found?.reason ?? "" };
 }
 
-/** Asks EKI for a place, or asks again after a refusal or once a subscription has ended. */
+/** Asks èki for a place, or asks again after a refusal or once a subscription has ended. */
 export const askForPlace = (tx: Tx, storeId: string) =>
   tx.execute(sql`insert into market_listings (store_id) values (${storeId}) on conflict (store_id) do update set asked_at = now()`);

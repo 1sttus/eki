@@ -14,13 +14,13 @@ export const aisleHref = (category: string, kind?: string) => `/find?${new URLSe
 function Aisles({ aisles }: { aisles: Aisle[] }) {
   return (
     <div id="aisles" popover="auto" className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-[min(24rem,90vw)] overflow-y-auto bg-white p-0 text-ink backdrop:bg-ink/60">
-      <div className="sticky top-0 flex items-center justify-between bg-ink px-5 py-3 text-white"><h2 className="text-xl">All categories</h2><button type="button" popoverTarget="aisles" popoverTargetAction="hide" className="-mr-2 min-h-11 px-2 font-medium hover:text-bronze">Close</button></div>
+      <div className="sticky top-0 flex items-center justify-between bg-ink px-5 py-3 text-white"><h2 className="text-xl">All categories</h2><button type="button" popoverTarget="aisles" popoverTargetAction="hide" className="-mr-2 min-h-11 px-2 font-medium hover:text-sun">Close</button></div>
       <nav aria-label="All categories" className="p-5">
-        <a href="/find" className="flex min-h-11 items-center font-medium hover:text-bronze-deep">Everything on the market</a>
+        <a href="/find" className="flex min-h-11 items-center font-medium hover:text-market-deep">Everything on the market</a>
         <ul>
           {aisles.map((a) => (
             <li key={a.key} className="mt-3 border-t border-line pt-3">
-              <a href={aisleHref(a.key)} className="flex min-h-11 items-center justify-between font-display text-lg font-medium hover:text-bronze-deep">{a.name}<Next /></a>
+              <a href={aisleHref(a.key)} className="flex min-h-11 items-center justify-between font-display text-lg font-medium hover:text-market-deep">{a.name}<Next /></a>
               <ul>{a.kinds.map((k) => <li key={k.key}><a href={aisleHref(a.key, k.key)} className="flex min-h-11 items-center justify-between gap-3 text-soft hover:text-ink">{k.name}<span className="tabular-nums">{k.count}</span></a></li>)}</ul>
             </li>
           ))}
@@ -33,37 +33,37 @@ function Aisles({ aisles }: { aisles: Aisle[] }) {
 /** Around every marketplace page. With `search`, the header has the search box and the departments. */
 export async function Market({ search, q = "", category = "", children }: { search?: boolean; q?: string; category?: string; children: ReactNode }) {
   const aisles = search ? await listAisles() : [];
-  const foot = [["/find", "Everything on sale"], ["/shops", "Shops"], ["/sell", "Sell on EKI"], [appUrl(), "Your orders"], ["/credits", "Credits"]] as const;
-  const top = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-bronze-deep";
+  const foot = [["/find", "Everything on sale"], ["/shops", "Shops"], ["/sell", "Sell on èki"], [appUrl(), "Your orders"], ["/credits", "Credits"]] as const;
+  const top = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-market-deep";
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-white md:sticky md:top-0 md:z-30">
         <div className={`${page} flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3 md:gap-x-7`}>
           <Logo />
           {search && (
-            <form action="/find" role="search" className="order-last flex w-full border-2 border-bronze-deep md:order-none md:w-auto md:flex-1">
+            <form action="/find" role="search" className="order-last flex w-full border-2 border-market-deep md:order-none md:w-auto md:flex-1">
               {aisles.length > 1 && (
                 <select name="category" defaultValue={category} aria-label="Category" className="max-w-44 border-r border-line bg-white px-3 text-[15px] max-lg:hidden">
                   <option value="">All categories</option>
                   {aisles.map((a) => <option key={a.key} value={a.key}>{a.name}</option>)}
                 </select>
               )}
-              <input type="search" name="q" defaultValue={q} maxLength={100} aria-label="Search EKI" placeholder="Search every shop" className="min-h-11 w-full min-w-0 flex-1 bg-white px-4 placeholder:text-soft focus:outline-none" />
-              <button className="flex items-center gap-2 bg-bronze-deep px-4 font-medium text-white hover:bg-ink md:px-6"><Glass /><span className="max-md:sr-only">Search</span></button>
+              <input type="search" name="q" defaultValue={q} maxLength={100} aria-label="Search èki" placeholder="Search every shop" className="min-h-11 w-full min-w-0 flex-1 bg-white px-4 placeholder:text-soft focus:outline-none" />
+              <button className="flex items-center gap-2 bg-market-deep px-4 font-medium text-white hover:bg-ink md:px-6"><Glass /><span className="max-md:sr-only">Search</span></button>
             </form>
           )}
-          <nav aria-label="EKI" className="ml-auto flex items-center">
+          <nav aria-label="èki" className="ml-auto flex items-center">
             {!search && <><a className={`${top} max-sm:hidden`} href="/shops">Shops</a><a className={`${top} max-sm:hidden`} href="/find">Everything on sale</a></>}
-            <a className={`${top} gap-2`} href={appUrl()}><Person />Account</a>
-            <a className={`${top} bg-ink text-white hover:bg-bronze-deep hover:!text-white`} href="/sell">Sell on EKI</a>
+            <a className={`${top} gap-2`} href={appUrl()}><Person /><span className="max-[359px]:sr-only">Account</span></a>
+            <a className={`${top} bg-ink text-white hover:bg-market-deep hover:!text-white`} href="/sell">Sell on èki</a>
           </nav>
         </div>
         {aisles.length > 0 && (
           <div className={`${page} flex items-center gap-2 pb-1.5`}>
-            <button type="button" popoverTarget="aisles" className="flex min-h-11 shrink-0 items-center gap-2.5 pr-3 font-medium hover:text-bronze-deep"><svg {...line} className="h-6 w-6"><path d="M4 6h16M4 12h16M4 18h16" /></svg>All categories</button>
+            <button type="button" popoverTarget="aisles" className="flex min-h-11 shrink-0 items-center gap-2.5 pr-3 font-medium hover:text-market-deep"><svg {...line} className="h-6 w-6"><path d="M4 6h16M4 12h16M4 18h16" /></svg>All categories</button>
             <nav aria-label="Departments" className="min-w-0">
               <ul className="flex overflow-x-auto [scrollbar-width:none]">
-                {aisles.map((a) => <li key={a.key}><a href={aisleHref(a.key)} aria-current={category === a.key ? "page" : undefined} className={`${top} aria-[current]:text-bronze-deep aria-[current]:underline aria-[current]:underline-offset-8`}>{a.name}</a></li>)}
+                {aisles.map((a) => <li key={a.key}><a href={aisleHref(a.key)} aria-current={category === a.key ? "page" : undefined} className={`${top} aria-[current]:text-market-deep aria-[current]:underline aria-[current]:underline-offset-8`}>{a.name}</a></li>)}
                 <li><a href="/shops" className={top}>Shops</a></li>
               </ul>
             </nav>
@@ -77,7 +77,7 @@ export async function Market({ search, q = "", category = "", children }: { sear
           <div className={`${page} flex flex-wrap items-end justify-between gap-x-16 gap-y-10 py-12 md:py-16`}>
             <div><Logo light className="h-12" /><p className="mt-5 font-display text-2xl">Your market. Your world.</p></div>
             <ul className="grid gap-x-12 gap-y-1 sm:grid-flow-col sm:grid-rows-3">
-              {foot.map(([href, text]) => <li key={href}><a href={href} className="inline-block py-1.5 hover:text-bronze">{text}</a></li>)}
+              {foot.map(([href, text]) => <li key={href}><a href={href} className="inline-block py-1.5 hover:text-sun">{text}</a></li>)}
             </ul>
           </div>
         </div>
@@ -86,12 +86,12 @@ export async function Market({ search, q = "", category = "", children }: { sear
   );
 }
 
-export const Demo = ({ className = "" }: { className?: string }) => <span className={`bg-gold px-2 py-1 text-sm font-medium leading-none text-ink ${className}`}>Demo</span>;
+export const Demo = ({ className = "" }: { className?: string }) => <span className={`bg-sun px-2 py-1 text-sm font-medium leading-none text-ink ${className}`}>Demo</span>;
 
 /** One product, whichever shop sells it. */
 export function GoodsCard({ g, first }: { g: Goods; first?: boolean }) {
   return (
-    <article className="group relative flex h-full flex-col bg-white hover:outline-2 hover:outline-bronze-deep">
+    <article className="group relative flex h-full flex-col bg-white hover:outline-2 hover:outline-market-deep">
       <div className="relative aspect-square overflow-hidden bg-white">
         {g.image ? <img src={g.image} alt="" loading={first ? "eager" : "lazy"} className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none ${g.soldOut ? "opacity-50" : ""}`} /> : <Tile name={g.name} className="h-full w-full" />}
         <span className="absolute left-0 top-0 flex">{g.off > 0 && <span className="bg-red px-2 py-1 text-sm font-semibold leading-none text-white">{g.off}% off</span>}{g.demo && <Demo />}</span>
@@ -122,7 +122,7 @@ export function StallCard({ s }: { s: Stall }) {
         })}
       </div>
       <div className="pt-3">
-        <h3 className="flex items-center gap-3 text-2xl group-hover:text-bronze-deep"><a href={s.href} className="min-w-0 truncate after:absolute after:inset-0">{s.name}</a>{s.demo && <Demo className="tracking-normal" />}</h3>
+        <h3 className="flex items-center gap-3 text-2xl group-hover:text-market-deep"><a href={s.href} className="min-w-0 truncate after:absolute after:inset-0">{s.name}</a>{s.demo && <Demo className="tracking-normal" />}</h3>
         <p className="mt-1 text-soft">{[s.category, s.place].filter(Boolean).join(", ")}</p>
         {s.about && <p className="mt-1.5 line-clamp-2">{s.about}</p>}
       </div>

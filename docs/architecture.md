@@ -1,4 +1,4 @@
-# How EKI is built
+# How èki is built
 
 One Next.js application and one PostgreSQL database.
 
@@ -21,7 +21,7 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 
 | Module | Owns |
 | --- | --- |
-| `accounts` | The link to Clerk, EKI's record of each person, administrators' two-step sign-in |
+| `accounts` | The link to Clerk, èki's record of each person, administrators' two-step sign-in |
 | `stores` | Shops, addresses, roles and team, setup steps, products, sales figures |
 | `orders` | Checkout, stock, the path an order takes, messages about it |
 | `payments` | Paystack: paying, signed messages, refunds, the regular check |
@@ -33,12 +33,12 @@ The base domain is the `BASE_DOMAIN` setting. The database stores only the shop'
 
 ## Signing in
 
-[Clerk](https://clerk.com) holds passwords, emails the confirmation codes, resets passwords and limits repeated tries. EKI draws its own forms and talks to Clerk through its hooks. No password reaches EKI.
+[Clerk](https://clerk.com) holds passwords, emails the confirmation codes, resets passwords and limits repeated tries. èki draws its own forms and talks to Clerk through its hooks. No password reaches èki.
 
-- **EKI keeps its own person.** The first time a Clerk user arrives, `accountFor` checks that their email is confirmed and makes a row in `accounts.user` with an id of its own. Shops, teams and the activity log point at that id, so changing sign-in provider would not touch them. The row refreshes daily.
+- **èki keeps its own person.** The first time a Clerk user arrives, `accountFor` checks that their email is confirmed and makes a row in `accounts.user` with an id of its own. Shops, teams and the activity log point at that id, so changing sign-in provider would not touch them. The row refreshes daily.
 - **Only `app.` and `admin.` load Clerk.** `src/proxy.ts` gives each its own accepted origin. Shops and the marketplace never see a session.
 - **Every page and action checks for itself** through `requirePerson`, `requireStore` or `requireAdmin`.
-- **Administrators also need a code from their phone.** EKI does this itself in `two-step.ts`, because Clerk's version needs its paid plan. Secrets are encrypted, each code works once, five wrong codes lock it for 15 minutes, and a pass lasts 12 hours for one session.
+- **Administrators also need a code from their phone.** èki does this itself in `two-step.ts`, because Clerk's version needs its paid plan. Secrets are encrypted, each code works once, five wrong codes lock it for 15 minutes, and a pass lasts 12 hours for one session.
 - **Sign-up says when an email is already taken.** Clerk limits how fast anyone can test addresses this way. Sign-in and password reset do not say.
 
 ## Keeping shops apart
@@ -71,9 +71,9 @@ Whole numbers of the smallest unit (kobo) with a currency code. Currency, decima
 - **The server decides the price.** The browser sends what is wanted and the total it showed. If the two totals differ, nothing is ordered and the customer sees the new one.
 - **Placing an order locks its products in one fixed order**, takes the stock and writes the order in one transaction. Each try carries its own id, so a repeated tap returns the same order.
 - **Unpaid goods are held** for 15 minutes when paying online and 24 hours for a bank transfer. Then the order closes and the stock returns.
-- **Only Paystack's own answer marks an online order paid.** Its message is checked, saved and answered. EKI then asks Paystack directly and compares the amount and currency. A mismatch goes to the seller to look at.
+- **Only Paystack's own answer marks an online order paid.** Its message is checked, saved and answered. èki then asks Paystack directly and compares the amount and currency. A mismatch goes to the seller to look at.
 - **A late payment** is honoured if the goods are still there. If not, the shop is asked to refund or restock.
-- **Money goes to the shop's own Paystack subaccount.** EKI takes no commission.
+- **Money goes to the shop's own Paystack subaccount.** èki takes no commission.
 - **Goods for a bank transfer leave only once the seller confirms the money.** Accepting an order leaves its 24 hours running. Starting work on it stops the clock.
 - **Wrong discount codes are counted** for each signed-in person, ten an hour. Good codes never count.
 - **A refund is written down before it is sent**, under a name of its own, so it is never sent twice.

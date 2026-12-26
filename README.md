@@ -1,4 +1,4 @@
-# EKI
+# èki
 
 Your market. Your world. A platform where small businesses open their own online shops, and everyone can shop from all of them in one place.
 
@@ -25,7 +25,7 @@ npm run dev
 | http://admin.localhost:3000 | Administration |
 | http://localhost:3000/shop/your-shop | A shop. http://your-shop.localhost:3000 works too |
 
-Sign-up needs the test keys of the EKI app in [Clerk](https://dashboard.clerk.com). To try it without real email, use an address like `ada+clerk_test@example.com`. Clerk sends nothing to those, and the code is always 424242.
+Sign-up needs the test keys of the èki app in [Clerk](https://dashboard.clerk.com). To try it without real email, use an address like `ada+clerk_test@example.com`. Clerk sends nothing to those, and the code is always 424242.
 
 To fill an empty database with five demo shops: `node scripts/demo/seed-local.mjs $DATABASE_URL`
 

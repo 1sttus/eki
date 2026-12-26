@@ -113,7 +113,7 @@ function Footer({ market, ...props }: Props & { market: string }) {
             {instagram && <li><a href={`https://www.instagram.com/${instagram}/`} rel="noreferrer" className={link}>Instagram</a></li>}
           </ul>
         </div>
-        <p className={`${wide} pb-8 text-[15px]`}><a href={market} className="underline underline-offset-4">More shops on EKI</a></p>
+        <p className={`${wide} pb-8 text-[15px]`}><a href={market} className="underline underline-offset-4">More shops on èki</a></p>
       </div>
     </footer>
   );
@@ -128,7 +128,7 @@ export function Look({ color, template, children }: { color: string; template: s
     "--page": design.page ?? "#ffffff", "--ink": design.ink ?? "#0e1240", "--muted": design.muted ?? "#5a5e7c", "--line": design.line ?? "#dcdeea", "--tile": design.tile ?? "#f2f3f8", "--card-r": design.radius,
     "--night": `color-mix(in srgb, ${c.strong} 34%, #0a0c08)`, "--glow": `color-mix(in srgb, ${c.color} 42%, #ffffff)`, "--bar": design.bar ?? "var(--page)", "--bar-ink": design.barInk ?? "var(--ink)",
     "--font-display": `"${design.display}", "Lexend Variable", sans-serif`, "--font-sans": `"${design.text}", "Lexend Variable", sans-serif`,
-    // A shop keeps its own headings and corners, whatever EKI's own pages use.
+    // A shop keeps its own headings and corners, whatever èki's own pages use.
     "--head-weight": 600, "--head-space": "-0.025em", "--radius-md": "14px", "--radius-lg": "24px",
   } as CSSProperties;
   return <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-base leading-relaxed text-(--ink) ${design.look ?? ""}`}>{children}</div>;
@@ -145,7 +145,7 @@ export const bagItems = (products: Product[], media: string): BagItem[] =>
 
 /** Shown on every page of a practice shop, so nobody mistakes it for a real one. */
 export const DemoNote = ({ children }: { children?: ReactNode }) => (
-  <p className="bg-gold px-4 py-2.5 text-center text-[15px] font-medium leading-snug text-ink"><strong>Demo shop.</strong> {children ?? "It is here to try EKI out. Nothing you order will be delivered, so do not send real money."}</p>
+  <p className="bg-sun px-4 py-2.5 text-center text-[15px] font-medium leading-snug text-ink"><strong>Demo shop.</strong> {children ?? "It is here to try èki out. Nothing you order will be delivered, so do not send real money."}</p>
 );
 
 /** `checkout` is where orders are placed. It is null while a shop has no way to be paid or to deliver, and orders then go by message. */

@@ -1,4 +1,4 @@
-/** Kept under the request limit of the hosts EKI runs on. Vercel refuses anything over 4.5 MB. */
+/** Kept under the request limit of the hosts èki runs on. Vercel refuses anything over 4.5 MB. */
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 export const PHOTO_TOO_BIG = "That photo is over 4 MB. Choose a smaller one.";
 

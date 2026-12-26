@@ -17,8 +17,8 @@ const Problem = ({ state }: { state: FormState }) => (state.error ? <Notice tone
 
 function Choice({ name, value, label, checked }: { name: string; value: string; label: string; checked?: boolean }) {
   return (
-    <label className="flex min-h-14 cursor-pointer items-center gap-3 border-2 border-line px-4 py-2 font-semibold hover:border-ink has-checked:border-bronze-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-bronze-deep">
-      <input type="radio" name={name} value={value} defaultChecked={checked} required className="h-5 w-5 accent-bronze-deep" />
+    <label className="flex min-h-14 cursor-pointer items-center gap-3 border-2 border-line px-4 py-2 font-semibold hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep">
+      <input type="radio" name={name} value={value} defaultChecked={checked} required className="h-5 w-5 accent-market-deep" />
       {label}
     </label>
   );
@@ -98,7 +98,7 @@ export function AddressForm({ id, around, shopName, current, open, cta }: { id: 
       <Problem state={state} />
       <div>
         <label htmlFor="slug" className="mb-1.5 block font-semibold">Your shop&apos;s address</label>
-        <div className="flex items-stretch overflow-hidden border-2 border-line focus-within:border-bronze-deep">
+        <div className="flex items-stretch overflow-hidden border-2 border-line focus-within:border-market-deep">
           {around.before && <span className="flex items-center bg-sheet pl-3.5 pr-2 font-display text-soft sm:text-xl">{around.before}</span>}
           <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, "-"))} className="min-h-14 min-w-0 flex-1 px-2.5 font-display text-xl font-semibold focus:outline-none" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} required aria-describedby="slug-status" />
           {around.after && <span className="flex items-center bg-sheet px-3.5 font-display text-xl text-soft">{around.after}</span>}
@@ -121,11 +121,11 @@ export function TemplateForm({ id, category, chosen, cta }: { id: string; catego
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <legend className="sr-only">Design</legend>
         {templatesFor(category).map((t) => (
-          <label key={t.key} className="cursor-pointer overflow-hidden border-2 border-line hover:border-ink has-checked:border-bronze-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-bronze-deep">
+          <label key={t.key} className="cursor-pointer overflow-hidden border-2 border-line hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep">
             <img src={previews[t.key].src} width={previews[t.key].width} height={previews[t.key].height} alt="" className="block aspect-[4/5] w-full border-b-2 border-line object-cover object-top" />
             <span className="block p-3 sm:p-4">
-              <span className="flex items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-bronze-deep" />{t.name}</span>
-              {t.trade === category && <span className="mt-1.5 block font-medium text-bronze-deep">Made for your kind of shop</span>}
+              <span className="flex items-center gap-2.5 font-display text-xl font-semibold"><input type="radio" name="template" value={t.key} defaultChecked={t.key === chosen} className="h-5 w-5 accent-market-deep" />{t.name}</span>
+              {t.trade === category && <span className="mt-1.5 block font-medium text-market-deep">Made for your kind of shop</span>}
               <span className="mt-1.5 block text-[15px] leading-snug text-soft">{t.text}</span>
             </span>
           </label>

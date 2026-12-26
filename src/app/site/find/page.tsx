@@ -26,7 +26,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
   };
   const narrowed = Boolean(min || max || offer || ready);
   const pages = Math.ceil(total / PAGE);
-  const row = "flex min-h-11 items-center justify-between gap-3 leading-tight hover:text-bronze-deep aria-[current]:font-semibold aria-[current]:text-bronze-deep";
+  const row = "flex min-h-11 items-center justify-between gap-3 leading-tight hover:text-market-deep aria-[current]:font-semibold aria-[current]:text-market-deep";
   const filters = (
     <>
       <nav aria-label="Categories">
@@ -50,8 +50,8 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
             <label className="text-[15px]">Highest<input name="max" inputMode="decimal" defaultValue={now.max} maxLength={14} className="input !px-3" /></label>
           </div>
         </fieldset>
-        <label className="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" name="offer" value="1" defaultChecked={offer} className="h-5 w-5 accent-bronze-deep" />Price cut</label>
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="ready" value="1" defaultChecked={ready} className="h-5 w-5 accent-bronze-deep" />Hide sold out</label>
+        <label className="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" name="offer" value="1" defaultChecked={offer} className="h-5 w-5 accent-market-deep" />Price cut</label>
+        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="ready" value="1" defaultChecked={ready} className="h-5 w-5 accent-market-deep" />Hide sold out</label>
         <button className="btn-dark mt-3 w-full">Show results</button>
         {narrowed && <p className="mt-3 text-center"><a className="link" href={link({ min: "", max: "", offer: "", ready: "" })}>Clear these</a></p>}
       </form>
@@ -69,11 +69,11 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
             <aside aria-label="Narrow it down" className="self-start bg-white p-5 max-lg:hidden">{filters}</aside>
             <div className="min-w-0">
               <details className="group/f mb-3 bg-white lg:hidden"><summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-medium">Categories and filters<span className="rotate-90 group-open/f:-rotate-90"><Next /></span></summary><div className="border-t border-line p-4">{filters}</div></details>
-              {goods.length > 0 && <nav aria-label="Order" className="mb-3 bg-white"><ul className="flex overflow-x-auto px-1.5 [scrollbar-width:none]">{Object.entries(sorts).map(([key, name]) => <li key={key}><a href={link({ sort: key === "best" ? "" : key })} aria-current={sort === key ? "page" : undefined} className="flex min-h-12 items-center whitespace-nowrap border-b-3 border-transparent px-3 hover:text-bronze-deep aria-[current]:border-bronze-deep aria-[current]:font-semibold">{q || key !== "best" ? name : "Mixed"}</a></li>)}</ul></nav>}
+              {goods.length > 0 && <nav aria-label="Order" className="mb-3 bg-white"><ul className="flex overflow-x-auto px-1.5 [scrollbar-width:none]">{Object.entries(sorts).map(([key, name]) => <li key={key}><a href={link({ sort: key === "best" ? "" : key })} aria-current={sort === key ? "page" : undefined} className="flex min-h-12 items-center whitespace-nowrap border-b-3 border-transparent px-3 hover:text-market-deep aria-[current]:border-market-deep aria-[current]:font-semibold">{q || key !== "best" ? name : "Mixed"}</a></li>)}</ul></nav>}
               {goods.length ? <GoodsGrid goods={goods} cols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5" /> : (
                 <div className="bg-white p-6 md:p-10">
-                  <p className="max-w-lg text-lg">{at > 1 ? "There is nothing on this page." : narrowed ? "Nothing fits those limits. Clear them to see more." : q ? "No shop has that yet. Try fewer words, or ask for it in your own words and EKI will suggest what comes close." : "Nothing is on sale here yet."}</p>
-                  <p className="mt-6 flex flex-wrap gap-3">{at > 1 ? <a href={link({})} className="btn">First page</a> : narrowed ? <a href={link({ min: "", max: "", offer: "", ready: "" })} className="btn">Clear limits</a> : <a href="/#ask-eki" className="btn">Ask EKI</a>}<a href="/shops" className="btn-quiet">See the shops</a></p>
+                  <p className="max-w-lg text-lg">{at > 1 ? "There is nothing on this page." : narrowed ? "Nothing fits those limits. Clear them to see more." : q ? "No shop has that yet. Try fewer words, or ask for it in your own words and èki will suggest what comes close." : "Nothing is on sale here yet."}</p>
+                  <p className="mt-6 flex flex-wrap gap-3">{at > 1 ? <a href={link({})} className="btn">First page</a> : narrowed ? <a href={link({ min: "", max: "", offer: "", ready: "" })} className="btn">Clear limits</a> : <a href="/#ask-eki" className="btn">Ask èki</a>}<a href="/shops" className="btn-quiet">See the shops</a></p>
                 </div>
               )}
               {pages > 1 && goods.length > 0 && (

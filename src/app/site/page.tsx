@@ -4,10 +4,11 @@ import { listAisles, listStalls, searchGoods, type Goods } from "@/modules/marke
 import { Assistant } from "./assistant";
 import { ClaimAddress } from "./free-shop";
 import { Showcase, type Shown } from "./showcase";
+import storefront from "./storefront.webp";
 import { aisleHref, Demo, GoodsCard, GoodsGrid, Market, Next, page, Stalls } from "./parts";
 
 export const metadata: Metadata = {
-  title: { absolute: "EKI, the market for small shops" }, description: "Buy from small shops in one place. See everything on sale, look by category, or ask for what you want.",
+  title: { absolute: "èki, the market for small shops" }, description: "Buy from small shops in one place. See everything on sale, look by category, or ask for what you want.",
   alternates: { canonical: marketUrl() },
 };
 
@@ -30,18 +31,18 @@ export default async function Home() {
   const top = shown.length ? `grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] ${beside.length ? "xl:grid-cols-[16rem_minmax(0,1fr)_17rem]" : ""}` : "";
   return (
     <>
-      <a href="#free" className="block bg-ink px-4 py-2.5 text-center text-white hover:bg-bronze-deep"><span className="font-medium">Get your store space on EKI for free, with your own URL.</span> <span className="whitespace-nowrap underline underline-offset-4">See how</span></a>
+      <a href="#free" className="block bg-ink px-4 py-2.5 text-center text-white hover:bg-market-deep"><span className="font-medium">Get your store space on èki for free, with your own URL.</span> <span className="whitespace-nowrap underline underline-offset-4">See how</span></a>
       <Market search>
         <main className="flex-1 bg-sheet pb-14 pt-3 md:pt-4">
-          <h1 className="sr-only">EKI, the market for small shops</h1>
+          <h1 className="sr-only">èki, the market for small shops</h1>
           {shown.length > 0 && (
             <div className={`${page} ${top}`}>
               <nav aria-label="Browse by category" className="bg-white py-2 max-lg:hidden">
-                <ul>{side.map((s) => <li key={s.href}><a href={s.href} className={`flex min-h-11 items-center justify-between gap-2 px-4 leading-tight hover:bg-sheet hover:text-bronze-deep ${s.inner ? "pl-7" : "font-medium"}`}>{s.name}<Next /></a></li>)}</ul>
+                <ul>{side.map((s) => <li key={s.href}><a href={s.href} className={`flex min-h-11 items-center justify-between gap-2 px-4 leading-tight hover:bg-sheet hover:text-market-deep ${s.inner ? "pl-7" : "font-medium"}`}>{s.name}<Next /></a></li>)}</ul>
               </nav>
               <Showcase goods={shown} />
               {beside.length > 0 && <div className="grid grid-cols-2 gap-3 lg:col-span-2 xl:col-span-1 xl:grid-cols-1">{beside.map((g) => (
-                <a key={g.id} href={g.href} className="group relative flex items-center gap-3 bg-white p-3 hover:outline-2 hover:outline-bronze-deep max-sm:flex-col max-sm:items-stretch xl:flex-col xl:items-stretch">
+                <a key={g.id} href={g.href} className="group relative flex items-center gap-3 bg-white p-3 hover:outline-2 hover:outline-market-deep max-sm:flex-col max-sm:items-stretch xl:flex-col xl:items-stretch">
                   {g.demo && <Demo className="absolute left-3 top-3" />}
                   <img src={g.image!} alt="" className="aspect-square w-full object-cover sm:w-32 xl:aspect-[5/3] xl:w-full" />
                   <span className="min-w-0"><span className="line-clamp-1 font-medium group-hover:underline">{g.name}</span><span className="block font-semibold tabular-nums">{g.price}</span></span>
@@ -70,7 +71,7 @@ export default async function Home() {
 
           {offers.length > 1 && (
             <section aria-labelledby="offers" className={`${page} pt-3`}>
-              <div className="bg-bronze p-3 md:p-5">
+              <div className="bg-sun p-3 md:p-5">
                 <div className="flex items-baseline justify-between gap-4 px-1"><h2 id="offers" className={h2}>Prices cut now</h2><a href="/find?offer=1" className="py-1.5 font-medium underline underline-offset-4 hover:no-underline">See all</a></div>
                 <ul className="-mx-3 mt-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:thin] md:mx-0 md:gap-3 md:px-0">{offers.map((g) => <li key={g.id} className="w-40 shrink-0 snap-start md:w-52"><GoodsCard g={g} /></li>)}</ul>
               </div>
@@ -79,7 +80,7 @@ export default async function Home() {
 
           <section id="ask-eki" aria-labelledby="ask-title" className={`${page} scroll-mt-32 pt-3`}>
             <div className="grid gap-x-12 gap-y-5 bg-ink p-5 text-white md:p-8 lg:grid-cols-[20rem_minmax(0,1fr)]">
-              <h2 id="ask-title" className="text-[clamp(1.75rem,3.4vw,2.6rem)]">Not sure what to get? Ask EKI</h2>
+              <h2 id="ask-title" className="text-[clamp(1.75rem,3.4vw,2.6rem)]">Not sure what to get? Ask èki</h2>
               <div className="min-w-0"><Assistant ideas={ideasFor(goods)} /></div>
             </div>
           </section>
@@ -107,13 +108,13 @@ export default async function Home() {
           <section id="free" aria-labelledby="free-shop-title" className={`${page} scroll-mt-32 pt-12`}>
             <div className="grid bg-ink text-white lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
               <div className="p-6 md:p-12">
-                <h2 id="free-shop-title" className="max-w-xl text-[clamp(2.1rem,5vw,3.4rem)] leading-[1.05]">Get your shop space on EKI, free, with your own web address</h2>
+                <h2 id="free-shop-title" className="max-w-xl text-[clamp(2.1rem,5vw,3.4rem)] leading-[1.05]">Get your shop space on èki, free, with your own web address</h2>
                 <div className="mt-7"><ClaimAddress around={addressParts()} signUp={appUrl("/sign-up")} /></div>
                 <ul className="mt-9 grid gap-x-8 gap-y-5 sm:grid-cols-3">
                   {[["A design for your trade", "Fashion, food, cakes, gadgets and more."], ["Orders in one place", "Stock, payments and receipts on your phone."], ["A place on this market", "Ask for one once your shop is open. It needs a subscription."]].map(([title, text]) => <li key={title}><h3 className="text-xl">{title}</h3><p className="mt-1 leading-snug">{text}</p></li>)}
                 </ul>
               </div>
-              <img src="/demo/gallery-3.webp" alt="" loading="lazy" className="h-full max-h-[40rem] w-full object-cover max-lg:hidden" />
+              <img src={storefront.src} alt="" loading="lazy" className="h-full max-h-[40rem] w-full object-cover max-lg:hidden" />
             </div>
           </section>
         </main>

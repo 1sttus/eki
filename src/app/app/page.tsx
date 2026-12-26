@@ -24,7 +24,7 @@ export default async function Page() {
               <span className="min-w-0 p-4 md:p-5">
                 <span className="block truncate font-display text-2xl font-bold">{s.name || "Unnamed shop"}</span>
                 <span className="block truncate text-soft">{s.slug ? shopLabel(s.slug) : "No address yet"}</span>
-                <span className="mt-1 block font-medium">{s.suspendedAt ? "Suspended by EKI" : s.publishedAt ? "Open" : "Not open yet"}{s.demo && ", demo shop"}</span>
+                <span className="mt-1 block font-medium">{s.suspendedAt ? "Suspended by èki" : s.publishedAt ? "Open" : "Not open yet"}{s.demo && ", demo shop"}</span>
               </span>
             </Link>
           </li>
@@ -53,7 +53,7 @@ export default async function Page() {
                 </li>
               ))}
             </ul>
-          ) : <p className="mt-3 text-lg">Nothing yet. What you buy from any shop on EKI shows here.</p>}
+          ) : <p className="mt-3 text-lg">Nothing yet. What you buy from any shop on èki shows here.</p>}
           <a href={marketUrl()} className={`${shops.length ? "btn-quiet" : "btn"} mt-6`}>Go shopping</a>
         </section>
         {!shops.length && (

@@ -11,7 +11,7 @@ export interface Account {
 const REFRESH = 24 * 60 * 60 * 1000;
 const clean = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-/** EKI's own record of a signed-in Clerk user, made on their first visit and refreshed daily. */
+/** èki's own record of a signed-in Clerk user, made on their first visit and refreshed daily. */
 export async function accountFor(clerkId: string): Promise<Account | null> {
   const found = await asAuth((db) => db.query(`select id, name, email, phone, "updatedAt" from "user" where clerk_id = $1`, [clerkId]));
   const known = found.rows[0];

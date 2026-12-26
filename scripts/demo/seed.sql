@@ -17,7 +17,7 @@ begin
       insert into store_profiles (store_id, headline, description, color, city, region, delivery)
         values (sid, s->>'headline', s->>'description', s->>'color', 'Lagos', 'Lagos', 'This is a demo shop, so nothing is delivered. The prices show how delivery areas work.');
       insert into store_settings (store_id, pickup, pickup_note, customer_rider, pay_transfer, pay_on_delivery, bank_name, bank_account_number, bank_account_name)
-        values (sid, true, 'Demo shop. There is nothing to collect.', true, true, true, 'EKI Test Bank', '0000000000', 'DEMO - DO NOT PAY');
+        values (sid, true, 'Demo shop. There is nothing to collect.', true, true, true, 'èki Test Bank', '0000000000', 'DEMO - DO NOT PAY');
       insert into delivery_areas (id, store_id, name, fee_minor, note, sort) values
         (gen_random_uuid(), sid, 'Lagos', 250000, 'One to two days.', 0), (gen_random_uuid(), sid, 'Other states', 500000, 'Three to five days.', 1);
       insert into store_domains (store_id, slug, is_primary) values (sid, s->>'slug', true);

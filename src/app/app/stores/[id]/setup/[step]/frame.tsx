@@ -15,7 +15,7 @@ export function SetupFrame({ step, title, lead, storeId, done, color, children }
       </header>
       {!done && (
         <div className="mx-auto max-w-2xl px-5"><div className="h-3 overflow-hidden bg-sheet" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={7} aria-valuenow={step} aria-valuetext={`Step ${step} of 7, ${steps[step - 1]}`}>
-          <div className="h-full rounded-full bg-bronze" style={{ width: `${(step / 7) * 100}%`, ...(color && { background: color }) }} />
+          <div className="h-full rounded-full bg-market" style={{ width: `${(step / 7) * 100}%`, ...(color && { background: color }) }} />
         </div></div>
       )}
       <main className="mx-auto max-w-2xl px-5 py-8 md:py-12">

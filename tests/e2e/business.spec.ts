@@ -65,7 +65,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await settle(page, "WELCOME10 is ready to use.");
 
   // The customer picks a size, uses the code and pays by transfer.
-  // They find it on the marketplace, and shop at EKI's own address.
+  // They find it on the marketplace, and shop at èki's own address.
   await putOnMarket(shop);
   await buyer.goto(url(null, `/find?q=adire+shirt`));
   await buyer.locator(`main a[href*="nkem-${id}"]`, { hasText: "Adire shirt" }).first().click();
@@ -76,7 +76,7 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await expect(buyer.getByText("₦12,000").first()).toBeVisible();
   await buyer.getByRole("button", { name: /^Add to bag/ }).click();
   await buyer.getByRole("link", { name: "Check out" }).click();
-  // Ordering needs an EKI account. The bag is still there after making one.
+  // Ordering needs an èki account. The bag is still there after making one.
   await expect(buyer.getByRole("heading", { name: "Create your free account to order" })).toBeVisible();
   await expect(buyer).toHaveURL(/sign-up\?next=/);
   await signUp(buyer, "Tola Ade", address("tola"), "", new URL(buyer.url()).search);
@@ -237,7 +237,7 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
   await page.getByRole("button", { name: "Save rider choice" }).click();
   await expect(page.getByText("Saved").nth(2)).toBeVisible();
 
-  // The buyer already has an account. The seller's does: anyone on EKI can buy from any shop.
+  // The buyer already has an account. The seller's does: anyone on èki can buy from any shop.
   const buyer = await (await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 1200, height: 800 }, isMobile: false, hasTouch: false })).newPage();
   const press = async (name: string | RegExp, role: "link" | "button" | "radio" | "textbox", key = "Enter") => {
     const target = buyer.getByRole(role, { name }).first();
@@ -281,10 +281,10 @@ test("a visitor finds things across shops, and the assistant says when it is onl
   await expect(page.getByRole("heading", { name: "Everything on the market" })).toBeVisible();
   await noSideways(page, "the marketplace");
   await page.getByLabel("What are you looking for?").fill(`${nonsense} qqvx`);
-  await page.getByRole("button", { name: "Ask EKI" }).click();
-  await expect(page.getByText("Nothing on EKI matches that yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Ask èki" }).click();
+  await expect(page.getByText("Nothing on èki matches that yet.")).toBeVisible();
   // The search box, and the list of departments, work before any script has loaded.
-  await page.getByRole("searchbox", { name: "Search EKI" }).fill(nonsense);
+  await page.getByRole("searchbox", { name: "Search èki" }).fill(nonsense);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("heading", { name: `Results for ${nonsense}` })).toBeVisible();
   await expect(page.getByText("No shop has that yet.")).toBeVisible();

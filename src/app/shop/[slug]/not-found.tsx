@@ -7,7 +7,7 @@ export default function NoShop() {
       <div className="mb-8"><Logo href={marketUrl()} /></div>
       <h1 className="text-4xl">Nothing here</h1>
       <p className="mt-3 text-lg text-soft">The shop may be closed, or this product may be gone.</p>
-      <a className="btn mt-8" href={marketUrl()}>See other shops on EKI</a>
+      <a className="btn mt-8" href={marketUrl()}>See other shops on èki</a>
     </main>
   );
 }

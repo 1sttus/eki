@@ -35,9 +35,9 @@ export function ProductForm({ storeId, currency, sections, aisles, initial }: { 
         <Field label={`Price (${currency})`} name="price" inputMode="decimal" defaultValue={v.price ?? ""} error={e.price} required />
         <Field label="Old price (optional)" name="was" inputMode="decimal" defaultValue={v.was ?? ""} error={e.was} hint="Shown crossed out, with the saving." />
         <Field label="Section (optional)" name="section" list="sections" defaultValue={v.section ?? ""} error={e.section} maxLength={40} autoComplete="off" hint="Groups products in your shop, like: Dresses." />
-        <Field label="Where on the EKI market?" name="kind" error={e.kind} hint="EKI picks from the product's name unless you choose.">
+        <Field label="Where on the èki market?" name="kind" error={e.kind} hint="èki picks from the product's name unless you choose.">
           <select id="kind" name="kind" defaultValue={v.kind ?? ""} key={v.kind ?? ""} className="input">
-            <option value="">Let EKI choose</option>
+            <option value="">Let èki choose</option>
             {aisles.map((a) => <optgroup key={a.name} label={a.name}>{a.kinds.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</optgroup>)}
           </select>
         </Field>
@@ -51,8 +51,8 @@ export function ProductForm({ storeId, currency, sections, aisles, initial }: { 
       <Field label="Tags (optional)" name="tags" defaultValue={v.tags ?? ""} error={e.tags} maxLength={400} hint="Other words people search for, with a comma between each, like: party, ankara." />
       <datalist id="sections">{sections.map((s) => <option key={s} value={s} />)}</datalist>
       {!initial && <Field label="Photo (optional)" name="photo" type="file" accept="image/png,image/jpeg,image/webp" hint="A phone photo is fine. The photo studio can give it a clean background afterwards." />}
-      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="featured" defaultChecked={v.featured === "on"} className="h-5 w-5 accent-bronze-deep" />Show this near the top of my shop</label>
-      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="hidden" defaultChecked={v.hidden === "on"} className="h-5 w-5 accent-bronze-deep" />Hide this from my shop for now</label>
+      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="featured" defaultChecked={v.featured === "on"} className="h-5 w-5 accent-market-deep" />Show this near the top of my shop</label>
+      <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name="hidden" defaultChecked={v.hidden === "on"} className="h-5 w-5 accent-market-deep" />Hide this from my shop for now</label>
       <Submit busy="Saving">{initial ? "Save product" : "Add product"}</Submit>
     </form>
   );

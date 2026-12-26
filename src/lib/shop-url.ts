@@ -10,7 +10,7 @@ export const appUrl = (path = "/") => urlFor(env.baseDomain, "app", path);
 /** Whether name.eki.space opens without a security warning. See SHOP_SUBDOMAINS in env.ts. */
 export const hasOwnAddress = (slug: string) => env.shopSubdomains === "all" || env.shopSubdomains.includes(slug);
 
-/** The address EKI gives out for a shop: name.eki.space when that is safe to open, and eki.space/shop/name until then. */
+/** The address èki gives out for a shop: name.eki.space when that is safe to open, and eki.space/shop/name until then. */
 export const shopUrl = (slug: string, path = "/") =>
   hasOwnAddress(slug) ? urlFor(env.baseDomain, slug, path) : marketUrl(`/shop/${slug}${path === "/" ? "" : path}`);
 

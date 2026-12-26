@@ -31,12 +31,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   let banks: Bank[] = [];
   if (bank && env.paystackKey) banks = await listBanks(store.currency).catch(() => []);
   const base = `/stores/${id}`;
-  const box = "h-5 w-5 shrink-0 accent-bronze-deep";
+  const box = "h-5 w-5 shrink-0 accent-market-deep";
   return (
     <Manage id={id} title="Settings" active="Settings">
       <div className="max-w-2xl space-y-12">
         <ul className="divide-y divide-line border-y border-line">
-          {([["Business details", "Name, phone, email and address", "2"], ["Shop address", "The link customers visit", "3"], ["Logo and colour", "Shown across your shop", "5"], ["Category", "What customers find you under", "1"]] as const).map(([title, text, step]) => <li key={title}><Link href={`${base}/setup/${step}`} className="flex min-h-14 flex-wrap items-center justify-between gap-x-5 px-1 py-2.5 hover:bg-sheet"><span className="font-display font-medium text-bronze-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}
+          {([["Business details", "Name, phone, email and address", "2"], ["Shop address", "The link customers visit", "3"], ["Logo and colour", "Shown across your shop", "5"], ["Category", "What customers find you under", "1"]] as const).map(([title, text, step]) => <li key={title}><Link href={`${base}/setup/${step}`} className="flex min-h-14 flex-wrap items-center justify-between gap-x-5 px-1 py-2.5 hover:bg-sheet"><span className="font-display font-medium text-market-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}
         </ul>
 
         <Part id="delivery" title="Delivery and collection" lead="Agree with your customers who books the dispatch rider. For the areas you list here, you do, and they see your price before they pay.">
@@ -53,9 +53,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="space-y-10">
             <div>
               <h3 className="mb-1 text-xl">Online payment</h3>
-              {!env.paystackKey ? <p className="text-soft">Card and USSD payment is not available on EKI yet. Use bank transfer or pay on delivery for now.</p> : (
+              {!env.paystackKey ? <p className="text-soft">Card and USSD payment is not available on èki yet. Use bank transfer or pay on delivery for now.</p> : (
                 <>
-                  <p className="mb-4 text-soft">Customers pay by card, transfer or USSD through Paystack. The money goes to your bank, not to EKI. Paystack takes its fee from each payment.</p>
+                  <p className="mb-4 text-soft">Customers pay by card, transfer or USSD through Paystack. The money goes to your bank, not to èki. Paystack takes its fee from each payment.</p>
                   {s.paystackSubaccount && <div className="mb-5"><Notice tone="plain">{s.payOnline ? "On" : "Off"}. Paid to {s.payoutName}, {s.payoutBank}, account ending {s.payoutLast4}.</Notice>{bank && <form action={switchOnline.bind(null, id, !s.payOnline)} className="mt-3"><Submit busy="Saving" className="link">{s.payOnline ? "Turn online payment off" : "Turn online payment on"}</Submit></form>}</div>}
                   {bank ? banks.length ? <details open={!s.paystackSubaccount}><summary className="link cursor-pointer">{s.paystackSubaccount ? "Use a different account" : "Add your bank account"}</summary><div className="mt-4"><PaystackForm storeId={id} banks={banks} /></div></details> : <Notice tone="bad">Paystack is not answering, so the list of banks cannot be shown. Refresh in a few minutes.</Notice> : <p className="text-soft">Only the owner can change the bank account.</p>}
                 </>
@@ -86,7 +86,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </Form>
         </Part>
 
-        <Part id="messages" title="Notifications" lead={env.resendKey ? "News always shows on your home page. These go by email as well." : "News always shows on your home page. Email is not switched on at EKI yet, and will follow these choices when it is."}>
+        <Part id="messages" title="Notifications" lead={env.resendKey ? "News always shows on your home page. These go by email as well." : "News always shows on your home page. Email is not switched on at èki yet, and will follow these choices when it is."}>
           <Form action={saveNotices.bind(null, id)} button="Save notifications" look="btn-quiet">
             <Tick name="orders" initial={s.emailOrders}>Email my shop about new orders</Tick>
             <Tick name="customers" initial={s.emailCustomers}>Email customers as their order moves along</Tick>

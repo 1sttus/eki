@@ -6,7 +6,7 @@ export type Surface =
   | { kind: "shop"; slug: string }
   | { kind: "unknown" };
 
-/** Decides which part of EKI a request is for, from its Host header alone. */
+/** Decides which part of èki a request is for, from its Host header alone. */
 export function resolveHost(host: string | null | undefined, base: string): Surface {
   const name = (host ?? "").trim().toLowerCase();
   if (name === base) return { kind: "marketplace" };

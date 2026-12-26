@@ -3,13 +3,13 @@ import { marketUrl } from "@/lib/shop-url";
 import { listStalls } from "@/modules/marketplace/service";
 import { Market, page, Stalls } from "../parts";
 
-export const metadata: Metadata = { title: "Shops", description: "Every shop on the EKI market.", alternates: { canonical: marketUrl("/shops") } };
+export const metadata: Metadata = { title: "Shops", description: "Every shop on the èki market.", alternates: { canonical: marketUrl("/shops") } };
 export default async function Shops() {
   const stalls = await listStalls(120);
   return (
     <Market search>
       <main className="flex-1 bg-sheet pb-14"><div className={`${page} pt-6 md:pt-8`}>
-        <h1 className="mb-5 text-[clamp(1.75rem,4vw,2.6rem)]">Shops on EKI</h1>
+        <h1 className="mb-5 text-[clamp(1.75rem,4vw,2.6rem)]">Shops on èki</h1>
         {stalls.length ? <Stalls stalls={stalls} /> : <p className="text-lg">The first shops are setting up. <a className="link" href="/sell">Open yours</a></p>}
       </div></main>
     </Market>

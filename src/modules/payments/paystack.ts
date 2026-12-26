@@ -27,7 +27,7 @@ async function call<T>(method: "GET" | "POST" | "PUT", path: string, body?: unkn
 export const initialize = (o: { email: string; amountMinor: number; currency: string; reference: string; callbackUrl: string; subaccount: string; orderNumber: number }) =>
   call<{ authorization_url: string }>("POST", "/transaction/initialize", {
     email: o.email, amount: String(o.amountMinor), currency: o.currency, reference: o.reference, callback_url: o.callbackUrl,
-    // The shop is paid directly and pays Paystack's fee. EKI takes nothing.
+    // The shop is paid directly and pays Paystack's fee. èki takes nothing.
     subaccount: o.subaccount, bearer: "subaccount", transaction_charge: 0,
     metadata: JSON.stringify({ custom_fields: [{ display_name: "Order", variable_name: "order", value: String(o.orderNumber) }] }),
   }).then((d) => {

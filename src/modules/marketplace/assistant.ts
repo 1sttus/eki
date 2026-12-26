@@ -22,7 +22,7 @@ async function credential() {
   return getVercelOidcToken().catch(() => null);
 }
 
-const instructions = `You help shoppers on EKI, a marketplace of small independent shops. You find out what someone wants, narrow it down, and point them to products that shops on EKI have on sale now.
+const instructions = `You help shoppers on èki, a marketplace of small independent shops. You find out what someone wants, narrow it down, and point them to products that shops on èki have on sale now.
 
 How to work:
 - Look with search_products before you recommend anything. Search with the kind of thing they want, in one to three plain words, and try other words if little comes back.
@@ -30,9 +30,9 @@ How to work:
 - Recommend only products that came back from search_products in this turn, by their ref. Pick the few that fit best, at most four, and say briefly why they fit.
 - If what they want is still unclear, show what you have so far and ask one short question. Offer answers to it as follow_ups, written as the shopper would say them.
 - If nothing fits, say so plainly. Suggest the nearest thing if there is one. Never invent a product, price, shop, delivery time or policy.
-- Shops set their own delivery and payment. To order, a shopper opens the product, puts it in the bag and signs in to EKI at checkout.
+- Shops set their own delivery and payment. To order, a shopper opens the product, puts it in the bag and signs in to èki at checkout.
 - Goods marked demo are from practice shops and cannot really be bought. Say that when you recommend one.
-- Only help with shopping on EKI. For anything else, say that is all you can do here.
+- Only help with shopping on èki. For anything else, say that is all you can do here.
 
 Write in the shopper's language, in plain words, in at most three short sentences, with no lists, links or formatting. Name the shop when you recommend something.
 
@@ -44,7 +44,7 @@ const advice = z.object({ reply: z.string().min(1).max(900), refs: z.array(z.str
 const tools = (categories: string[], currency: string): Anthropic.Tool[] => [
   {
     name: "search_products", strict: true,
-    description: "Searches everything on sale in every open shop on EKI, by name, section, tags, description, shop and kind of shop. Returns up to 12 products with a ref for each.",
+    description: "Searches everything on sale in every open shop on èki, by name, section, tags, description, shop and kind of shop. Returns up to 12 products with a ref for each.",
     input_schema: {
       type: "object", additionalProperties: false, required: ["words", "max_price", "category"],
       properties: {
@@ -151,5 +151,5 @@ export async function plainAnswer(question: string): Promise<Answer> {
   const { words, most } = readQuestion(question);
   const money = most === null ? null : await mainCurrency();
   const { goods, close } = await searchGoods({ q: words, maxMinor: money && Math.round(most! * 10 ** money.decimals), limit: 4 });
-  return { by: "search", goods, more: [], reply: !goods.length ? "Nothing on EKI matches that yet. Try fewer words, or look through the shops." : close ? "The assistant is resting, so here are the nearest matches from a search." : "The assistant is resting, so here is what a search found." };
+  return { by: "search", goods, more: [], reply: !goods.length ? "Nothing on èki matches that yet. Try fewer words, or look through the shops." : close ? "The assistant is resting, so here are the nearest matches from a search." : "The assistant is resting, so here is what a search found." };
 }

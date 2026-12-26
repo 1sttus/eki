@@ -31,7 +31,7 @@ export const env = {
   },
   /**
    * Paystack's secret key, or null while online payment is off. A live key counts only once someone has confirmed
-   * whose balance pays for refunds, because if it is EKI's, a shop's refunds would come out of EKI's money.
+   * whose balance pays for refunds, because if it is èki's, a shop's refunds would come out of èki's money.
    */
   get paystackKey() {
     const key = process.env.PAYSTACK_SECRET_KEY || null;

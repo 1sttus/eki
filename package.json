@@ -29,6 +29,7 @@
     "@fontsource-variable/jost": "^6.0.0",
     "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource-variable/libre-caslon-condensed": "^5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
     "@fontsource-variable/schibsted-grotesk": "^6.0.0",
     "@fontsource-variable/source-serif-4": "^6.0.0",
     "@vercel/functions": "^4.0.8",

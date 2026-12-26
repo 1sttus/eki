@@ -73,7 +73,7 @@ export function SaleForm({ storeId, goods, money }: { storeId: string; goods: Go
         <Field label="Customer's phone (optional)" name="phone" type="tel" maxLength={20} autoComplete="off" error={problem.fields?.phone} hint="Lets you send the receipt on WhatsApp." />
         <fieldset>
           <legend className="mb-1.5 font-medium">How did they pay?</legend>
-          <div className="flex flex-wrap gap-2">{ways.map(([value, text]) => <label key={value} className="flex min-h-11 items-center gap-2.5 border-2 border-line bg-white px-4 font-medium has-checked:border-ink"><input type="radio" name="method" value={value} checked={method === value} onChange={() => setMethod(value)} className="h-4 w-4 accent-bronze-deep" />{text}</label>)}</div>
+          <div className="flex flex-wrap gap-2">{ways.map(([value, text]) => <label key={value} className="flex min-h-11 items-center gap-2.5 border-2 border-line bg-white px-4 font-medium has-checked:border-ink"><input type="radio" name="method" value={value} checked={method === value} onChange={() => setMethod(value)} className="h-4 w-4 accent-market-deep" />{text}</label>)}</div>
         </fieldset>
         <p className="flex items-baseline justify-between border-t-2 border-line pt-4 font-display text-2xl font-semibold tabular-nums"><span>Total</span><span>{show(total)}</span></p>
         <button className="btn w-full" disabled={busy || !lines.length}>{busy ? "Saving" : "Save and make receipt"}</button>

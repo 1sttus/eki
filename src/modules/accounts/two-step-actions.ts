@@ -12,7 +12,7 @@ export async function startTwoStep() {
   if (!person.justSignedIn) return null;
   const made = await begin(person.id);
   if (!made) return null;
-  const uri = `otpauth://totp/EKI:${encodeURIComponent(person.email)}?secret=${made.key}&issuer=EKI`;
+  const uri = `otpauth://totp/%C3%A8ki:${encodeURIComponent(person.email)}?secret=${made.key}&issuer=%C3%A8ki`;
   return { ...made, qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }) };
 }
 

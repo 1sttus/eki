@@ -31,7 +31,7 @@ export function Area({ initial = "", label, name, hint, rows = 3, maxLength }: {
 }
 export function Tick({ initial, name, children }: { initial: boolean; name: string; children: ReactNode }) {
   const { values } = useContext(Context);
-  return <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name={name} defaultChecked={values ? values[name] === "on" : initial} className="h-5 w-5 shrink-0 accent-bronze-deep" /><span>{children}</span></label>;
+  return <label className="flex min-h-12 items-center gap-3 font-medium"><input type="checkbox" name={name} defaultChecked={values ? values[name] === "on" : initial} className="h-5 w-5 shrink-0 accent-market-deep" /><span>{children}</span></label>;
 }
 export function Choose({ initial = "", label, name, hint, options }: { initial?: string; label: string; name: string; hint?: string; options: (readonly [value: string, text: string])[] }) {
   const { values, fields } = useContext(Context);

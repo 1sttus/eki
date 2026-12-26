@@ -113,7 +113,7 @@ export const listStalls = (limit = 60, stocked = false) =>
     }));
   });
 
-/** The currency prices are given in, until EKI has shops in a second country and has to ask. */
+/** The currency prices are given in, until èki has shops in a second country and has to ask. */
 export const mainCurrency = () =>
   asPublic(async (tx) => (await tx.execute<{ currency: string; decimals: number }>(sql`select s.currency::text as currency, n.currency_decimals as decimals from stores s join market_listings m on m.store_id = s.id join countries n on n.code = s.country
     group by 1, 2 order by count(*) desc limit 1`)).rows[0] ?? null);

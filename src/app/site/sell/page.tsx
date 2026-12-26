@@ -5,9 +5,9 @@ import { previews } from "@/modules/storefront/previews";
 import { Market } from "../parts";
 import { NameYourShop } from "./name-your-shop";
 
-export const metadata = { title: "Open a free shop on EKI", description: "Get your own online shop on EKI, free, with your own address and a design made for your trade.", alternates: { canonical: marketUrl("/sell") } };
+export const metadata = { title: "Open a free shop on èki", description: "Get your own online shop on èki, free, with your own address and a design made for your trade.", alternates: { canonical: marketUrl("/sell") } };
 
-const grounds = ["#f8f1e6", "#eff1f5", "#f0f6ef", "#f1e3d3"];
+const grounds = ["#e3f6ea", "#fff4d6", "#eef4f0", "#f4f7f5"];
 
 export default function Landing() {
   const signUp = appUrl("/sign-up");
@@ -40,11 +40,11 @@ export default function Landing() {
           <ol className="mt-10 grid gap-x-10 gap-y-10 md:mt-14 md:grid-cols-3">
             {[
               ["Say what you sell", "Pick a category, add your phone number and claim an address customers can remember."],
-              ["Make it look like yours", "Choose a design. Upload your logo and EKI picks out your colour from it."],
+              ["Make it look like yours", "Choose a design. Upload your logo and èki picks out your colour from it."],
               ["Add products and open", "A photo, a name and a price is enough. Skip it and come back if you are busy."],
             ].map(([title, text], i) => (
               <li key={title} className="flex gap-5 md:block">
-                <span aria-hidden className="font-display text-6xl font-semibold leading-none tracking-[-0.05em] text-bronze md:text-8xl">{i + 1}</span>
+                <span aria-hidden className="font-display text-6xl font-semibold leading-none tracking-[-0.05em] text-market md:text-8xl">{i + 1}</span>
                 <div>
                   <h3 className="text-2xl md:mt-5">{title}</h3>
                   <p className="mt-2 max-w-sm text-soft">{text}</p>
@@ -52,18 +52,18 @@ export default function Landing() {
               </li>
             ))}
           </ol>
-          <h3 className="mt-14 text-2xl md:mt-20">Want your products on the EKI market too?</h3>
-          <p className="mt-2 max-w-2xl text-lg text-soft">Your shop and its address are free. To show your products on EKI's front page and in its search, ask for a place from your dashboard. It needs a subscription, and EKI looks at every shop before letting it on.</p>
+          <h3 className="mt-14 text-2xl md:mt-20">Want your products on the èki market too?</h3>
+          <p className="mt-2 max-w-2xl text-lg text-soft">Your shop and its address are free. To show your products on èki's front page and in its search, ask for a place from your dashboard. It needs a subscription, and èki looks at every shop before letting it on.</p>
         </section>
 
         <section className="relative overflow-hidden bg-ink text-white">
-          <Symbol className="ml-auto w-3/4 md:absolute md:right-0 md:top-1/2 md:w-[min(46%,38rem)] md:-translate-y-1/2" />
+          <Symbol className="mx-auto h-56 md:absolute md:right-[12%] md:top-1/2 md:h-[72%] md:-translate-y-1/2" />
           <div className="px-6 pb-10 md:relative md:max-w-[52%] md:px-14 md:py-28">
             <h2 className="text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">Your shop stays yours</h2>
             <p className="mt-5 max-w-md text-lg">
-              Each shop on EKI has its own address, its own look and its own records, kept apart from every other seller. You can close your shop or change its address whenever you like.
+              Each shop on èki has its own address, its own look and its own records, kept apart from every other seller. You can close your shop or change its address whenever you like.
             </p>
-            <a href={`${signUp}?next=/new`} className="mt-8 inline-flex min-h-12 items-center bg-white px-7 font-medium text-ink hover:bg-gold">Start your shop</a>
+            <a href={`${signUp}?next=/new`} className="mt-8 inline-flex min-h-12 items-center bg-white px-7 font-medium text-ink hover:bg-sun">Start your shop</a>
           </div>
         </section>
       </main>

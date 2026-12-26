@@ -6,7 +6,7 @@ export const maxDuration = 60;
 const body = z.object({ question: z.string().trim().min(2).max(300), before: z.array(z.object({ who: z.enum(["me", "eki"]), text: z.string().max(900) })).max(6) });
 const say = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
-/** One question to the shopping assistant. Open to everyone, so it is counted, and only EKI's own pages may send it. */
+/** One question to the shopping assistant. Open to everyone, so it is counted, and only èki's own pages may send it. */
 export async function POST(request: Request) {
   const { headers } = request;
   const host = headers.get("x-forwarded-host") ?? headers.get("host");
