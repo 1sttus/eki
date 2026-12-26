@@ -1,3 +1,4 @@
+import { bookedText } from "./ways";
 import type { ReactNode } from "react";
 import QRCode from "qrcode";
 import type { orderLines, orders } from "@/db/schema";
@@ -23,7 +24,7 @@ export async function Receipt({ kind, order: o, lines, shop, country, link, tool
   const code = link && (await QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "L" }));
   const cell = "py-2.5 pr-4 text-left align-top";
   const lead = [shop.address, [...new Set([shop.city, shop.region])].filter(Boolean).join(", "), shop.phone, shop.email].filter(Boolean).join("\n");
-  const person = [o.address, o.pickup ? "" : o.area, o.phone].filter(Boolean).join("\n");
+  const person = [o.address, o.pickup ? "" : o.area, o.phone, o.doneAt ? bookedText(o, country.locale) : ""].filter(Boolean).join("\n");
   return (
     <main className="mx-auto max-w-2xl px-6 py-10 print:p-0">
       {tools}
@@ -39,12 +40,12 @@ export async function Receipt({ kind, order: o, lines, shop, country, link, tool
       </table>
       <dl className="ml-auto mt-4 max-w-xs space-y-1 tabular-nums [&>div]:flex [&>div]:justify-between">
         {o.discountMinor > 0 && <div><dt>Discount</dt><dd>-{money(o.discountMinor)}</dd></div>}
-        {!o.pickup && <div><dt>Delivery</dt><dd>{money(o.deliveryMinor)}</dd></div>}
+        {!o.pickup && !o.doneAt && <div><dt>Delivery</dt><dd>{money(o.deliveryMinor)}</dd></div>}
         <div className="border-t-2 border-ink pt-2 text-xl font-semibold"><dt>Total</dt><dd>{money(o.totalMinor)}</dd></div>
         {o.refundedMinor > 0 && <div><dt>Refunded</dt><dd>-{money(o.refundedMinor)}</dd></div>}
       </dl>
       <footer className="mt-10 flex items-end justify-between gap-6 border-t border-line pt-6">
-        <div><p className="font-medium">{paymentName(o)}{o.payment === "paid" && `. ${methodName[o.method]}`}</p><p className="mt-1 text-soft">Thank you for shopping with {shop.name}.</p></div>
+        <div><p className="font-medium">{paymentName(o)}{o.payment === "paid" && `. ${o.doneAt && o.method === "delivery" ? "Paid in person" : methodName[o.method]}`}</p><p className="mt-1 text-soft">Thank you for shopping with {shop.name}.</p></div>
         {code && <div className="shrink-0 text-center"><div className="mx-auto h-24 w-24 [&_svg]:h-full [&_svg]:w-full" role="img" aria-label="Code that opens this receipt online" dangerouslySetInnerHTML={{ __html: code }} /><p className="mt-1.5 text-sm text-soft">Scan for your copy</p></div>}
       </footer>
     </main>

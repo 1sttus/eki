@@ -98,7 +98,7 @@ function Footer({ market, ...props }: Props & { market: string }) {
         <div className={`${wide} grid gap-8 border-t border-(--line) py-10 md:grid-cols-3`}>
           {delivery && <div><Icon name="truck" /><h2 className="mt-3 text-xl">Delivery</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{delivery}</p></div>}
           {returns && <div><Icon name="back" /><h2 className="mt-3 text-xl">Returns</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{returns}</p></div>}
-          {chat && <div><Icon name="chat" /><h2 className="mt-3 text-xl">Order on WhatsApp</h2><p className="mt-1.5 text-(--muted)">Prefer to talk first? Fill your cart and send it to us there.</p></div>}
+          {chat && <div><Icon name="chat" /><h2 className="mt-3 text-xl">Order on WhatsApp</h2><p className="mt-1.5 text-(--muted)">Prefer to talk? Send us what you want from its page or from your cart.</p></div>}
         </div>
       )}
       <div className="bg-(--shop) text-(--shop-on)">
@@ -156,7 +156,7 @@ export function Look({ color, layout, style: own = {}, children }: { color: stri
 /** Everything a visitor can put in the bag. A product with sizes or colours is one entry for each. */
 export const bagItems = (products: Product[], media: string): BagItem[] =>
   products.flatMap<BagItem>((p) => {
-    const one = { product: p.id, name: p.name, currency: p.currency, image: p.imageId && src(media, p.imageId) };
+    const one = { product: p.id, name: p.name, currency: p.currency, image: p.imageId && src(media, p.imageId), serviceAt: p.serviceAt };
     return p.variants.length
       ? p.variants.map((v) => ({ ...one, id: `${p.id}.${v.id}`, variant: v.id, choices: v.choices.join(", "), priceMinor: v.priceMinor ?? p.priceMinor, stock: v.stock }))
       : [{ ...one, id: p.id, variant: null, choices: "", priceMinor: p.priceMinor, stock: p.stock }];
@@ -167,8 +167,8 @@ export const DemoNote = ({ children }: { children?: ReactNode }) => (
   <p className="bg-sun px-4 py-2.5 text-center text-[15px] font-medium leading-snug text-ink"><strong>Demo shop.</strong> {children ?? "It is here to try èki out. Nothing you order will be delivered, so do not send real money."}</p>
 );
 
-/** `checkout` is where orders are placed. It is null while a shop has no way to be paid or to deliver, and orders then go by message. */
-export function Storefront({ view, checkout = null, demo = false, category, ...given }: Props & { view: View; category: string; checkout?: string | null; demo?: boolean }) {
+/** `checkout` is where orders are placed. It is null while a shop has no way to be paid. Without `sends` it has no way to deliver either, and goods go by message. */
+export function Storefront({ view, checkout = null, sends = true, demo = false, category, ...given }: Props & { view: View; category: string; checkout?: string | null; sends?: boolean; demo?: boolean }) {
   const { media } = given;
   const shop = { ...given.shop, profile: { ...given.shop.profile, headline: captionOf(given.shop.profile.headline, category) } };
   const props = { ...given, shop };
@@ -178,7 +178,7 @@ export function Storefront({ view, checkout = null, demo = false, category, ...g
   const { chat, email } = reach(shop);
   return (
     <Look color={shop.profile.color} layout={shop.layout} style={shop.style}>
-      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout, carts: marketUrl("/cart") }} items={bagItems(shop.products, media)}>
+      <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout, sends, carts: marketUrl("/cart") }} items={bagItems(shop.products, media)}>
         {demo && <DemoNote />}
         {view.kind !== "home" && <PhoneBar {...props} view={view} />}
         <div className={view.kind === "home" ? "contents" : "contents max-md:hidden"}>{market ? <><Strip {...props} /><MarketHeader {...props} /></> : <Header {...props} design={design} />}</div>

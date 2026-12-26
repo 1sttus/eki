@@ -80,6 +80,9 @@ Whole numbers of the smallest unit (kobo) with a currency code. Currency, decima
 - **`/hooks/check` runs every ten minutes** and settles anything a lost message left behind.
 - **Orders cannot be edited or deleted by a shop.** The database allows changes to an order's state, not its contents.
 
+- **`orders/ways.ts` says how a cart can reach the customer.** The checkout page and the server both ask it, so the page never offers a way the server would refuse. An order made only of services has `done_at` and is a booking. The database refuses a rider or a delivery price on one.
+- **Emails are queued with the change they tell about**, in `mail/outbox.ts`, and `/hooks/check` sends again what failed.
+
 ## The marketplace
 
 A shop opens at `name.eki.space` when that address has a certificate, and at `eki.space/shop/name` until then. `src/proxy.ts` tells the pages which one they are on, and `src/lib/shop-url.ts` writes every link. `SHOP_SUBDOMAINS` lists the shops whose own address has a certificate, or is `yes` once a wildcard covers them all. Those shops open only at their own address: `eki.space/shop/name` forwards there, so a customer never has two carts.
@@ -96,7 +99,7 @@ A shop can write down a sale it made in person. The database accepts one only if
 
 A shop's goods are on the market only while its row in `market_listings` is approved and its last paid day has not passed. The policy on that table is what enforces it: `eki_public` cannot see any other row, and every market query joins it. A shop may add its row and ask again, and has no right to write the decision. Its own address does not depend on this.
 
-`kinds` holds the kinds of thing under each department. The database files each product when it is saved: `products.kind` is the seller's choice, and `shown_kind` is that or what `guess_kind` makes of the name, section and tags.
+`kinds` holds the kinds of thing under each department. The database files each product when it is saved: `products.kind` is the seller's choice, and `shown_kind` is that or what `guess_kind` makes of the name, section and tags. A trigger refuses goods filed with services and the other way round. When nothing on the list fits, `products.own_kind` or `stores.own_trade` holds the seller's own words, and the market groups those by spelling under a key that starts `own:`.
 
 The assistant (`marketplace/assistant.ts`) searches with the same rights as any visitor. It can only point to products its own searches returned, and the page shows their real names and prices from the database. What sellers write is given to it as information, never as instructions. It answers 20 questions an hour for one visitor and `ASSISTANT_DAILY` for everyone, 100 unless set.
 

@@ -4,7 +4,9 @@ import type { Tx } from "@/db/client";
 import { products, productVariants, stockMoves } from "@/db/schema";
 import { parseMoney } from "@/lib/money";
 import { lockProducts } from "@/modules/orders/stock";
+import type { ServiceAt } from "@/modules/orders/ways";
 import { fieldErrors, text } from "./form-state";
+import { ownName } from "./kinds";
 import { StoreProblem } from "./service";
 
 export const MOST_CHOICES = 60;
@@ -14,7 +16,7 @@ const whole = z.string().trim().regex(/^\d{0,7}$/, "Enter a whole number, or lea
 /** `stockWas` is the number the seller was looking at. If they did not change it, sales made meanwhile stand. */
 interface Stock { stock: number | null; stockWas?: number | null }
 export interface ProductInput extends Stock {
-  name: string; description: string; priceMinor: number; wasPriceMinor: number | null; section: string; kind?: string | null; featured: boolean; hidden: boolean; tags: string[];
+  name: string; description: string; priceMinor: number; wasPriceMinor: number | null; section: string; kind?: string | null; ownKind?: string; serviceAt?: ServiceAt | null; featured: boolean; hidden: boolean; tags: string[];
   options: string[]; variants: (Stock & { choices: string[]; priceMinor: number | null })[];
 }
 
@@ -25,6 +27,9 @@ const shape = z.object({
   was: z.string().default(""),
   section: text(40, "Use 40 characters or fewer.").default("").transform(clean),
   kind: z.string().max(40).default(""),
+  ownKind: z.string().max(200).default(""),
+  what: z.enum(["goods", "service"]).default("goods"),
+  serviceAt: z.enum(["either", "shop", "customer", "online"]).default("either"),
   tags: text(400, "Use fewer tags.").default("").transform((v) => [...new Set(v.split(",").map((t) => clean(t).toLowerCase()).filter(Boolean))])
     .pipe(z.array(z.string().max(30, "Keep each tag to 30 characters.")).max(15, "Use up to 15 tags.")),
   featured: z.literal("on").optional(),
@@ -43,6 +48,9 @@ export function readProductForm(raw: Record<string, string>, decimals: number): 
   const parsed = shape.safeParse(raw);
   if (!parsed.success) return { fields: fieldErrors(parsed.error) };
   const v = parsed.data;
+  const service = v.what === "service";
+  const named = v.kind === "own" ? ownName.safeParse(v.ownKind) : null;
+  if (named && !named.success) return { fields: { ownKind: named.error.issues[0]!.message } };
   const priceMinor = parseMoney(v.price, decimals);
   if (priceMinor === null) return { fields: { price: "Enter a price in numbers, like 4500." } };
   const wasPriceMinor = v.was.trim() ? parseMoney(v.was, decimals) : null;
@@ -64,14 +72,14 @@ export function readProductForm(raw: Record<string, string>, decimals: number): 
       if (row.choices.length !== options.length || seen.has(key)) return { fields: { variants: "Two of the choices are the same. Give each its own name." } };
       if (row.price.trim() && price === null) return { fields: { variants: `Enter the price for ${row.choices.join(", ")} in numbers, like 4500.` } };
       seen.add(key);
-      variants.push({ choices: row.choices, priceMinor: price === priceMinor ? null : price, stock: count(row.stock), stockWas: row.stockWas === undefined ? undefined : count(row.stockWas) });
+      variants.push({ choices: row.choices, priceMinor: price === priceMinor ? null : price, stock: service ? null : count(row.stock), stockWas: service || row.stockWas === undefined ? undefined : count(row.stockWas) });
     }
     if (!options.length) variants = [];
   }
   return {
     input: {
-      name: v.name, description: v.description, priceMinor, wasPriceMinor, section: v.section, kind: v.kind || null, featured: v.featured === "on", hidden: v.hidden === "on", tags: v.tags,
-      stock: count(v.stock), stockWas: v.stockWas === undefined ? undefined : count(v.stockWas), options, variants,
+      name: v.name, description: v.description, priceMinor, wasPriceMinor, section: v.section, kind: named ? null : v.kind || null, ownKind: named?.data ?? "", serviceAt: service ? v.serviceAt : null, featured: v.featured === "on", hidden: v.hidden === "on", tags: v.tags,
+      stock: service ? null : count(v.stock), stockWas: service || v.stockWas === undefined ? undefined : count(v.stockWas), options, variants,
     },
   };
 }
@@ -90,7 +98,9 @@ export async function writeProduct(tx: Tx, who: Who & { currency: string }, prod
     const [now] = await tx.select({ stock: products.stock }).from(products).where(and(eq(products.id, id), isNull(products.deletedAt)));
     if (!now) throw new StoreProblem("That product no longer exists.");
     before = now.stock;
-    await tx.update(products).set({ ...row, updatedAt: sql`now()` }).where(eq(products.id, id));
+    // Goods that become a service stop being counted, each size first and then the product.
+    if (input.serviceAt) await tx.update(productVariants).set({ stock: null }).where(eq(productVariants.productId, id));
+    await tx.update(products).set({ ...row, ...(input.serviceAt ? { stock: null } : {}), updatedAt: sql`now()` }).where(eq(products.id, id));
   } else await tx.insert(products).values({ id, storeId: who.storeId, currency: who.currency, ...row, stock: variants.length ? null : stock });
 
   const held = productId ? await tx.select().from(productVariants).where(and(eq(productVariants.productId, id), isNull(productVariants.removedAt))) : [];

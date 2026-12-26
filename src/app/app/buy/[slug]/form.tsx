@@ -4,6 +4,7 @@ import { formatMoney } from "@/lib/money";
 import { useReady } from "@/lib/use-bags";
 import { getQuote, sendOrder, type Placed } from "@/modules/orders/buy-actions";
 import type { checkoutOptions } from "@/modules/orders/checkout";
+import { hasWay, waysFor } from "@/modules/orders/ways";
 import { useBag } from "@/modules/storefront/bag";
 
 type Options = Awaited<ReturnType<typeof checkoutOptions>>;
@@ -32,10 +33,14 @@ const Pick = ({ name, value, checked, onChange, title, aside, children }: { name
   </label>
 );
 
-export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, options, returns }: { storeId: string; shopName: string; shopHref: string; buyer: { name: string; email: string; phone: string }; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
+export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, options, place: shopPlace, days, returns }: { place: string; days: [string, string]; storeId: string; shopName: string; shopHref: string; buyer: { name: string; email: string; phone: string }; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
   const { lines, ready, open } = useBag();
   const loaded = useReady();
-  const [place, setPlace] = useState(() => { const ways = [...(options.pickup ? ["pickup"] : []), ...(options.rider ? ["rider"] : []), ...options.areas.map((a) => a.id)]; return ways.length === 1 ? ways[0]! : ""; });
+  const [picked, setPlace] = useState("");
+  const ways = waysFor(lines.map((l) => l.item.serviceAt), { pickup: options.pickup, rider: options.rider, areas: options.areas.length > 0 });
+  const offered = [...(["pickup", "rider", "shop", "customer", "online"] as const).filter((w) => ways[w]), ...(ways.areas ? options.areas.map((a) => a.id) : [])];
+  // Changing the cart can take a way of getting it off the list.
+  const place = offered.includes(picked) ? picked : offered.length === 1 ? offered[0]! : "";
   const [method, setMethod] = useState<Options["methods"][number]>(options.methods[0]!);
   const [code, setCode] = useState("");
   const [typed, setTyped] = useState("");
@@ -50,7 +55,8 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
   const wanted = lines.map((l) => ({ product: l.item.product, variant: l.item.variant, quantity: l.quantity }));
   const asked = JSON.stringify(wanted);
   const fetched = place === "pickup" || place === "rider";
-  const area = place && !fetched ? place : null;
+  const area = options.areas.some((a) => a.id === place) ? place : null;
+  const visit = Boolean(area) || place === "customer";
 
   // The server works out the total each time something changes. What this page shows is only a copy of it.
   useEffect(() => {
@@ -81,7 +87,8 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
     event.preventDefault();
     if (busy) return;
     setFixed([]);
-    if (!place) return setState({ fields: { place: "Choose how you want to get your order." } });
+    if (!place) return setState({ fields: { place: ways.booking ? "Choose where you would like it done." : "Choose how you want to get your order." } });
+    if (ways.dated && !new FormData(event.currentTarget).get("day")) return setState({ fields: { day: "Choose the day you would like." } });
     if (!quote) return answer.error ? alert.current?.focus() : setState({ error: wait });
     const form = new FormData(event.currentTarget);
     const read = (name: string) => String(form.get(name) ?? "");
@@ -90,7 +97,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
     try {
       const result = await sendOrder(storeId, {
         attempt: attempt.current, lines: wanted, method, place, code, expectedMinor: quote.totalMinor,
-        name: read("name"), phone: read("phone"), email: read("email"), address: read("address"), note: read("note"),
+        name: read("name"), phone: read("phone"), email: read("email"), address: read("address"), note: read("note"), day: read("day"), time: read("time"),
       });
       if (result.go) return window.location.assign(result.go);
       if (result.again) attempt.current = "";
@@ -103,7 +110,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
   };
   // A message goes as soon as its box is changed.
   const e = Object.fromEntries(Object.entries(state.fields ?? {}).filter(([name]) => !fixed.includes(name)));
-  const label = busy ? "One moment" : method === "paystack" && quote?.totalMinor !== 0 ? `Pay ${quote ? show(quote.totalMinor) : ""}` : "Place order";
+  const label = busy ? "One moment" : method === "paystack" && quote?.totalMinor !== 0 ? `Pay ${quote ? show(quote.totalMinor) : ""}` : ways.booking ? "Send booking" : "Place order";
   const heading = "mb-4 text-2xl";
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-4 md:px-6">
@@ -111,16 +118,29 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
       <form onSubmit={submit} onInput={(x) => { const { name } = x.target as HTMLInputElement; if (state.fields?.[name]) setFixed((f) => [...f, name]); }} noValidate className="mt-6 grid gap-10 md:grid-cols-[1.4fr_1fr] md:gap-14">
         <div className="space-y-10">
           {(state.error || answer.error) && <div ref={alert} tabIndex={-1} role="alert" className="rounded-[min(var(--card-r),0.8rem)] bg-(--shop) px-4 py-3 font-semibold text-(--shop-on)">{state.error ?? answer.error}</div>}
-          <section>
-            <h2 className={heading}>How do you want to get it?</h2>
-            <div role="radiogroup" aria-label="How do you want to get it?" className="space-y-2.5">
-              {options.pickup && <Pick name="place" value="pickup" checked={place === "pickup"} onChange={() => setPlace("pickup")} title="Collect it yourself" aside="Free">{options.pickupNote}</Pick>}
-              {options.rider && <Pick name="place" value="rider" checked={place === "rider"} onChange={() => setPlace("rider")} title="Send my own rider" aside="You pay the rider">You book the rider. {shopName} tells you when to send them.</Pick>}
-              {options.areas.map((a) => <Pick key={a.id} name="place" value={a.id} checked={place === a.id} onChange={() => setPlace(a.id)} title={`Deliver to ${a.name}`} aside={a.feeMinor ? show(a.feeMinor) : "Free"}>{["The shop books the rider.", a.note].filter(Boolean).join(" ")}</Pick>)}
+          {!hasWay(ways) ? <p role="alert" className="text-lg">These cannot be ordered together, because the shop does them in different places. Take one out and order it on its own.</p> : <section>
+            <h2 className={heading}>{ways.booking ? "Where should it be done?" : "How do you want to get it?"}</h2>
+            <div role="radiogroup" aria-label={ways.booking ? "Where should it be done?" : "How do you want to get it?"} className="space-y-2.5">
+              {ways.shop && <Pick name="place" value="shop" checked={place === "shop"} onChange={() => setPlace("shop")} title={`At ${shopName}`}>{shopPlace || "The shop tells you where."}</Pick>}
+              {ways.customer && <Pick name="place" value="customer" checked={place === "customer"} onChange={() => setPlace("customer")} title="Come to me">If travel costs extra, the shop agrees it with you first.</Pick>}
+              {ways.online && <Pick name="place" value="online" checked={place === "online"} onChange={() => setPlace("online")} title="Online">{shopName} talks to you by phone or message, and sends you the work.</Pick>}
+              {ways.pickup && <Pick name="place" value="pickup" checked={place === "pickup"} onChange={() => setPlace("pickup")} title="Collect it yourself" aside="Free">{options.pickupNote}</Pick>}
+              {ways.rider && <Pick name="place" value="rider" checked={place === "rider"} onChange={() => setPlace("rider")} title="Send my own rider" aside="You pay the rider">You book the rider. {shopName} tells you when to send them.</Pick>}
+              {ways.areas && options.areas.map((a) => <Pick key={a.id} name="place" value={a.id} checked={place === a.id} onChange={() => setPlace(a.id)} title={`Deliver to ${a.name}`} aside={a.feeMinor ? show(a.feeMinor) : "Free"}>{["The shop books the rider.", a.note].filter(Boolean).join(" ")}</Pick>)}
             </div>
             {e.place && !place && <p role="alert" className="mt-2 font-semibold">{e.place}</p>}
-            {area && <div className="mt-5"><Input label="Delivery address" name="address" area error={e.address} maxLength={300} autoComplete="street-address" hint="Street, area and a landmark help the rider." /></div>}
-          </section>
+            {visit && <div className="mt-5"><Input label={area ? "Delivery address" : "Your address"} name="address" area error={e.address} maxLength={300} autoComplete="street-address" hint={area ? "Street, area and a landmark help the rider." : "Street, area and a landmark help them find you."} /></div>}
+          </section>}
+          {ways.service && (
+            <section>
+              <h2 className={heading}>{ways.dated ? "When would you like it?" : "When do you need it?"}</h2>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Input label={ways.dated ? "Day" : "Day (optional)"} name="day" type="date" min={days[0]} max={days[1]} error={e.day} />
+                {ways.dated && <Input label="Time (optional)" name="time" type="time" error={e.time} />}
+              </div>
+              <p className="mt-2 text-[15px] text-(--muted)">{ways.dated ? `${shopName} agrees the day with you, or suggests another.` : `${shopName} tells you if it can be ready by then.`}</p>
+            </section>
+          )}
           <section className="space-y-5">
             <h2 className={heading}>Your details</h2>
             <Input label="Your name" name="name" error={e.name} maxLength={80} autoComplete="name" defaultValue={buyer.name} />
@@ -132,13 +152,13 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
             <section>
               <h2 className={heading}>How do you want to pay?</h2>
               <div role="radiogroup" aria-label="How do you want to pay?" className="space-y-2.5">
-                {options.methods.map((m) => <Pick key={m} name="method" value={m} checked={method === m} onChange={() => setMethod(m)} title={m === "delivery" && fetched ? "Pay when it is collected" : methods[m as keyof typeof methods][0]}>{m === "delivery" && fetched ? "Pay the shop when your order is collected." : methods[m as keyof typeof methods][1]}</Pick>)}
+                {options.methods.map((m) => <Pick key={m} name="method" value={m} checked={method === m} onChange={() => setMethod(m)} title={m === "delivery" && ways.booking ? "Pay when it is done" : m === "delivery" && fetched ? "Pay when it is collected" : methods[m as keyof typeof methods][0]}>{ways.booking && m !== "paystack" ? (m === "delivery" ? "Pay the shop once the work is done." : "You get the shop's account number next. Your booking is held for 24 hours.") : m === "delivery" && fetched ? "Pay the shop when your order is collected." : methods[m as keyof typeof methods][1]}</Pick>)}
               </div>
             </section>
           )}
         </div>
         <section className="self-start rounded-(--card-r) bg-(--tile) p-5 md:sticky md:top-6 md:p-6">
-          <div className="flex items-baseline justify-between"><h2 className="text-2xl">Your order</h2><button type="button" onClick={open} className="min-h-11 font-medium underline underline-offset-4">Change</button></div>
+          <div className="flex items-baseline justify-between"><h2 className="text-2xl">{ways.booking ? "Your booking" : "Your order"}</h2><button type="button" onClick={open} className="min-h-11 font-medium underline underline-offset-4">Change</button></div>
           <ul className="mt-2 divide-y divide-(--line)">
             {lines.map(({ item, quantity }) => (
               <li key={item.id} className="flex justify-between gap-4 py-3"><span className="min-w-0 break-words">{quantity} x {item.name}{item.choices && <span className="block text-[15px] text-(--muted)">{item.choices}</span>}</span><span className="tabular-nums">{show(item.priceMinor * quantity)}</span></li>
@@ -154,13 +174,13 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
           </div>
           {quote && (
             <dl className="space-y-1.5 border-t border-(--line) pt-4 tabular-nums [&>div]:flex [&>div]:justify-between" aria-live="polite">
-              <div><dt>Goods</dt><dd>{show(quote.subtotalMinor)}</dd></div>
+              <div><dt>{ways.booking ? "Services" : "Goods"}</dt><dd>{show(quote.subtotalMinor)}</dd></div>
               {quote.discountMinor > 0 && <div><dt>Discount</dt><dd>-{show(quote.discountMinor)}</dd></div>}
-              <div><dt>Delivery</dt><dd>{!place ? "Choose above" : place === "rider" ? "Your own rider" : quote.deliveryMinor ? show(quote.deliveryMinor) : "Free"}</dd></div>
+              {!ways.booking && <div><dt>Delivery</dt><dd>{!place ? "Choose above" : place === "rider" ? "Your own rider" : quote.deliveryMinor ? show(quote.deliveryMinor) : "Free"}</dd></div>}
               <div className="pt-2 font-display text-xl font-semibold"><dt>Total</dt><dd>{show(quote.totalMinor)}</dd></div>
             </dl>
           )}
-          <button className="shop-btn mt-5 w-full" disabled={busy || !loaded}>{label}</button>
+          <button className="shop-btn mt-5 w-full" disabled={busy || !loaded || !hasWay(ways)}>{label}</button>
           {returns && <details className="mt-4 text-[15px]"><summary className="cursor-pointer font-medium">Returns</summary><p className="mt-1 whitespace-pre-line text-(--muted)">{returns}</p></details>}
         </section>
       </form>

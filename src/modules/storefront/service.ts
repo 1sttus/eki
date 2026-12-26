@@ -12,8 +12,8 @@ export function withVariants<P extends { id: string }, V extends { productId: st
 }
 
 /** Goods the seller left out of any section are grouped by what they are, so every shop can be browsed. */
-export const inSections = <P extends { section: string; shownKind: string | null }>(items: P[], names: { key: string; name: string }[]) =>
-  items.map((p) => (p.section ? p : { ...p, section: names.find((k) => k.key === p.shownKind)?.name ?? "" }));
+export const inSections = <P extends { section: string; shownKind: string | null; ownKind: string }>(items: P[], names: { key: string; name: string }[]) =>
+  items.map((p) => (p.section ? p : { ...p, section: names.find((k) => k.key === p.shownKind)?.name ?? p.ownKind }));
 
 /** An open shop as visitors see it, or null. Closed, suspended and missing shops look the same. */
 export const getOpenShop = cache((slug: string) =>

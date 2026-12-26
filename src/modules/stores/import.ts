@@ -1,7 +1,8 @@
 import { count, isNull } from "drizzle-orm";
 import type { Tx } from "@/db/client";
-import { products } from "@/db/schema";
+import { products, stores } from "@/db/schema";
 import { readCsv } from "@/lib/csv";
+import { SERVICES } from "./kinds";
 import { readProductForm, writeProduct, type ProductInput } from "./products";
 import { StoreProblem } from "./service";
 
@@ -38,11 +39,14 @@ export async function addSheet(tx: Tx, who: { storeId: string; personId: string;
   const [now] = await tx.select({ n: count() }).from(products).where(isNull(products.deletedAt));
   if (now!.n + items.length > MOST_PRODUCTS) throw new StoreProblem(`A shop can have up to ${MOST_PRODUCTS} products.`);
   const names = new Set((await tx.select({ name: products.name }).from(products).where(isNull(products.deletedAt))).map((p) => p.name.toLowerCase()));
+  // A shop that sells services lists services, wherever they are done.
+  const [shop] = await tx.select({ category: stores.category }).from(stores);
+  const service = shop?.category === SERVICES;
   let added = 0;
   for (const item of items) {
     if (names.has(item.name.toLowerCase())) continue;
     names.add(item.name.toLowerCase());
-    await writeProduct(tx, who, null, item);
+    await writeProduct(tx, who, null, service ? { ...item, stock: null, serviceAt: "either" } : item);
     added++;
   }
   return { added, skipped: items.length - added };

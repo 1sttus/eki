@@ -7,7 +7,8 @@ import { asStore } from "@/db/client";
 import { shopUrl } from "@/lib/shop-url";
 import { moneyIn } from "@/modules/orders/checkout";
 import { readOrder } from "@/modules/orders/manage";
-import { isOpen, methodName, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
+import { isOpen, methodFor, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
+import { bookedText, doneAtName } from "@/modules/orders/ways";
 import { confirmMoney, declineRefund, moveOrder, notReceived, refundOrder, saveRider, stopOrder } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
@@ -40,10 +41,11 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
   const paid = payments.find((p) => p.status === "paid");
   const odd = payments.find((p) => p.status === "review");
   const canStop = edit && isOpen(o.status) && (!needsManager(o) || manager);
+  const booked = bookedText(o, country.locale);
   const waitMoney = o.method === "transfer" && o.payment !== "paid" && (isOpen(o.status) || o.status === "expired");
   const riderForm = <Form action={saveRider.bind(null, id, o.id)} button="Save rider" look="btn-quiet"><Input label="Rider's name" name="name" maxLength={80} initial={o.riderName} /><Input label="Rider's phone" name="phone" type="tel" maxLength={20} initial={o.riderPhone} /></Form>;
   return (
-    <Manage id={id} title={`Order ${o.number}`} active="Orders" back={{ href: `/stores/${id}/orders`, text: "Back to orders" }} aside={<Status status={o.status}>{statusName(o)}</Status>}>
+    <Manage id={id} title={`${o.doneAt ? "Booking" : "Order"} ${o.number}`} active="Orders" back={{ href: `/stores/${id}/orders`, text: "Back to orders" }} aside={<Status status={o.status}>{statusName(o)}</Status>}>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-8">
           {owesRefund(o) && <Notice tone="bad">This order is closed but the customer has paid. Refund {money(left)}{manager ? " below" : ". Ask an owner or administrator"}, or agree something else with them.</Notice>}
@@ -63,28 +65,37 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
             <section className="border-2 border-line p-5">
               <h2 className="text-xl">{o.payment === "claimed" ? `${contacts ? o.name : "The customer"} says they have sent ${money(o.totalMinor)}` : `Waiting for a transfer of ${money(o.totalMinor)}`}</h2>
               <p className="mt-1.5 text-soft">Open your bank app and look for it before you confirm. A screenshot is not proof.</p>
-              {o.holdUntil && isOpen(o.status) && <p className="mt-1.5 text-soft">The goods are held until {dateIn(country, o.holdUntil)}. Then the order closes and they go back in stock, unless you start preparing it.</p>}
+              {o.holdUntil && isOpen(o.status) && <p className="mt-1.5 text-soft">{o.doneAt ? <>The booking is held until {dateIn(country, o.holdUntil)}. Then it closes, unless you accept it.</> : <>The goods are held until {dateIn(country, o.holdUntil)}. Then the order closes and they go back in stock, unless you start preparing it.</>}</p>}
               <div className="mt-4 flex flex-wrap items-start gap-3">
                 <Form action={confirmMoney.bind(null, id, o.id)} button="The money is in my account" busy="Saving" look="btn" />
                 {o.payment === "claimed" && <Form action={notReceived.bind(null, id, o.id)} button="I cannot find it" busy="Saving" look="btn-quiet" />}
               </div>
             </section>
           )}
+          {o.doneAt && (
+            <section className="bg-mint p-5">
+              <p className="text-soft">{o.status === "new" ? "They would like" : "Booked for"}</p>
+              <p className="mt-0.5 font-display text-2xl font-bold">{booked || "No day given"}</p>
+              <p className="mt-1">{doneAtName[o.doneAt]}</p>
+              {o.status === "new" && <p className="mt-3 text-soft">Accept if you can do it then. If not, message them and agree another day before you accept.</p>}
+            </section>
+          )}
+          {!o.doneAt && booked && <Notice tone="plain">Part of this order is a service. They would like it on {booked}.</Notice>}
           {edit && to && (
             <section>
-              {needsMoney(to, o) ? <p className="text-soft">Confirm the payment before you {to === "sent" ? "send this out" : "hand this over"}.</p> : <Form action={moveOrder.bind(null, id, o.id, o.status)} button={stepName(to, o)} busy="Saving" look={waitMoney ? "btn-quiet" : "btn"} />}
+              {needsMoney(to, o) ? <p className="text-soft">Confirm the payment before you {to === "sent" ? "send this out" : o.doneAt ? "mark this as done" : "hand this over"}.</p> : <Form action={moveOrder.bind(null, id, o.id, o.status)} button={stepName(to, o)} busy="Saving" look={waitMoney ? "btn-quiet" : "btn"} />}
             </section>
           )}
 
           <section>
-            <h2 className="mb-2 text-xl">What they ordered</h2>
+            <h2 className="mb-2 text-xl">{o.doneAt ? "What they booked" : "What they ordered"}</h2>
             <ul className="divide-y divide-line border-y border-line">
               {lines.map((l) => <li key={l.id} className="flex justify-between gap-4 py-3"><span className="min-w-0 break-words"><strong className="tabular-nums">{l.quantity}</strong> x {l.name}{l.choices && <span className="block text-soft">{l.choices}</span>}</span><span className="tabular-nums">{money(l.priceMinor * l.quantity)}</span></li>)}
             </ul>
             <dl className="mt-3 space-y-1 tabular-nums [&>div]:flex [&>div]:justify-between">
-              <div><dt>Goods</dt><dd>{money(o.subtotalMinor)}</dd></div>
+              <div><dt>{o.doneAt ? "Services" : "Goods"}</dt><dd>{money(o.subtotalMinor)}</dd></div>
               {o.discountMinor > 0 && <div><dt>Discount ({o.discountCode})</dt><dd>-{money(o.discountMinor)}</dd></div>}
-              {!o.pickup && <div><dt>Delivery</dt><dd>{o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>}
+              {!o.pickup && !o.doneAt && <div><dt>Delivery</dt><dd>{o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>}
               <div className="pt-1 font-display text-xl font-semibold"><dt>Total</dt><dd>{money(o.totalMinor)}</dd></div>
               {o.refundedMinor > 0 && <div><dt>Refunded</dt><dd>-{money(o.refundedMinor)}</dd></div>}
             </dl>
@@ -108,12 +119,12 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           )}
           {canStop && (
             <details className="border-t-2 border-line pt-5">
-              <summary className="link cursor-pointer">{isNew ? "Turn down this order" : "Cancel this order"}</summary>
+              <summary className="link cursor-pointer">{isNew ? "Turn down this " : "Cancel this "}{o.doneAt ? "booking" : "order"}</summary>
               <div className="mt-4 max-w-md">
-                <Form action={stopOrder.bind(null, id, o.id)} button={isNew ? "Turn down order" : "Cancel order"} busy="Saving" look="btn-danger">
+                <Form action={stopOrder.bind(null, id, o.id)} button={`${isNew ? "Turn down" : "Cancel"} ${o.doneAt ? "booking" : "order"}`} busy="Saving" look="btn-danger">
                   <Input label="Why?" name="reason" maxLength={300} hint="The customer sees this." />
                   {left > 0 && <Input label={`Refund now (${o.currency})`} name="amount" inputMode="decimal" initial={plain(left)} hint={paid?.provider === "paystack" ? `They paid ${money(left)}. Use 0 to refund later.` : `They paid ${money(left)}. Send it back yourself first, or use 0 and record it later.`} />}
-                  <Tick name="restock" initial>Put the goods back in stock</Tick>
+                  {!o.doneAt && <Tick name="restock" initial>Put the goods back in stock</Tick>}
                 </Form>
               </div>
             </details>
@@ -122,7 +133,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
         </div>
 
         <div className="space-y-5">
-          <Card title={counter ? "Customer" : o.riderBy === "customer" ? "Sending a rider" : o.pickup ? "Collecting" : "Delivering"}>
+          <Card title={counter ? "Customer" : o.riderBy === "customer" ? "Sending a rider" : o.doneAt ? "Customer" : o.pickup ? "Collecting" : "Delivering"}>
             {contacts ? (
               <>
                 <p className="break-words font-medium">{o.name}</p>
@@ -133,7 +144,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
                 {digits && <p className="mt-3 flex flex-wrap gap-x-5"><a className="link py-1" href={`https://wa.me/${chat}?text=${hello}`} target="_blank" rel="noreferrer">WhatsApp</a><a className="link py-1" href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}>Call</a>{o.email && <a className="link py-1" href={`mailto:${o.email}?subject=${encodeURIComponent(`Your order ${o.number}`)}`}>Email</a>}</p>}
                 {o.customerId && can(role, "customers.view") && <p className="mt-1"><Link className="link py-1" href={`/stores/${id}/customers/${o.customerId}`}>Their other orders</Link></p>}
               </>
-            ) : <p>{counter ? "Sold in person." : o.riderBy === "customer" ? "The customer sends a rider." : o.pickup ? "The customer collects it." : o.area}</p>}
+            ) : <p>{counter ? "Sold in person." : o.riderBy === "customer" ? "The customer sends a rider." : o.doneAt ? doneAtName[o.doneAt] : o.pickup ? "The customer collects it." : o.area}</p>}
           </Card>
           {o.riderBy && (o.riderName || (isOpen(o.status) && contacts)) && (
             <Card title="Dispatch rider">
@@ -144,12 +155,12 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           )}
           <Card title="Payment">
             <p className="font-medium">{paymentName(o)}</p>
-            <p className="text-soft">{o.totalMinor === 0 ? "Nothing to pay" : methodName[o.method]}</p>
+            <p className="text-soft">{o.totalMinor === 0 ? "Nothing to pay" : methodFor(o)}</p>
             {paid && <p className="mt-2 break-all text-[15px] text-soft">{paid.paidAt && dateIn(country, paid.paidAt)}{paid.feeMinor ? `. Paystack's fee was ${money(paid.feeMinor)}` : ""}{paid.provider === "paystack" ? `. Reference ${paid.reference}` : ""}</p>}
             {refunds.map((r) => <p key={r.id} className="mt-2 text-[15px]">Refund of {money(r.amountMinor)}, {refundName[r.status]}</p>)}
           </Card>
           <Card title="History">
-            <ol className="space-y-2.5">{events.map((e) => { const by = team.find((m) => m.user_id === e.actorId)?.name; return <li key={e.id}><span className="block font-medium leading-snug">{happened[e.what] ?? statusName({ status: e.what as never, pickup: o.pickup })}</span><span className="block text-[15px] text-soft">{dateIn(country, e.at)}{by && `, ${by}`}</span></li>; })}</ol>
+            <ol className="space-y-2.5">{events.map((e) => { const by = team.find((m) => m.user_id === e.actorId)?.name; return <li key={e.id}><span className="block font-medium leading-snug">{happened[e.what] ?? statusName({ ...o, declined: false, status: e.what as never })}</span><span className="block text-[15px] text-soft">{dateIn(country, e.at)}{by && `, ${by}`}</span></li>; })}</ol>
           </Card>
         </div>
       </div>

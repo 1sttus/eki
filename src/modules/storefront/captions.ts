@@ -9,6 +9,7 @@ const captions: Record<string, [string, string, string]> = {
   home: ["Make room for things you love", "Come home to something better", "A house feels like yours in the details"],
   health: ["Feel well, stay well", "Everyday care, close to home", "Look after yourself first"],
   crafts: ["Made by hand, meant to be kept", "One maker, one piece at a time", "Find something nobody else has"],
+  services: ["Work you can count on", "Tell us the day, and we will be there", "Done properly, the first time"],
   general: ["Everything on your list, in one shop", "Come for one thing, leave with five", "If you need it, start here"],
 };
 export const captionsFor = (category: string) => captions[category] ?? captions.general!;

@@ -65,6 +65,8 @@ export const stores = pgTable("stores", {
   id: uuid().primaryKey(),
   name: text().notNull(),
   category: text().notNull(),
+  /** What the owner calls their trade, when it is "other". */
+  ownTrade: text("own_trade").notNull().default(""),
   country: text().notNull(),
   currency: text().notNull(),
   template: text().notNull(),
@@ -135,7 +137,11 @@ export const products = pgTable("products", {
   section: text().notNull().default(""),
   /** What the seller chose. Empty lets the database choose from the product's words. */
   kind: text(),
+  /** What the seller called it, when nothing on the list fits. */
+  ownKind: text("own_kind").notNull().default(""),
   shownKind: text("shown_kind"),
+  /** Where a service is done. Empty for goods. */
+  serviceAt: text("service_at").$type<import("@/modules/orders/ways").ServiceAt>(),
   featured: boolean().notNull().default(false),
   stock: integer(),
   hidden: boolean().notNull().default(false),
@@ -284,6 +290,10 @@ export const orders = pgTable("orders", {
   riderName: text("rider_name").notNull().default(""),
   riderPhone: text("rider_phone").notNull().default(""),
   declined: boolean().notNull().default(false),
+  /** Set when the order is a booking: every line is a service. */
+  doneAt: text("done_at").$type<import("@/modules/orders/ways").DoneAt>(),
+  bookedFor: date("booked_for"),
+  bookedTime: text("booked_time").notNull().default(""),
 });
 
 export const orderLines = pgTable("order_lines", {

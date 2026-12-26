@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Tile } from "@/components/ui";
 import { addressParts, appUrl, marketUrl } from "@/lib/shop-url";
 import { listAisles, listStalls, searchGoods, type Goods } from "@/modules/marketplace/service";
 import { Assistant } from "./assistant";
@@ -23,9 +24,9 @@ export default async function Home() {
   const lead = [...new Map(goods.filter((g) => g.image && !g.soldOut).reverse().map((g) => [g.shop, g])).values()].reverse();
   const beside = lead.length > 3 ? lead.slice(-2) : [];
   const shown = (beside.length ? lead.slice(0, -2) : lead).slice(0, 5).map(({ id, name, price, shop, href, image, demo }): Shown => ({ id, name, price, shop, href, image: large(image!), demo }));
-  const kinds = aisles.flatMap((a) => a.kinds.map((k) => ({ ...k, department: a.key }))).filter((k) => k.image);
+  const kinds = aisles.flatMap((a) => a.kinds.map((k) => ({ ...k, department: a.key }))).sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image)));
   // With few departments, the side list opens them up so that it still fills the space.
-  const side = aisles.length > 5 ? aisles.slice(0, 9).map((a) => ({ name: a.name, href: aisleHref(a.key), inner: false }))
+  const side = aisles.length > 5 ? aisles.slice(0, 11).map((a) => ({ name: a.name, href: aisleHref(a.key), inner: false }))
     : aisles.flatMap((a) => [{ name: a.name, href: aisleHref(a.key), inner: false }, ...a.kinds.map((k) => ({ name: k.name, href: aisleHref(a.key, k.key), inner: true }))]).slice(0, 9);
   const h2 = "text-2xl md:text-[1.9rem]";
   const top = shown.length ? `grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] ${beside.length ? "xl:grid-cols-[16rem_minmax(0,1fr)_17rem]" : ""}` : "";
@@ -59,7 +60,7 @@ export default async function Home() {
                   {kinds.map((k) => (
                     <li key={k.key} className="w-28 shrink-0 snap-start md:w-auto md:min-w-36 md:max-w-48 md:flex-1">
                       <a href={aisleHref(k.department, k.key)} className="group block p-1.5 text-center">
-                        <span className="mx-auto block aspect-square overflow-hidden rounded-full bg-sheet"><img src={k.image!} alt="" loading="lazy" className="h-full w-full object-cover mix-blend-multiply transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" /></span>
+                        <span className="mx-auto block aspect-square overflow-hidden rounded-full bg-sheet">{k.image ? <img src={k.image} alt="" loading="lazy" className="h-full w-full object-cover mix-blend-multiply transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" /> : <Tile name={k.name} className="h-full w-full" />}</span>
                         <span className="mt-2 block text-[15px] font-medium leading-tight group-hover:underline md:text-base">{k.name}</span>
                       </a>
                     </li>

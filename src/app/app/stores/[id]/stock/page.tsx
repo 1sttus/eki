@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }));
   const q = one(query.q).toLowerCase();
   const onlyLow = query.show === "low";
-  const rows = products.flatMap((p) => (p.variants.length ? p.variants.map((v) => ({ key: `${p.id}.${v.id}`, name: p.name, choices: v.choices.join(", "), stock: v.stock })) : [{ key: p.id, name: p.name, choices: "", stock: p.stock }]))
+  const rows = products.filter((p) => !p.serviceAt).flatMap((p) => (p.variants.length ? p.variants.map((v) => ({ key: `${p.id}.${v.id}`, name: p.name, choices: v.choices.join(", "), stock: v.stock })) : [{ key: p.id, name: p.name, choices: "", stock: p.stock }]))
     .filter((r) => (!onlyLow || (r.stock !== null && r.stock <= low)) && `${r.name} ${r.choices}`.toLowerCase().includes(q));
   const why = { order: "Ordered", returned: "Put back", set: "Changed by hand" };
   return (

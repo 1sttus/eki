@@ -3,23 +3,25 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { formatMoney } from "@/lib/money";
 import { countBags, isId, MOST, parseBags, withBag } from "@/lib/bags";
 import { readBags, saveBag, useBagText } from "@/lib/use-bags";
+import type { ServiceAt } from "@/modules/orders/ways";
 import { writeBag } from "@/modules/orders/bag-link";
 
 /** `id` is the product, or the product and its chosen size or colour as "product.variant". */
-export interface BagItem { id: string; product: string; variant: string | null; name: string; choices: string; priceMinor: number; currency: string; stock: number | null; image: string | null }
-interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null; /** The page with every shop's cart on it. */ carts?: string }
+export interface BagItem { id: string; product: string; variant: string | null; name: string; choices: string; priceMinor: number; currency: string; stock: number | null; image: string | null; serviceAt: ServiceAt | null }
+interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null; /** Whether goods can be collected or delivered yet. Services need neither. */ sends?: boolean; /** The page with every shop's cart on it. */ carts?: string }
 export interface BagLine { item: BagItem; quantity: number }
-interface Bag { count: number; lines: BagLine[]; clear: () => void; add: (id: string, quantity?: number) => void; open: () => void; ready: boolean }
+interface Bag { count: number; lines: BagLine[]; clear: () => void; add: (id: string, quantity?: number) => void; open: () => void; ready: boolean; /** A message to the shop ordering just this, or null when it has no number or email. */ message: (id: string, quantity: number) => string | null }
 
-const Context = createContext<Bag>({ count: 0, lines: [], clear: () => {}, add: () => {}, open: () => {}, ready: false });
+const Context = createContext<Bag>({ count: 0, lines: [], clear: () => {}, add: () => {}, open: () => {}, ready: false, message: () => null });
 export const useBag = () => useContext(Context);
 
-const named = (item: BagItem) => (item.choices ? `${item.name}, ${item.choices}` : item.name);
-export function orderText(shop: Pick<Shop, "name" | "decimals" | "locale">, lines: BagLine[], where: string) {
+type OrderLine = { item: Pick<BagItem, "name" | "choices" | "priceMinor" | "currency" | "serviceAt">; quantity: number };
+const named = (item: Pick<BagItem, "name" | "choices">) => (item.choices ? `${item.name}, ${item.choices}` : item.name);
+export function orderText(shop: Pick<Shop, "name" | "decimals" | "locale">, lines: OrderLine[], where: string) {
   const money = (minor: number, currency: string) => formatMoney(minor, currency, shop.decimals, shop.locale);
   const total = lines.reduce((sum, l) => sum + l.item.priceMinor * l.quantity, 0);
   return [
-    `Hello ${shop.name}, I would like to order:`,
+    `Hello ${shop.name}, I would like to ${lines.every((l) => l.item.serviceAt) ? "book" : "order"}:`,
     ...lines.map((l) => `${l.quantity} x ${named(l.item)} (${money(l.item.priceMinor * l.quantity, l.item.currency)})`),
     `Total: ${money(total, lines[0]!.item.currency)}`,
     ...(where.trim() ? [`Deliver to: ${where.trim()}`] : []),
@@ -78,11 +80,18 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
   }, [items, shared, own, put, shop.id]);
   const open = useCallback(() => dialog.current?.showModal(), []);
   const add = useCallback((id: string, quantity = 1) => { change(id, (n) => n + quantity); open(); }, [change, open]);
-  const bag = useMemo(() => ({ count, lines, clear, add, open, ready }), [count, lines, clear, add, open, ready]);
+  const write = useCallback((of: BagLine[], to: string) => {
+    if (!of.length) return null;
+    const text = encodeURIComponent(orderText(shop, of, to));
+    return shop.chat ? `${shop.chat}?text=${text}` : shop.email ? `mailto:${shop.email}?subject=${encodeURIComponent(`Order for ${shop.name}`)}&body=${text}` : null;
+  }, [shop]);
+  const message = useCallback((id: string, quantity: number) => { const item = items.find((i) => i.id === id); return item ? write([{ item, quantity }], "") : null; }, [items, write]);
+  const bag = useMemo(() => ({ count, lines, clear, add, open, ready, message }), [count, lines, clear, add, open, ready, message]);
 
   const money = (minor: number, currency: string) => formatMoney(minor, currency, shop.decimals, shop.locale);
-  const order = lines.length ? encodeURIComponent(orderText(shop, lines, where)) : "";
-  const send = shop.chat ? `${shop.chat}?text=${order}` : shop.email ? `mailto:${shop.email}?subject=${encodeURIComponent(`Order for ${shop.name}`)}&body=${order}` : null;
+  const send = write(lines, where);
+  const services = lines.length > 0 && lines.every((l) => l.item.serviceAt);
+  const checkout = shop.sends !== false || services ? shop.checkout : null;
   const step = "grid h-10 w-10 place-items-center text-lg hover:bg-(--tile) disabled:opacity-35";
 
   return (
@@ -123,14 +132,14 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
                 ))}
               </ul>
               <div className="border-t border-(--line) px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
-                {!shop.checkout && <>
+                {!checkout && <>
                   <label htmlFor="bag-where" className="text-[15px] font-medium">Where should it go? (optional)</label>
                   <input id="bag-where" value={where} onChange={(e) => setWhere(e.target.value)} maxLength={200} autoComplete="street-address" className="mt-1.5 block min-h-12 w-full rounded-xl border border-(--line) bg-transparent px-3.5" />
                 </>}
                 <p className="mt-4 flex justify-between font-display text-xl font-semibold tabular-nums"><span>Total</span><span>{money(lines.reduce((s, l) => s + l.item.priceMinor * l.quantity, 0), lines[0]!.item.currency)}</span></p>
-                {shop.checkout && <a href={`${shop.checkout}?bag=${writeBag(lines.map((l) => [l.item.id, l.quantity]))}`} className="shop-btn mt-4 w-full">Check out</a>}
-                {send && <a href={send} rel="noreferrer" className={`${shop.checkout ? "shop-btn-quiet mt-2.5" : "shop-btn mt-4"} w-full`}>{shop.chat ? "Send order on WhatsApp" : "Send order by email"}</a>}
-                <p className="mt-3 text-[15px] leading-snug text-(--muted)">{shop.checkout ? "You see the delivery cost before you pay." : `${shop.name} will confirm delivery and how to pay.`}</p>
+                {checkout && <a href={`${checkout}?bag=${writeBag(lines.map((l) => [l.item.id, l.quantity]))}`} className="shop-btn mt-4 w-full">Check out</a>}
+                {send && <a href={send} rel="noreferrer" className={`${checkout ? "shop-btn-quiet mt-2.5" : "shop-btn mt-4"} w-full`}>{services ? "Book" : "Order"} {shop.chat ? "on WhatsApp" : "by email"}</a>}
+                <p className="mt-3 text-[15px] leading-snug text-(--muted)">{checkout ? `Check out here to follow it on èki${services ? "" : " and see the delivery cost first"}${send ? ", or send it straight to the shop" : ""}.` : `${shop.name} will confirm ${services ? "the day" : "delivery"} and how to pay.`}</p>
               </div>
             </>
           )}
@@ -159,11 +168,13 @@ export function AddButton({ id, name, className, children }: { id: string; name:
   );
 }
 
+const ChatMark = () => <svg viewBox="0 0 24 24" aria-hidden className="mr-2 h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l1.3-4A8 8 0 1 1 8.3 19L4 20Z" /></svg>;
+
 export interface Choice { id: string; choices: string[]; stock: number | null; price: string }
 
 /** Size, colour, quantity and "Add to cart" on a product's own page. On a phone the button stays at the bottom of the screen. */
-export function Buy({ id, stock, price, options, choices }: { id: string; stock: number | null; price: string; options: string[]; choices: Choice[] }) {
-  const { add, ready } = useBag();
+export function Buy({ id, stock, price, options, choices, service, chat }: { service: boolean; chat: boolean; id: string; stock: number | null; price: string; options: string[]; choices: Choice[] }) {
+  const { add, ready, message } = useBag();
   const [quantity, setQuantity] = useState(1);
   const [picked, setPicked] = useState<string[]>(() => (choices.length === 1 ? choices[0]!.choices : []));
   const [asked, setAsked] = useState(false);
@@ -175,6 +186,13 @@ export function Buy({ id, stock, price, options, choices }: { id: string; stock:
   const amount = Math.min(quantity, Math.max(most, 1));
   const varied = new Set(choices.map((c) => c.price)).size > 1;
   const step = "grid h-12 w-11 place-items-center text-xl disabled:opacity-35";
+  const remind = () => {
+    setAsked(true);
+    // On a phone the choices are often out of sight when this is tapped.
+    box.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const send = missing || chosen?.stock === 0 ? null : message(chosen ? `${id}.${chosen.id}` : id, amount);
+  const words = <><ChatMark />{service ? "Book on WhatsApp" : "Order on WhatsApp"}</>;
   const choose = (at: number, value: string) => {
     const next = options.map((_, i) => (i === at ? value : (picked[i] ?? "")));
     // Keep the other choice only if the two go together.
@@ -216,16 +234,13 @@ export function Buy({ id, stock, price, options, choices }: { id: string; stock:
             <button type="button" className={step} aria-label="One more" disabled={amount >= most} onClick={() => setQuantity(amount + 1)}>+</button>
           </div>
           <button type="button" disabled={!ready || chosen?.stock === 0} onClick={() => {
-            if (missing) {
-              setAsked(true);
-              // On a phone the choices are often out of sight when this is tapped.
-              return box.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-            }
+            if (missing) return remind();
             add(chosen ? `${id}.${chosen.id}` : id, amount);
             setQuantity(1);
-          }} className="shop-btn flex-1 !px-4">Add to cart<span className="ml-2 tabular-nums opacity-80 md:hidden">{chosen?.price ?? price}</span></button>
+          }} className="shop-btn flex-1 !px-4">{service ? "Book this" : "Add to cart"}<span className="ml-2 tabular-nums opacity-80 md:hidden">{chosen?.price ?? price}</span></button>
         </div>
       </div>
+      {chat && (send ? <a href={send} rel="noreferrer" className="shop-btn-quiet mt-5 w-full md:mt-3">{words}</a> : <button type="button" disabled={!ready} onClick={remind} className="shop-btn-quiet mt-5 w-full md:mt-3">{words}</button>)}
     </>
   );
 }

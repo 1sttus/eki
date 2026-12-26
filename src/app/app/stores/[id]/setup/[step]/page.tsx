@@ -4,6 +4,7 @@ import { asStore } from "@/db/client";
 import { addressParts, shopLabel } from "@/lib/shop-url";
 import { listCategories, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { finishProducts } from "@/modules/stores/actions";
+import { namedKinds } from "@/modules/marketplace/service";
 import { listKinds } from "@/modules/stores/kinds";
 import { inOrder } from "@/modules/storefront/catalogue";
 import { listDesigns } from "@/modules/storefront/designs";
@@ -39,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
 
   switch (step) {
     case 1:
-      return <SetupFrame {...frame} title="What do you sell?" lead="Customers will find you under this category."><CategoryForm id={id} categories={categories} chosen={store.category} cta={cta} /></SetupFrame>;
+      return <SetupFrame {...frame} title="What do you sell?" lead="Customers will find you under this category."><CategoryForm id={id} categories={categories} chosen={store.category} own={store.ownTrade} cta={cta} /></SetupFrame>;
     case 2:
       return (
         <SetupFrame {...frame} title="Tell customers who you are" lead="Your name and one way to reach you are enough to start.">
@@ -54,9 +55,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
       return <SetupFrame {...frame} title="Make it yours" lead="Upload your logo and we will suggest a colour from it."><LookForm id={id} captions={captionsFor(store.category)} initial={profile} logoId={profile.logoId} shopName={store.name} cta={cta} /></SetupFrame>;
     case 6:
       return (
-        <SetupFrame {...frame} title="Add your first products" lead="Add one now, or skip this and do it later.">
+        <SetupFrame {...frame} title="Add your first products" lead="Goods or services. Add one now, or skip this and do it later.">
           <ProductList storeId={id} products={products} country={country} />
-          <ProductForm storeId={id} currency={store.currency} sections={sectionsOf(products)} aisles={aisles} />
+          <ProductForm storeId={id} currency={store.currency} sections={sectionsOf(products)} aisles={aisles} named={await namedKinds()} trade={store.category} />
           <form action={finishProducts.bind(null, id)} className="mt-8 border-t-2 border-line pt-6">
             <Submit className={products.length ? "btn" : "btn-quiet"} busy="One moment">{products.length ? "Continue" : "Skip for now"}</Submit>
           </form>

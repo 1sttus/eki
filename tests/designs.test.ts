@@ -15,7 +15,7 @@ import { homes } from "@/modules/storefront/homes";
 import { productPath } from "@/modules/storefront/parts";
 import { samplesFor } from "@/modules/storefront/samples";
 
-const trades = ["fashion", "beauty", "food", "bakery", "groceries", "electronics", "home", "health", "crafts", "general"];
+const trades = ["fashion", "beauty", "food", "bakery", "groceries", "electronics", "home", "health", "crafts", "general", "services", "other"];
 const props = (headline: string, products: ReturnType<typeof samplesFor>, coverId: string | null = null) => ({
   shop: { id: "s", name: "Test Shop", layout: "market", style: {}, currency: "NGN", country: { currencyDecimals: 2, locale: "en-NG", dialCode: "+234" }, products, profile: { headline, description: "What we sell.", phone: "0803 123 4567", email: "", whatsapp: "", instagram: "", delivery: "", returns: "", hours: "", announcement: "", address: "", city: "Lagos", region: "Lagos", coverId, color: "#1F6FB2" } },
   media: "/media/", base: "/shop/test",

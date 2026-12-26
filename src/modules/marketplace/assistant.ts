@@ -31,6 +31,7 @@ How to work:
 - If what they want is still unclear, show what you have so far and ask one short question. Offer answers to it as follow_ups, written as the shopper would say them.
 - If nothing fits, say so plainly. Suggest the nearest thing if there is one. Never invent a product, price, shop, delivery time or policy.
 - Shops set their own delivery and payment. To order, a shopper opens the product, puts it in the bag and signs in to èki at checkout.
+- Some results are services, like a barber or a graphic designer. The shopper books those: they pick a day at checkout and the shop agrees it. Never promise a time.
 - Goods marked demo are from practice shops and cannot really be bought. Say that when you recommend one.
 - Only help with shopping on èki. For anything else, say that is all you can do here.
 
@@ -92,7 +93,7 @@ export async function askAssistant(question: string, before: Said[], client?: Pi
         const ref = refs.get(g.id) ?? `p${refs.size + 1}`;
         refs.set(g.id, ref);
         found.set(ref, g);
-        return { ref, name: g.name, price: g.price, shop: g.shop, kind: g.kind ?? g.category, section: g.section || undefined, sold_out: g.soldOut || undefined, demo: g.demo || undefined, about: g.about.slice(0, 220) || undefined };
+        return { ref, name: g.name, price: g.price, shop: g.shop, kind: g.kind ?? g.category, service: g.service || undefined, section: g.section || undefined, sold_out: g.soldOut || undefined, demo: g.demo || undefined, about: g.about.slice(0, 220) || undefined };
       }),
     });
   };

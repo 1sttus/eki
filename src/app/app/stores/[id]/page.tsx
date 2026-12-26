@@ -44,8 +44,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pays = settings.payTransfer || settings.payOnDelivery || (settings.payOnline && Boolean(env.paystackKey));
   const todo: [string, string, string][] = !edit ? [] : [
     ...(products.length ? [] : [["Add your first product", "Customers can only buy what they can see.", `${base}/products`] as [string, string, string]]),
-    ...(areas.length || settings.pickup || settings.customerRider ? [] : [["Say how orders reach people", "Add the areas you deliver to, or let people collect.", `${base}/settings#delivery`] as [string, string, string]]),
-    ...(pays ? [] : [["Choose how you get paid", "Checkout opens once you do. Until then, orders reach you as messages.", `${base}/settings#payment`] as [string, string, string]]),
+    // A new shop starts with collecting and paying in person, so that it can take orders at once.
+    ...(areas.length || settings.pickupNote || settings.customerRider || (products.length && products.every((p) => p.serviceAt)) ? [] : [["Say how orders reach people", settings.pickup ? "For now customers collect from you. Say where, or add the areas you deliver to and your prices." : "Add the areas you deliver to, or let people collect.", `${base}/settings#delivery`] as [string, string, string]]),
+    ...(settings.payTransfer || settings.payOnline ? [] : [["Choose how you get paid", pays ? "For now customers pay you in person. Add your bank account so they can pay before you send anything." : "Checkout opens once you do. Until then, orders reach you as messages.", `${base}/settings#payment`] as [string, string, string]]),
   ];
   const tiles: [string, string | number, string?][] = [
     ["Orders", figures.total], ["To do", figures.pending, `${base}/orders`], ["Completed", figures.completed, `${base}/orders?show=completed`], ["Cancelled", figures.cancelled, `${base}/orders?show=stopped`],

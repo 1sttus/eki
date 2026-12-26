@@ -3,12 +3,15 @@ import { Tile } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import type { Hours } from "@/db/schema";
 import type { LayoutKey, Style } from "./catalogue";
+import type { ServiceAt } from "@/modules/orders/ways";
 import { AddButton } from "./bag";
 
 export interface Product {
   id: string; name: string; description: string; priceMinor: number; wasPriceMinor: number | null; currency: string;
   stock: number | null; imageId: string | null; section: string; featured: boolean; createdAt: Date;
   tags: string[]; options: string[]; variants: Variant[];
+  /** Where it is done, when this is a service. */
+  serviceAt: ServiceAt | null;
 }
 /** One way a product comes, like Size M in Blue. A missing price means the product's own. */
 export interface Variant { id: string; choices: string[]; priceMinor: number | null; stock: number | null }
@@ -51,10 +54,13 @@ export function pick(products: Product[], { q, section, sort }: { q: string; sec
 }
 
 /** Links that reach the seller. */
+export function chatLink(phone: string, dialCode: string) {
+  const tel = phone.replace(/[^\d+]/g, "");
+  return tel ? `https://wa.me/${tel.startsWith("+") ? tel.slice(1) : tel.startsWith("0") ? dialCode.slice(1) + tel.slice(1) : tel}` : null;
+}
 export function reach(shop: ShopView) {
   const tel = shop.profile.phone.replace(/[^\d+]/g, "");
-  const chat = tel.startsWith("+") ? tel.slice(1) : tel.startsWith("0") ? shop.country.dialCode.slice(1) + tel.slice(1) : tel;
-  return { chat: tel ? `https://wa.me/${chat}` : null, call: tel ? `tel:${tel}` : null, email: shop.profile.email || null };
+  return { chat: chatLink(shop.profile.phone, shop.country.dialCode), call: tel ? `tel:${tel}` : null, email: shop.profile.email || null };
 }
 
 const paths = {

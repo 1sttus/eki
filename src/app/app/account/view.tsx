@@ -45,7 +45,7 @@ export async function AccountView({ person, shops }: { person: Account; shops: A
                   <span className="min-w-0">
                     {o.slug ? <a href={shopUrl(o.slug, `/order/${o.key}`)} className="font-display text-xl font-semibold after:absolute after:inset-0">{o.shop}</a> : <span className="font-display text-xl font-semibold">{o.shop}</span>}
                     <span className="block truncate">{o.items}</span>
-                    <span className="block text-[15px] text-soft">Order {o.number}, {o.placed}</span>
+                    <span className="block text-[15px] text-soft">{o.doneAt ? "Booking" : "Order"} {o.number}, {o.placed}{o.booked && `. For ${o.booked}`}</span>
                   </span>
                   <span className="sm:text-right"><span className="block font-semibold tabular-nums">{o.total}</span><span className="block text-[15px] text-soft">{statusName(o)}, {o.asked ? "refund requested" : paymentName(o).toLowerCase()}</span></span>
                 </li>

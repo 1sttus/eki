@@ -51,13 +51,13 @@ export function SentButton({ orderKey }: { orderKey: string }) {
   const { busy, error, run } = useWork();
   return <div className="mt-5">{error && <p role="alert" className="mb-3 font-semibold">{error}</p>}<button type="button" disabled={busy} onClick={() => void run(() => sentMoney(orderKey))} className="shop-btn">{busy ? "One moment" : "I have sent the money"}</button></div>;
 }
-export function CancelButton({ orderKey }: { orderKey: string }) {
+export function CancelButton({ orderKey, what }: { orderKey: string; what: string }) {
   const { busy, error, run } = useWork();
   const [sure, setSure] = useState(false);
   return (
     <div>
       {error && <p role="alert" className="mb-3 font-semibold">{error}</p>}
-      <button type="button" disabled={busy} onClick={() => (sure ? void run(() => changeMind(orderKey)) : setSure(true))} className="shop-btn-quiet">{busy ? "Cancelling" : sure ? "Yes, cancel it" : "Cancel this order"}</button>
+      <button type="button" disabled={busy} onClick={() => (sure ? void run(() => changeMind(orderKey)) : setSure(true))} className="shop-btn-quiet">{busy ? "Cancelling" : sure ? "Yes, cancel it" : `Cancel this ${what}`}</button>
     </div>
   );
 }

@@ -70,12 +70,12 @@ export const moveOrder = (who: Actor, id: string, from: string) =>
     const order = await lock(tx, id);
     const to = nextStep(order);
     if (order.status !== from || !to) throw new StoreProblem(`Someone else has changed this order. It is now: ${statusName(order).toLowerCase()}.`);
-    if (needsMoney(to, order)) throw new StoreProblem(`Confirm the payment before you ${to === "sent" ? "send this out" : "hand this over"}.`);
+    if (needsMoney(to, order)) throw new StoreProblem(`Confirm the payment before you ${to === "sent" ? "send this out" : order.doneAt ? "mark this as done" : "hand this over"}.`);
     if (to === "completed" && order.payment !== "paid") await takeMoney(tx, who, order, "cash");
-    // Accepting an unpaid order does not stop its clock. Starting work on it does.
-    await tx.update(orders).set({ status: to, ...(to === "accepted" ? {} : { holdUntil: null }), ...(to === "completed" ? { closedAt: sql`now()` as never, holding: false } : {}) }).where(eq(orders.id, id));
+    // Accepting an unpaid order does not stop its clock. Starting work on it does, and so does agreeing a booking.
+    await tx.update(orders).set({ status: to, ...(to === "accepted" && !order.doneAt ? {} : { holdUntil: null }), ...(to === "completed" ? { closedAt: sql`now()` as never, holding: false } : {}) }).where(eq(orders.id, id));
     await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: to, actorId: who.personId });
-    await record(tx, who.storeId, who.personId, "order.moved", { order: order.number, to: statusName({ status: to, pickup: order.pickup }) });
+    await record(tx, who.storeId, who.personId, "order.moved", { order: order.number, to: statusName({ ...order, status: to, declined: false }) });
     return { key: order.key, to };
   });
 

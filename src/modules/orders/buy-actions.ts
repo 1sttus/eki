@@ -29,16 +29,18 @@ export async function getQuote(storeId: string, lines: unknown, area: string | n
 const order = z
   .object({
     attempt: z.uuid(), lines: wanted, method: z.enum(["paystack", "transfer", "delivery"]), expectedMinor: z.int().min(0),
-    place: z.union([z.literal("pickup"), z.literal("rider"), z.uuid("Choose how you want to get your order.")]),
+    place: z.union([z.enum(["pickup", "rider", "shop", "customer", "online"]), z.uuid("Choose how you want to get your order.")]),
     name: z.string().trim().min(2, "Enter your name.").max(80, "Use 80 characters or fewer."),
     phone: z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/, "Enter a phone number, like 0803 123 4567.").refine((v) => v.replace(/\D/g, "").length >= 7, "Enter a phone number, like 0803 123 4567."),
     email: z.union([z.literal(""), z.string().trim().toLowerCase().max(200).pipe(z.email("Enter an email address, like name@example.com."))]),
     address: z.string().trim().max(300, "Use 300 characters or fewer."),
     note: z.string().trim().max(500, "Use 500 characters or fewer."),
     code: z.string().max(40),
+    day: z.union([z.literal(""), z.iso.date("Choose a day.")]).default(""),
+    time: z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time.")]).default(""),
   })
   .superRefine((v, ctx) => {
-    if (v.place !== "pickup" && v.place !== "rider" && v.address.length < 5) ctx.addIssue({ code: "custom", path: ["address"], message: "Enter the address to deliver to." });
+    if (!["pickup", "rider", "shop", "online"].includes(v.place) && v.address.length < 5) ctx.addIssue({ code: "custom", path: ["address"], message: v.place === "customer" ? "Enter the address to come to." : "Enter the address to deliver to." });
     if (v.method === "paystack" && !v.email) ctx.addIssue({ code: "custom", path: ["email"], message: "Online payment needs an email for the receipt." });
   });
 export interface Placed { go?: string; error?: string; fields?: Record<string, string>; quote?: Totals; again?: boolean }
@@ -50,12 +52,13 @@ export async function sendOrder(storeId: string, input: unknown): Promise<Placed
   if (!parsed.success) return { fields: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
   const person = await getPerson();
   if (!person) return { error: "You have been signed out. Refresh this page and sign in to place your order." };
-  const { place, lines, ...o } = parsed.data;
+  const { place, lines, day, time, ...o } = parsed.data;
   const fetched = place === "pickup" || place === "rider";
+  const doneAt = place === "shop" || place === "customer" || place === "online" ? place : null;
   const from = await headers();
   const address = from.get("x-real-ip") ?? from.get("x-forwarded-for")?.split(",")[0]?.trim();
   try {
-    const placed = await withCode(person.id, o.code, () => placeOrder({ ...o, storeId, buyerId: person.id, wanted: lines, pickup: fetched, ownRider: place === "rider", area: fetched ? null : place, visitor: address ? visitorCode(address) : null }));
+    const placed = await withCode(person.id, o.code, () => placeOrder({ ...o, storeId, buyerId: person.id, wanted: lines, pickup: fetched, ownRider: place === "rider", area: fetched || doneAt ? null : place, doneAt, bookedFor: day || null, bookedTime: time, visitor: address ? visitorCode(address) : null }));
     if (placed.reference)
       try {
         return { go: await startPayment(storeId, placed.key) };

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { asStore } from "@/db/client";
+import { namedKinds } from "@/modules/marketplace/service";
 import { listKinds } from "@/modules/stores/kinds";
 import { can } from "@/modules/stores/permissions";
 import { listProducts, readStore, requireStore } from "@/modules/stores/service";
@@ -23,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {q && !shown.length && <p className="mb-8 text-lg text-soft">No product matches that.</p>}
         <ProductList storeId={id} products={shown} country={current.country} edit={edit} />
         {!products.length && !edit && <p className="text-lg text-soft">No products yet.</p>}
-        {edit && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} aisles={aisles} /></>}
+        {edit && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} aisles={aisles} named={await namedKinds()} trade={current.store.category} /></>}
       </div>
     </Manage>
   );

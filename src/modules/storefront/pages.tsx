@@ -28,6 +28,8 @@ export function Listing({ q, section, sort, ...props }: Props & { q: string; sec
   );
 }
 
+const doneText = { shop: "Done at the shop. You pick a day when you book.", customer: "Done at your place. You pick a day when you book.", either: "Done at the shop or at your place. You pick a day when you book.", online: "Done online. Nothing has to be delivered." };
+
 export function ProductPage({ product: p, photos, ...props }: Props & { product: Product; photos: string[] }) {
   const { shop, media, base } = props;
   const { delivery, returns } = shop.profile;
@@ -50,8 +52,9 @@ export function ProductPage({ product: p, photos, ...props }: Props & { product:
             {p.wasPriceMinor && low === high && <span className="rounded-full bg-(--shop) px-2.5 py-1 text-[15px] font-semibold leading-none text-(--shop-on)">{off(p)}% off</span>}
           </div>
           {!p.variants.length && p.stock !== null && p.stock > 0 && p.stock <= 5 && <p className="mt-2 font-medium">Only {p.stock} left</p>}
-          {p.stock === 0 ? <p className="mt-6 rounded-[min(var(--card-r),1rem)] bg-(--tile) px-4 py-3 font-semibold">Sold out</p> : <Buy id={p.id} stock={p.stock} price={low === high ? now : `From ${now}`} options={p.variants.length ? p.options : []} choices={p.variants.map((v) => ({ id: v.id, choices: v.choices, stock: v.stock, price: price(shop, v.priceMinor ?? p.priceMinor, p.currency) }))} />}
-          {chat && <a href={`${chat}?text=${encodeURIComponent(`Hello ${shop.name}, I have a question about ${p.name} (${now}).`)}`} rel="noreferrer" className="shop-btn-quiet mt-5 w-full md:mt-3"><Icon name="chat" className="mr-2 h-5 w-5" />Ask about this on WhatsApp</a>}
+          {p.stock === 0 ? <p className="mt-6 rounded-[min(var(--card-r),1rem)] bg-(--tile) px-4 py-3 font-semibold">Sold out</p> : <Buy service={Boolean(p.serviceAt)} chat={Boolean(chat)} id={p.id} stock={p.stock} price={low === high ? now : `From ${now}`} options={p.variants.length ? p.options : []} choices={p.variants.map((v) => ({ id: v.id, choices: v.choices, stock: v.stock, price: price(shop, v.priceMinor ?? p.priceMinor, p.currency) }))} />}
+          {p.serviceAt && <p className="mt-5 font-medium">{doneText[p.serviceAt]}</p>}
+          {chat && p.stock === 0 && <a href={`${chat}?text=${encodeURIComponent(`Hello ${shop.name}, I have a question about ${p.name} (${now}).`)}`} rel="noreferrer" className="shop-btn-quiet mt-5 w-full md:mt-3"><Icon name="chat" className="mr-2 h-5 w-5" />Ask about this on WhatsApp</a>}
           {p.description && <p className="mt-7 max-w-prose whitespace-pre-line leading-relaxed">{p.description}</p>}
           <div className="mt-7">
             {delivery && <details open className={detail}><summary>Delivery</summary><p className="mt-2 whitespace-pre-line text-(--muted)">{delivery}</p></details>}

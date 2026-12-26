@@ -4,6 +4,7 @@ import { moneyIn } from "@/modules/orders/checkout";
 import { filters, listOrders, ORDERS_ON_A_PAGE, type Filter } from "@/modules/orders/manage";
 import { owesRefund, paymentName, statusName } from "@/modules/orders/workflow";
 import { tidyShop } from "@/modules/payments/service";
+import { bookedText } from "@/modules/orders/ways";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 import { dateIn, Manage, one, pageOf, Pages, Status } from "../manage";
@@ -35,7 +36,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {rows.map((o) => (
             <li key={o.id} className="relative grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-1 px-1 py-4 hover:bg-sheet sm:grid-cols-[5.5rem_1fr_9rem_10rem] sm:px-3">
               <Link href={`${base}/${o.id}`} className="font-display text-lg font-semibold tabular-nums after:absolute after:inset-0">{o.number}</Link>
-              <span className="min-w-0 max-sm:order-3"><span className="block truncate font-medium">{contacts ? o.name : "Customer"}</span><span className="block truncate text-[15px] text-soft">{dateIn(country, o.placedAt)}, {o.source === "counter" ? "sold in person" : o.riderBy === "customer" ? "own rider" : o.pickup ? "collecting" : o.area}</span></span>
+              <span className="min-w-0 max-sm:order-3"><span className="block truncate font-medium">{contacts ? o.name : "Customer"}</span><span className="block truncate text-[15px] text-soft">{dateIn(country, o.placedAt)}, {o.source === "counter" ? "sold in person" : o.riderBy === "customer" ? "own rider" : o.doneAt ? `booking${o.bookedFor ? ` for ${bookedText(o, country.locale)}` : ""}` : o.pickup ? "collecting" : o.area}</span></span>
               <span className="text-right sm:text-left"><span className="block font-semibold tabular-nums">{moneyIn(country, o.totalMinor, o.currency)}</span><span className={`block text-[15px] ${o.asked || o.payment === "claimed" || owesRefund(o) ? "font-semibold text-red" : "text-soft"}`}>{o.asked ? "Asks for a refund" : owesRefund(o) ? "Refund this" : paymentName(o)}</span></span>
               <span className="max-sm:order-4 sm:text-right"><Status status={o.status}>{statusName(o)}</Status></span>
             </li>

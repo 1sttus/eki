@@ -308,10 +308,11 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
   await visitor.getByRole("button", { name: /^Add to cart/ }).click();
   await expect(visitor.getByRole("heading", { name: "Your cart (2)" })).toBeVisible();
   await expect(visitor.getByRole("button", { name: "One more Honey serum" })).toBeDisabled();
-  await visitor.getByLabel("Where should it go?").fill("12 Allen Avenue, Ikeja");
-  const order = new URL((await visitor.getByRole("link", { name: "Send order on WhatsApp" }).getAttribute("href"))!);
+  // A new shop has set nothing up, and still takes orders both ways.
+  await expect(visitor.getByRole("dialog").getByRole("link", { name: "Check out" })).toHaveAttribute("href", /\/buy\/ife-/);
+  const order = new URL((await visitor.getByRole("dialog").getByRole("link", { name: "Order on WhatsApp" }).getAttribute("href"))!);
   expect(order.origin + order.pathname).toBe("https://wa.me/2348031234567");
-  expect(order.searchParams.get("text")).toBe("Hello Ife Skin, I would like to order:\n2 x Honey serum (₦24,000)\nTotal: ₦24,000\nDeliver to: 12 Allen Avenue, Ikeja");
+  expect(order.searchParams.get("text")).toBe("Hello Ife Skin, I would like to order:\n2 x Honey serum (₦24,000)\nTotal: ₦24,000");
   await visitor.reload();
   await visitor.getByRole("button", { name: "Cart, 2 items" }).click();
   await visitor.getByRole("button", { name: "Remove Honey serum" }).click();

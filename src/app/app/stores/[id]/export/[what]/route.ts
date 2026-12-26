@@ -1,3 +1,4 @@
+import { bookedText, doneAtName } from "@/modules/orders/ways";
 import { desc, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { asStore } from "@/db/client";
@@ -27,7 +28,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       const all = await tx.select().from(orders).orderBy(...newest).limit(MOST);
       const lines = Map.groupBy(await tx.select().from(orderLines).where(inArray(orderLines.orderId, tx.select({ id: orders.id }).from(orders).orderBy(...newest).limit(MOST))), (l) => l.orderId);
       rows.push(["Number", "Placed", "Status", "Payment", "Name", "Phone", "Email", "Area", "Address", "Items", "Currency", "Goods", "Discount", "Delivery", "Total", "Refunded"]);
-      for (const o of all) rows.push([o.number, when(o.placedAt), statusName(o), paymentName(o), o.name, o.phone, o.email, o.pickup ? "Collecting" : o.area, o.address, (lines.get(o.id) ?? []).map((l) => `${l.quantity} x ${l.name}${l.choices ? ` (${l.choices})` : ""}`).join("; "), o.currency, money(o.subtotalMinor), money(o.discountMinor), money(o.deliveryMinor), money(o.totalMinor), money(o.refundedMinor)]);
+      for (const o of all) rows.push([o.number, when(o.placedAt), statusName(o), paymentName(o), o.name, o.phone, o.email, o.doneAt ? [doneAtName[o.doneAt], bookedText(o, "en-GB")].filter(Boolean).join(", ") : o.pickup ? "Collecting" : o.area, o.address, (lines.get(o.id) ?? []).map((l) => `${l.quantity} x ${l.name}${l.choices ? ` (${l.choices})` : ""}`).join("; "), o.currency, money(o.subtotalMinor), money(o.discountMinor), money(o.deliveryMinor), money(o.totalMinor), money(o.refundedMinor)]);
     } else if (kind === "customers") {
       rows.push(["Name", "Phone", "Email", "Orders", "Spent", "Last order"]);
       for (const c of (await listCustomers(tx, "", 1, MOST)).rows) rows.push([c.name, c.phone, c.email, c.orders, money(c.spent), c.last ? when(c.last) : ""]);

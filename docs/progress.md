@@ -48,7 +48,7 @@ Phases 1 to 5 make the first release.
 - Behaviour under heavy traffic
 
 **Known limits**
-- A shop with no delivery or payment set up still takes orders as messages. They are not recorded in èki
+- An order sent on WhatsApp is a message. It is not recorded in èki, and the shop can write the sale down afterwards
 - A shop page shows up to 200 products
 - The studio takes 60 new photos a day for each shop, and works on one photo at a time on each server
 - Uploads are limited to 4 MB because Vercel refuses more than 4.5 MB. The browser shrinks larger photos first
@@ -169,3 +169,28 @@ Brought forward before subscriptions.
 **Not built**
 - Working without a connection, and notices sent to the phone
 - An app in the App Store or Google Play
+
+## Stage 1 of the audit plan: Commerce engine
+
+**Works and tested**
+- Paystack sits behind one interface (`payments/gateway.ts`), so a second company can be added without touching orders
+- Every order email is written to a queue in the same transaction as the change it tells about, then sent, and tried again when sending fails
+- A customer can ask for a refund, and the shop agrees or refuses with a reason
+- The administrator's payments page: payments that need a look, and emails that have not gone out
+
+**Written, but tested only against a stand-in**
+- Paystack and Resend. No request has reached either. Both wait for accounts
+
+## Ordering both ways, services, and sellers' own categories
+
+**Works and tested**
+- Every shop can be ordered from on èki and by WhatsApp, from the product page, the shop's cart and the market's cart. A new shop starts with collection and paying in person turned on, and so did existing shops that had set nothing. A shop that turned some ways on kept its own choices
+- Services beside goods: no stock, a place where they are done (the shop, the customer, either, or online), and a booking with a day and time. A booking goes from new to booked to completed, and moves no stock
+- Goods and services in one cart, when there is a way both can be had together. Otherwise the page says so before the customer fills anything in
+- Seventeen kinds of service on the market, filed by their own words. Goods are never filed with services, or services with goods
+- "Something else": a seller names a category for one product, or for the whole shop. It shows on the market under Other (or Services) as soon as something in it is on sale, and leaves when nothing is. Different capitals make one category
+
+**Known limits**
+- There is no calendar. Two people can ask for the same time, and the shop says yes to one
+- Administrators cannot rename or merge categories that sellers have named. Taking the shop off the market removes them
+- Travel cost for a visit is not added at checkout. The shop agrees it with the customer

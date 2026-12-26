@@ -40,9 +40,9 @@ function facts(shop: OpenShop, view: Extract<View, { kind: "product" }>) {
   const { product: p, photos } = view;
   const decimals = shop.country.currencyDecimals;
   return JSON.stringify({
-    "@context": "https://schema.org", "@type": "Product", name: p.name, description: p.description || undefined,
+    "@context": "https://schema.org", "@type": p.serviceAt ? "Service" : "Product", name: p.name, description: p.description || undefined,
     image: photos.map((id) => shopUrl(shop.slug, `/media/${id}`)),
-    offers: { "@type": "Offer", price: (range(p)[0] / 10 ** decimals).toFixed(decimals), priceCurrency: p.currency, availability: `https://schema.org/${p.stock === 0 ? "OutOfStock" : "InStock"}`, url: shopUrl(shop.slug, productPath(p)) },
+    offers: { "@type": "Offer", price: (range(p)[0] / 10 ** decimals).toFixed(decimals), priceCurrency: p.currency, ...(p.serviceAt ? {} : { availability: `https://schema.org/${p.stock === 0 ? "OutOfStock" : "InStock"}` }), url: shopUrl(shop.slug, productPath(p)) },
   }).replace(/</g, "\\u003c");
 }
 
@@ -53,11 +53,11 @@ export default async function Page(props: Props) {
   if (shop.moved) permanentRedirect(shopUrl(shop.slug, path.length ? `/${path.map(encodeURIComponent).join("/")}` : "/"));
   if (!view) notFound();
   after(() => tidyShop(shop.id));
-  const base = await shopBase();
+  const [base, options] = await Promise.all([shopBase(), checkoutOptions(shop.id)]);
   return (
     <>
       {view.kind === "product" && !shop.demo && <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: facts(shop, view) }} />}
-      <Storefront category={shop.category} shop={shop} media={`${base}/media/`} base={base} view={view} demo={shop.demo} checkout={(await checkoutOptions(shop.id)).open ? appUrl(`/buy/${shop.slug}`) : null} />
+      <Storefront category={shop.category} shop={shop} media={`${base}/media/`} base={base} view={view} demo={shop.demo} checkout={options.open ? appUrl(`/buy/${shop.slug}`) : null} sends={options.sends} />
     </>
   );
 }

@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { PROVIDER } from "@/modules/payments/gateways";
 import { OutOfStock, returnStock, takeStock } from "./stock";
 import type { Method } from "./workflow";
+import { dayIn, FURTHEST_DAY, waysFor, type DoneAt, type ServiceAt } from "./ways";
 
 export class CheckoutProblem extends Error {}
 /** A discount code that cannot be used. These are counted, so nobody can find codes by trying them all. */
@@ -19,7 +20,7 @@ const WRONG_CODES_AN_HOUR = 10;
 
 export interface Wanted { product: string; variant: string | null; quantity: number }
 export interface Quote {
-  lines: { productId: string; variantId: string | null; name: string; choices: string; priceMinor: number; quantity: number }[];
+  lines: { productId: string; variantId: string | null; name: string; choices: string; priceMinor: number; quantity: number; serviceAt: ServiceAt | null }[];
   subtotalMinor: number; discountMinor: number; discountId: string | null; discountCode: string | null; deliveryMinor: number; totalMinor: number;
 }
 
@@ -51,7 +52,9 @@ export const checkoutOptions = (storeId: string) =>
     const areas = await tx.select({ id: deliveryAreas.id, name: deliveryAreas.name, feeMinor: deliveryAreas.feeMinor, note: deliveryAreas.note }).from(deliveryAreas)
       .where(eq(deliveryAreas.storeId, storeId)).orderBy(asc(deliveryAreas.sort), asc(deliveryAreas.name));
     const methods: Method[] = [...(s?.online && env.paystackKey ? (["paystack"] as const) : []), ...(s?.transfer ? (["transfer"] as const) : []), ...(s?.delivery ? (["delivery"] as const) : [])];
-    return { open: methods.length > 0 && (Boolean(s?.pickup || s?.rider) || areas.length > 0), methods, areas, pickup: s?.pickup ?? false, rider: s?.rider ?? false, pickupNote: s?.pickupNote ?? "" };
+    const sends = Boolean(s?.pickup || s?.rider) || areas.length > 0;
+    // Services need no delivery, so only goods wait for the shop to say how they travel.
+    return { open: methods.length > 0, sends, methods, areas, pickup: s?.pickup ?? false, rider: s?.rider ?? false, pickupNote: s?.pickupNote ?? "" };
   });
 
 /** Works out what an order costs from the shop's own records. Nothing the browser says about price is used. */
@@ -74,7 +77,7 @@ export async function priceOrder(tx: Tx, shop: { store: Pick<Shop["store"], "cur
     const stock = v ? v.stock : p.stock;
     if (w.quantity > 99) throw new CheckoutProblem(`You can order up to 99 of ${p.name}.`);
     if (stock !== null && w.quantity > stock) throw new CheckoutProblem(stock === 0 ? `${p.name} has just sold out. Take it out of your cart to go on.` : `Only ${stock} of ${p.name} left. Change the number in your cart to go on.`);
-    return { productId: p.id, variantId: v?.id ?? null, name: p.name, choices: v?.choices.join(", ") ?? "", priceMinor: v?.priceMinor ?? p.priceMinor, quantity: w.quantity };
+    return { productId: p.id, variantId: v?.id ?? null, name: p.name, choices: v?.choices.join(", ") ?? "", priceMinor: v?.priceMinor ?? p.priceMinor, quantity: w.quantity, serviceAt: p.serviceAt };
   });
   const subtotalMinor = lines.reduce((sum, l) => sum + l.priceMinor * l.quantity, 0);
 
@@ -133,6 +136,8 @@ export interface Placing {
   storeId: string; attempt: string; buyerId: string; wanted: Wanted[]; method: Method;
   /** Collected by the customer or, with `ownRider`, by a rider they send. */
   pickup: boolean; ownRider?: boolean; area: string | null; address: string;
+  /** For a booking: where it is done. The day and time are what the customer would like. */
+  doneAt?: DoneAt | null; bookedFor?: string | null; bookedTime?: string;
   name: string; phone: string; email: string; note: string; code: string; expectedMinor: number; visitor: string | null;
 }
 export class PriceChanged extends Error { constructor(readonly quote: Quote) { super("Prices have changed since you opened this page. Check the new total, then place your order."); } }
@@ -149,13 +154,18 @@ export async function placeOrder(input: Placing): Promise<{ key: string; again: 
       const shop = await openShop(tx);
       const { settings: s, store, country } = shop;
       if (!{ paystack: s.payOnline && Boolean(env.paystackKey), transfer: s.payTransfer, delivery: s.payOnDelivery, cash: false, card: false }[input.method]) throw new CheckoutProblem("Choose another way to pay.");
-      if (input.pickup ? !(input.ownRider ? s.customerRider : s.pickup) : !input.area) throw new CheckoutProblem("Choose how you want to get your order.");
       if (input.visitor) {
         const [recent] = (await tx.execute<{ n: number }>(sql`select recent_orders_from(${store.id}, ${input.visitor}) as n`)).rows;
         if (recent!.n >= MOST_ORDERS_AN_HOUR) throw new CheckoutProblem("Too many orders from this connection. Try again in an hour, or message the shop.");
       }
-      const area = input.pickup ? null : input.area;
+      const area = input.pickup || input.doneAt ? null : input.area;
       const quote = await priceOrder(tx, shop, input.wanted, area, input.code);
+      const ways = waysFor(quote.lines.map((l) => l.serviceAt), { pickup: s.pickup, rider: s.customerRider, areas: true });
+      if (!(input.doneAt ? ways[input.doneAt] : input.pickup ? (input.ownRider ? ways.rider : ways.pickup) : ways.areas && area)) throw new CheckoutProblem(ways.booking ? "Choose where you would like it done." : "Choose how you want to get your order.");
+      if (input.doneAt === "customer" && input.address.trim().length < 5) throw new CheckoutProblem("Enter the address to come to.");
+      const bookedFor = (ways.service && input.bookedFor) || null;
+      if (ways.dated && !bookedFor) throw new CheckoutProblem("Choose the day you would like.");
+      if (bookedFor && (bookedFor < dayIn(country.timezone) || bookedFor > dayIn(country.timezone, FURTHEST_DAY))) throw new CheckoutProblem("Choose a day from today, up to a year ahead.");
       if (quote.totalMinor !== input.expectedMinor) throw new PriceChanged(quote);
       const [place] = area ? await tx.select({ name: deliveryAreas.name }).from(deliveryAreas).where(eq(deliveryAreas.id, area)) : [];
       const free = quote.totalMinor === 0;
@@ -164,9 +174,9 @@ export async function placeOrder(input: Placing): Promise<{ key: string; again: 
       const holdUntil = free || input.method === "delivery" ? null : online ? sql`now() + make_interval(mins => ${ONLINE_HOLD_MINUTES})` : sql`now() + make_interval(hours => ${TRANSFER_HOLD_HOURS})`;
       const [order] = await tx.insert(orders).values({
         id, storeId: store.id, key, attempt: input.attempt, status: online ? "waiting" : "new", payment: free ? "paid" : "unpaid", method: input.method,
-        name: input.name, phone: input.phone, email: input.email, pickup: input.pickup, area: place?.name ?? "", address: input.pickup ? "" : input.address, note: input.note,
+        name: input.name, phone: input.phone, email: input.email, pickup: input.doneAt ? input.doneAt !== "customer" : input.pickup, area: place?.name ?? "", address: input.pickup || input.doneAt === "shop" || input.doneAt === "online" ? "" : input.address, note: input.note,
         currency: store.currency, ...amounts, holdUntil: holdUntil as never, paidAt: free ? (sql`now()` as never) : null, visitor: input.visitor,
-        buyerId: input.buyerId, riderBy: !input.pickup ? "shop" : input.ownRider ? "customer" : null,
+        buyerId: input.buyerId, doneAt: input.doneAt ?? null, bookedFor, bookedTime: bookedFor ? (input.bookedTime ?? "") : "", riderBy: input.doneAt ? null : !input.pickup ? "shop" : input.ownRider ? "customer" : null,
       }).returning({ number: orders.number });
       await tx.insert(orderLines).values(lines.map((l) => ({ ...l, storeId: store.id, orderId: id })));
       await takeStock(tx, store.id, id, lines);
@@ -178,7 +188,7 @@ export async function placeOrder(input: Placing): Promise<{ key: string; again: 
       await tx.insert(orderEvents).values({ storeId: store.id, orderId: id, what: "placed" });
       const reference = online ? `eki-${id}` : null;
       if (reference) await tx.insert(payments).values({ id: crypto.randomUUID(), storeId: store.id, orderId: id, provider: PROVIDER, reference, amountMinor: quote.totalMinor, currency: store.currency });
-      else await tx.insert(notices).values({ storeId: store.id, kind: "order", text: `Order ${order!.number} from ${input.name}, ${moneyIn(country, quote.totalMinor, store.currency)}`, orderId: id });
+      else await tx.insert(notices).values({ storeId: store.id, kind: "order", text: `${ways.booking ? "Booking" : "Order"} ${order!.number} from ${input.name}, ${moneyIn(country, quote.totalMinor, store.currency)}`, orderId: id });
       return { key, again: false, reference };
     }, input.buyerId);
   } catch (error) {

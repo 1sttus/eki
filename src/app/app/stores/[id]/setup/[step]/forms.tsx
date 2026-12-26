@@ -23,14 +23,18 @@ function Choice({ name, value, label, checked }: { name: string; value: string; 
     </label>
   );
 }
-const Categories = ({ categories, chosen }: { categories: Option[]; chosen?: string }) => (
-  <fieldset>
+function Categories({ categories, chosen, own }: { categories: Option[]; chosen?: string; own?: string }) {
+  const [other, setOther] = useState(chosen === "other");
+  return (
+  <fieldset onChange={(e) => { const t = e.target as unknown as HTMLInputElement; if (t.name === "category") setOther(t.value === "other"); }}>
     <legend className="sr-only">Category</legend>
     <div className="grid gap-3 sm:grid-cols-2">
-      {categories.map((c) => <Choice key={c.key} name="category" value={c.key} label={c.name} checked={c.key === chosen} />)}
+      {categories.map((c) => <Choice key={c.key} name="category" value={c.key} label={c.key === "other" ? "Something else" : c.name} checked={c.key === chosen} />)}
     </div>
+    {other && <div className="mt-5"><Field label="What do you sell or do?" name="ownTrade" defaultValue={own ?? ""} maxLength={30} required autoComplete="off" hint="In a few words, like: Pet supplies. It becomes your category on the èki market." /></div>}
   </fieldset>
-);
+  );
+}
 
 export function StartForm({ categories, countries, name }: { name: string; categories: Option[]; countries: { code: string; name: string }[] }) {
   const [state, action] = useActionState(startStore, none);
@@ -38,7 +42,7 @@ export function StartForm({ categories, countries, name }: { name: string; categ
     <form action={action} className="space-y-6">
       <Problem state={state} />
       <input type="hidden" name="name" value={name} />
-      <Categories categories={categories} chosen={state.values?.category} />
+      <Categories key={state.values ? `${state.values.category} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} chosen={state.values?.category} own={state.values?.ownTrade} />
       {countries.length > 1 ? (
         <Field label="Where is your shop?" name="country"><select id="country" name="country" className="input">{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
       ) : (
@@ -49,9 +53,9 @@ export function StartForm({ categories, countries, name }: { name: string; categ
   );
 }
 
-export function CategoryForm({ id, categories, chosen, cta }: { id: string; categories: Option[]; chosen: string; cta: string }) {
+export function CategoryForm({ id, categories, chosen, own, cta }: { own: string; id: string; categories: Option[]; chosen: string; cta: string }) {
   const [state, action] = useActionState(saveCategory.bind(null, id), none);
-  return <form action={action} className="space-y-6"><Problem state={state} /><Categories categories={categories} chosen={chosen} /><Submit busy="Saving">{cta}</Submit></form>;
+  return <form action={action} className="space-y-6"><Problem state={state} /><Categories key={state.values ? `${state.values.category} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} chosen={state.values?.category ?? chosen} own={state.values?.ownTrade ?? own} /><Submit busy="Saving">{cta}</Submit></form>;
 }
 
 export function BusinessForm({ id, initial, regionLabel, dialCode, cta }: { id: string; initial: Record<string, string>; regionLabel: string; dialCode: string; cta: string }) {

@@ -10,7 +10,7 @@ import { askForPlace, readListing } from "@/modules/marketplace/listing";
 import { dropUnused, ImageProblem, prepareImage, readImage, saveImage } from "@/modules/media/images";
 import { listDesigns } from "@/modules/storefront/designs";
 import { attempt, fieldErrors, photo, text, values, type FormState } from "./form-state";
-import { listKinds } from "./kinds";
+import { listKinds, OTHER } from "./kinds";
 import { readProductForm, writeProduct } from "./products";
 import { addPhoto, listPhotos, MAX_PHOTOS, settlePhotos } from "./photos";
 import * as service from "./service";
@@ -33,7 +33,7 @@ export async function startStore(_: FormState, form: FormData): Promise<FormStat
   const person = await requirePerson();
   let id = "";
   const state = await attempt(form, async () => {
-    id = await service.createStore(person.id, { category: String(form.get("category")), country: String(form.get("country")), name: String(form.get("name") ?? "") });
+    id = await service.createStore(person.id, { category: String(form.get("category")), country: String(form.get("country")), ownTrade: String(form.get("ownTrade") ?? ""), name: String(form.get("name") ?? "") });
   });
   return id ? redirect(`/stores/${id}/setup/2`) : state;
 }
@@ -44,7 +44,12 @@ export async function saveCategory(storeId: string, _: FormState, form: FormData
     asStore(storeId, async (tx) => {
       const category = (await service.listCategories(tx)).find((c) => c.key === form.get("category"));
       if (!category) throw new service.StoreProblem("Choose what you sell.");
-      await tx.update(stores).set({ category: category.key, updatedAt: sql`now()` }).where(eq(stores.id, storeId));
+      const ownTrade = category.key === OTHER ? service.readTrade(String(form.get("ownTrade") ?? "")) : "";
+      await tx.update(stores).set({ category: category.key, ownTrade, updatedAt: sql`now()` }).where(eq(stores.id, storeId));
+      // What èki filed by the old trade is looked at again.
+      await tx.execute(sql`select set_config('eki.refile', 'yes', true)`);
+      await tx.update(products).set({ updatedAt: sql`now()` }).where(and(isNull(products.kind), isNull(products.deletedAt)));
+      await tx.execute(sql`select set_config('eki.refile', '', true)`);
       await service.record(tx, storeId, person.id, "category.set", { category: category.key });
     }),
   );
@@ -164,7 +169,11 @@ export async function saveProduct(storeId: string, productId: string | null, _: 
       const { store, country } = await service.readStore(tx);
       const read = readProductForm(values(form), country.currencyDecimals);
       if ("fields" in read) return { fields: read.fields, values: values(form) };
-      if (read.input.kind && !(await listKinds(tx, "")).some((g) => g.kinds.some((k) => k.key === read.input.kind))) return { fields: { kind: "Choose one from the list." }, values: values(form) };
+      const mine = (await listKinds(tx, "")).filter((g) => g.service === Boolean(read.input.serviceAt)).flatMap((g) => g.kinds);
+      if (read.input.kind && !mine.some((k) => k.key === read.input.kind)) return { fields: { kind: "Choose one from the list." }, values: values(form) };
+      // Typing the name of a kind that is on the list is the same as choosing it.
+      const same = read.input.ownKind && mine.find((k) => k.name.toLowerCase() === read.input.ownKind!.toLowerCase());
+      if (same) Object.assign(read.input, { kind: same.key, ownKind: "" });
       const id = await writeProduct(tx, { storeId, personId: person.id, currency: store.currency }, productId, read.input);
       const photoId = image ? await addPhoto(tx, storeId, id, await saveImage(tx, storeId, "product", image)) : undefined;
       await service.record(tx, storeId, person.id, productId ? "product.updated" : "product.added", { name: read.input.name });

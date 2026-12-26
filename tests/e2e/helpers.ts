@@ -93,10 +93,10 @@ export async function openShop(page: Page, o: { name: string; slug: string; cate
   await expect(page.getByLabel("Your colour")).toHaveValue("#0b7043");
   await page.getByLabel("Your caption").fill("Cut to fit in five days");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Product name").fill(o.product);
+  await page.getByLabel(/^(Product name|Name of the service)$/).fill(o.product);
   await page.getByLabel(/^Price/).fill(o.price);
   await page.getByLabel(/^Photo/).setInputFiles(await phonePhoto());
-  await page.getByRole("button", { name: "Add product" }).click();
+  await page.getByRole("button", { name: /^Add (product|service)$/ }).click();
   await expect(page.getByText(`Added ${o.product}`)).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Ready to open" })).toBeVisible();
