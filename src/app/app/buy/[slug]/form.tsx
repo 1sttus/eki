@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
+import { useReady } from "@/lib/use-bags";
 import { getQuote, sendOrder, type Placed } from "@/modules/orders/buy-actions";
 import type { checkoutOptions } from "@/modules/orders/checkout";
 import { useBag } from "@/modules/storefront/bag";
@@ -33,6 +34,7 @@ const Pick = ({ name, value, checked, onChange, title, aside, children }: { name
 
 export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, options, returns }: { storeId: string; shopName: string; shopHref: string; buyer: { name: string; email: string; phone: string }; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
   const { lines, ready, open } = useBag();
+  const loaded = useReady();
   const [place, setPlace] = useState(() => { const ways = [...(options.pickup ? ["pickup"] : []), ...(options.rider ? ["rider"] : []), ...options.areas.map((a) => a.id)]; return ways.length === 1 ? ways[0]! : ""; });
   const [method, setMethod] = useState<Options["methods"][number]>(options.methods[0]!);
   const [code, setCode] = useState("");
@@ -158,7 +160,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
               <div className="pt-2 font-display text-xl font-semibold"><dt>Total</dt><dd>{show(quote.totalMinor)}</dd></div>
             </dl>
           )}
-          <button className="shop-btn mt-5 w-full" disabled={busy}>{label}</button>
+          <button className="shop-btn mt-5 w-full" disabled={busy || !loaded}>{label}</button>
           {returns && <details className="mt-4 text-[15px]"><summary className="cursor-pointer font-medium">Returns</summary><p className="mt-1 whitespace-pre-line text-(--muted)">{returns}</p></details>}
         </section>
       </form>

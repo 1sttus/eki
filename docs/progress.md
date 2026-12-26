@@ -152,3 +152,20 @@ Brought forward before subscriptions.
 **Not built**
 - One payment for several shops at once, which needs Paystack and comes after single-shop payment works live
 - New layouts from the vault screen. A new layout is still written in code
+
+## The phone view (asked for after the design vault)
+
+**Works and tested**
+- On a phone the market, every shop design, the account page and the seller's dashboard have tabs at the foot, one slim bar at the top and sheets that slide up
+- Categories have a screen of their own
+- Choosing nothing where a size or colour is needed now brings the choices into view
+- The market can be kept on the home screen
+- "Save rider" and "Place order" wait for the page to finish loading. Pressed earlier, they reloaded the page and lost what was typed
+- The check that a shop's address is free tries again when the connection drops
+
+**Known**
+- Now and then a browser journey needs its second go at the "This address is free" step. It could not be made to fail on purpose, so its cause is not proven
+
+**Not built**
+- Working without a connection, and notices sent to the phone
+- An app in the App Store or Google Play

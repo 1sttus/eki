@@ -31,6 +31,13 @@ The eight for one trade are adapted from free MIT templates, credited in [third-
 
 **The cart.** One word everywhere: cart. The number on it counts things from every shop. It shows only when there is something to count, and pops when it changes. Products that need no size or colour can be added from any card with one tap.
 
+**Phones.** Under 48rem wide, every page is a screen of an app. The parts are in `src/components/phone.tsx` and `tabs.tsx`, and wide screens show none of them.
+- *Tabs at the foot.* The market has Home, Categories, Shops, Cart and Account. A shop has its own, in its own colours, whichever design it wears. A seller has Home, Orders, Products, Stock and More.
+- *One bar at the top*, with the way back and the search box. On a front page the name scrolls away and the search stays.
+- *Sheets slide up from the bottom* for the filters, the cart and "More". They are the browser's own popovers and dialogs, so they work before the page has loaded.
+- *The main button stays in reach.* "Add to cart" on a product and "Check out" with one shop in the cart stay above the foot of the screen.
+- *Home screen.* The market can be installed (`/app.webmanifest`). It still needs a connection: there is no offline copy.
+
 **Figma.** The colours, letter styles, spacing and main parts are in the Figma file "èki design system and screens". The code is the source: change `globals.css` first, then the file.
 
 **Captions.** Every shop opens with one. `captions.ts` holds three for each trade, and the first stands in until the seller writes their own.

@@ -6,7 +6,7 @@ import "./globals.css";
 // Every page depends on its host and carries a per-request script nonce.
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { default: "èki", template: "%s | èki" }, description: "Open your own online shop. Your market, your world." };
-export const viewport: Viewport = { themeColor: "#ffffff" };
+export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

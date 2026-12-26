@@ -277,6 +277,10 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
   await expect(buyer.getByText("Goods", { exact: true })).toBeVisible();
   await buyer.keyboard.press("Enter");
   await expect(buyer.getByRole("heading", { name: "Thank you, Sade" })).toBeVisible();
+  // Until the page's script has loaded, the browser would send the form itself and lose what was typed.
+  const early = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  await early.goto(buyer.url());
+  await expect(early.getByRole("button", { name: "Save rider" })).toBeDisabled();
   await press("Rider's name", "textbox", "");
   await buyer.keyboard.type("Ibrahim");
   await press("Rider's phone", "textbox", "");
@@ -285,6 +289,15 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
   await expect(buyer.getByText("Your rider is Ibrahim")).toBeVisible();
   await page.goto(url("app", `/stores/${shop}`));
   await settle(page, "Ibrahim is the rider for order 1001");
+
+  // On a phone, what does not fit in the tabs is a sheet away, and the sheet closes once something is chosen.
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("dialog").or(page.locator("#more")).getByRole("link", { name: "Team" }).click();
+  await expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible();
+  await expect(page.locator("#more")).toBeHidden();
+  await page.getByRole("navigation", { name: "Your shop" }).getByRole("link", { name: "Stock" }).click();
+  await expect(page.getByRole("heading", { name: "Stock", level: 1 })).toBeVisible();
+  await noSideways(page, "the stock page");
 });
 
 test("a visitor finds things across shops, and the assistant says when it is only searching", async ({ page }) => {

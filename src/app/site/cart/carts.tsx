@@ -9,6 +9,8 @@ import { writeBag } from "@/modules/orders/bag-link";
 
 const least = (n: number, stock: number | null) => Math.min(n, stock ?? MOST, MOST);
 
+const note = (s: BaggedShop) => (s.checkout ? "You see the delivery cost before you pay." : `${s.name} takes orders by message. Send your cart from the shop.`);
+
 /** One cart for each shop, because each shop takes its own payment and sends its own goods. */
 export function CartsView({ shops, initial, empty }: { shops: BaggedShop[]; initial: string; empty: React.ReactNode }) {
   const text = useBagText(initial);
@@ -33,11 +35,13 @@ export function CartsView({ shops, initial, empty }: { shops: BaggedShop[]; init
     return lines.length ? [{ ...s, lines }] : [];
   });
   if (!filled.length) return empty;
+  // With one shop there is one total, so on a phone it stays in reach above the tabs.
+  const bar = filled.length === 1;
   const step = "grid h-11 w-11 place-items-center text-lg hover:bg-mint disabled:opacity-35";
   return (
     <>
-      {filled.length > 1 && <p className="mt-2 text-lg text-soft">You are buying from {filled.length} shops. Each one takes its own order.</p>}
-      <ul className="mt-6 space-y-4">
+      {filled.length > 1 && <p className="pt-3 text-soft md:mt-2 md:pt-0 md:text-lg">You are buying from {filled.length} shops. Each one takes its own order.</p>}
+      <ul className={`mt-3 space-y-3 md:mt-6 md:space-y-4 ${bar ? "max-md:pb-20" : ""}`}>
         {filled.map((s) => {
           const money = (minor: number) => formatMoney(minor, s.currency, s.decimals, s.locale);
           const total = s.lines.reduce((sum, l) => sum + l.item.priceMinor * l.n, 0);
@@ -67,11 +71,12 @@ export function CartsView({ shops, initial, empty }: { shops: BaggedShop[]; init
                   ))}
                 </ul>
               </div>
-              <div className="border-line p-4 max-lg:border-t md:p-6 lg:border-l">
-                <p className="flex items-baseline justify-between font-display text-xl font-bold tabular-nums"><span>Total</span><span>{money(total)}</span></p>
-                <p className="mt-1 text-[15px] leading-snug text-soft">{s.checkout ? "You see the delivery cost before you pay." : `${s.name} takes orders by message. Send your cart from the shop.`}</p>
-                <a href={s.checkout ? `${s.checkout}?bag=${writeBag(s.lines.map((l) => [l.item.id, l.n]))}` : `${s.href}#cart`} className="btn mt-4 w-full">{s.checkout ? "Check out" : "Send this order"}</a>
-                <a href={s.href} className="btn-quiet mt-2.5 w-full">Keep shopping here</a>
+              {bar && <p className="px-4 pb-4 text-[15px] leading-snug text-soft md:hidden">{note(s)} <a href={s.href} className="link">Keep shopping here</a></p>}
+              <div className={`border-line p-4 max-lg:border-t md:p-6 lg:border-l ${bar ? "above-tabs max-md:flex max-md:items-center max-md:gap-5 max-md:bg-white max-md:py-2.5" : ""}`}>
+                <p className={`flex font-display text-xl font-bold tabular-nums ${bar ? "max-md:flex-col max-md:leading-tight md:items-baseline md:justify-between" : "items-baseline justify-between"}`}><span className={bar ? "max-md:text-[15px] max-md:font-medium" : ""}>Total</span><span>{money(total)}</span></p>
+                <p className={`mt-1 text-[15px] leading-snug text-soft ${bar ? "max-md:hidden" : ""}`}>{note(s)}</p>
+                <a href={s.checkout ? `${s.checkout}?bag=${writeBag(s.lines.map((l) => [l.item.id, l.n]))}` : `${s.href}#cart`} className={`btn w-full ${bar ? "max-md:flex-1 md:mt-4" : "mt-4"}`}>{s.checkout ? "Check out" : "Send this order"}</a>
+                <a href={s.href} className={`btn-quiet mt-2.5 w-full ${bar ? "max-md:!hidden" : ""}`}>Keep shopping here</a>
               </div>
             </li>
           );

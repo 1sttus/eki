@@ -18,10 +18,10 @@ export function MarketHeader(props: Props) {
   const { chat } = reach(shop);
   const link = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-(--shop-strong) hover:underline hover:underline-offset-8";
   return (
-    <header className="z-20 border-b border-(--line) bg-white text-(--ink) md:sticky md:top-0">
-      <div className={`${page} flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3 md:gap-x-8`}>
-        <a href={base || "/"} className="flex min-w-0 items-center gap-3 max-md:flex-1">
-          <Mark {...props} className="h-11 w-11" />
+    <header className="app-bar sticky z-20 border-b border-(--line) bg-white text-(--ink) max-md:-top-14 md:top-0">
+      <div className={`${page} flex flex-wrap items-center gap-x-3 gap-y-1 py-2 md:gap-y-2.5 md:py-3 md:gap-x-8`}>
+        <a href={base || "/"} className="flex min-w-0 items-center gap-3 max-md:min-h-12 max-md:flex-1">
+          <Mark {...props} className="h-10 w-10 md:h-11 md:w-11" />
           <span className="truncate font-display text-2xl font-extrabold leading-tight tracking-[-0.035em] md:max-w-72">{shop.name}</span>
         </a>
         <form action={`${base}/shop`} role="search" className="order-last flex w-full border-2 border-(--shop-strong) focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-(--shop-strong) md:order-none md:w-auto md:flex-1">
@@ -29,7 +29,7 @@ export function MarketHeader(props: Props) {
           <input type="search" name="q" maxLength={60} aria-label="Search this shop" placeholder={`Search ${shop.name}`} className="min-h-11 w-full min-w-0 flex-1 bg-white px-4 placeholder:text-(--muted) focus:outline-none" />
           <button className="flex items-center gap-2 bg-(--shop-strong) px-4 font-medium text-white hover:bg-(--ink) md:px-6"><Icon name="search" /><span className="max-md:sr-only">Search</span></button>
         </form>
-        <div className="ml-auto flex shrink-0 items-center">
+        <div className="ml-auto flex shrink-0 items-center max-md:hidden">
           {chat && <a href={chat} rel="noreferrer" className={`${link} gap-2 max-md:px-2`}><Icon name="chat" /><span className="max-xl:sr-only">Ask the shop</span></a>}
           <BagButton badge="left-5 top-0" className="flex min-h-11 items-center gap-2 px-2 font-medium hover:text-(--shop-strong)"><Icon name="bag" /><span className="max-md:sr-only">Cart</span></BagButton>
         </div>
@@ -96,7 +96,7 @@ export function MarketHome(props: Props) {
   const beside = pictured.length > 5 ? pictured.slice(1, 3) : [];
   const shown = pictured.slice(beside.length ? 3 : 1, beside.length ? 7 : 5);
   const sale = items.filter((p) => p.wasPriceMinor && p.stock !== 0 && range(p)[0] === range(p)[1]);
-  const words = "relative z-10 flex min-w-0 flex-col justify-center p-5 pb-20 md:p-9 md:pb-24";
+  const words = "relative z-10 flex min-w-0 flex-col justify-center p-5 pb-12 md:p-9 md:pb-24";
   const big = "break-words font-display text-[clamp(1.6rem,3.3vw,3rem)] font-extrabold leading-[1.06] tracking-[-0.03em]";
   const go = "mt-5 inline-flex min-h-12 w-fit items-center whitespace-nowrap bg-(--shop-strong) px-4 md:px-6 font-display font-semibold text-white hover:bg-black";
   const picture = coverId || front;
@@ -114,7 +114,7 @@ export function MarketHome(props: Props) {
   ];
   const side = names.length > 1;
   return (
-    <main className="flex-1 pt-3 md:pt-4">
+    <main className="flex-1 md:pt-4">
       <div className={`${page} grid gap-3 ${side ? "lg:grid-cols-[15rem_minmax(0,1fr)]" : ""} ${beside.length ? (side ? "xl:grid-cols-[16rem_minmax(0,1fr)_17rem]" : "xl:grid-cols-[minmax(0,1fr)_17rem]") : ""}`}>
         {side && (
           <nav aria-label="Browse by section" className="bg-white py-2 max-lg:hidden">
@@ -129,7 +129,7 @@ export function MarketHome(props: Props) {
             )}
           </nav>
         )}
-        <Stage slides={slides} names={[shop.name, ...shown.map((p) => p.name)]} />
+        <div className="grid min-w-0 max-md:-mx-3"><Stage slides={slides} names={[shop.name, ...shown.map((p) => p.name)]} /></div>
         {beside.length > 0 && <div className={`grid grid-cols-2 gap-3 xl:col-span-1 xl:grid-cols-1 ${side ? "lg:col-span-2" : ""}`}>{beside.map((p) => (
           <a key={p.id} href={base + productPath(p)} className="group flex gap-3 bg-white p-3 hover:outline-2 hover:outline-(--shop-strong) max-sm:flex-col sm:items-center xl:flex-col xl:items-stretch">
             <Picture {...props} p={p} className="aspect-square w-full sm:w-32 xl:aspect-[5/3] xl:w-full" />
@@ -170,7 +170,7 @@ export function MarketListing({ q, section, sort, ...props }: Props & { q: strin
   const items = pick([...shop.products], { q, section, sort });
   const side = names.length > 1;
   return (
-    <main className={`${page} flex-1 pt-6 md:pt-8`}>
+    <main className={`${page} flex-1 pt-4 md:pt-8`}>
       <div className={side ? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6" : ""}>
         {side && (
           <nav aria-label="Sections" className="max-lg:hidden">
@@ -179,7 +179,7 @@ export function MarketListing({ q, section, sort, ...props }: Props & { q: strin
         )}
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0"><h1 className="break-words text-3xl md:text-4xl">{q ? `“${q}”` : section || "Shop all"}</h1><p className="mt-1 text-(--muted)" role="status">{items.length === 1 ? "1 product" : `${items.length} products`}</p></div>
+            <div className="min-w-0"><h1 className="break-words text-2xl md:text-4xl">{q ? `“${q}”` : section || "Shop all"}</h1><p className="mt-1 text-(--muted)" role="status">{items.length === 1 ? "1 product" : `${items.length} products`}</p></div>
             <form action={`${base}/shop`}>{q && <input type="hidden" name="q" value={q} />}{section && <input type="hidden" name="section" value={section} />}<Sort value={sort} /><button className="sr-only">Sort</button></form>
           </div>
           {items.length ? <Goods {...props} items={items} cols={side ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5" : undefined} /> : <p className="bg-white px-5 py-10 text-lg">Nothing matches. Try a shorter word, or <a href={`${base}/shop`} className="underline underline-offset-4">see everything</a>.</p>}

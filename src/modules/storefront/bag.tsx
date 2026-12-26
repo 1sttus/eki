@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { formatMoney } from "@/lib/money";
 import { countBags, isId, MOST, parseBags, withBag } from "@/lib/bags";
 import { readBags, saveBag, useBagText } from "@/lib/use-bags";
@@ -41,6 +41,13 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
   const [ready, setReady] = useState(false);
   const [where, setWhere] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  // On a phone the cart is a sheet. Pulling its top down puts it away.
+  const pull = useRef(0);
+  const drag = {
+    onTouchStart: (e: TouchEvent) => { pull.current = e.touches[0]!.clientY; },
+    onTouchMove: (e: TouchEvent) => { if (innerWidth < 768 && dialog.current) dialog.current.style.translate = `0 ${Math.max(0, e.touches[0]!.clientY - pull.current)}px`; },
+    onTouchEnd: (e: TouchEvent) => { if (!dialog.current) return; dialog.current.style.translate = ""; if (innerWidth < 768 && e.changedTouches[0]!.clientY - pull.current > 90) dialog.current.close(); },
+  };
 
   useEffect(() => {
     if (shared) try {
@@ -81,9 +88,9 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
   return (
     <Context.Provider value={bag}>
       {children}
-      <dialog ref={dialog} aria-labelledby="bag-title" onClick={(e) => e.target === dialog.current && dialog.current.close()} className="bag m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-(--page) text-(--ink) backdrop:bg-black/50">
+      <dialog ref={dialog} aria-labelledby="bag-title" onClick={(e) => e.target === dialog.current && dialog.current.close()} className="bag m-0 ml-auto h-dvh max-h-none w-full max-w-md max-md:mt-auto max-md:h-[88dvh] max-md:max-w-none max-md:rounded-t-[min(var(--card-r),1.25rem)] bg-(--page) text-(--ink) backdrop:bg-black/50">
         <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between px-5 py-4">
+          <div {...drag} className="relative flex touch-none items-center justify-between px-5 py-4 max-md:pt-6"><span aria-hidden className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-(--line) md:hidden" />
             <h2 id="bag-title" className="text-2xl">Your cart{count > 0 && ` (${count})`}</h2>
             <button type="button" onClick={() => dialog.current?.close()} className="-mr-2 min-h-11 px-2 font-medium underline underline-offset-4">Close</button>
           </div>
@@ -115,7 +122,7 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
                   </li>
                 ))}
               </ul>
-              <div className="border-t border-(--line) px-5 pb-6 pt-4">
+              <div className="border-t border-(--line) px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
                 {!shop.checkout && <>
                   <label htmlFor="bag-where" className="text-[15px] font-medium">Where should it go? (optional)</label>
                   <input id="bag-where" value={where} onChange={(e) => setWhere(e.target.value)} maxLength={200} autoComplete="street-address" className="mt-1.5 block min-h-12 w-full rounded-xl border border-(--line) bg-transparent px-3.5" />
@@ -160,6 +167,7 @@ export function Buy({ id, stock, price, options, choices }: { id: string; stock:
   const [quantity, setQuantity] = useState(1);
   const [picked, setPicked] = useState<string[]>(() => (choices.length === 1 ? choices[0]!.choices : []));
   const [asked, setAsked] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const chosen = choices.find((c) => c.choices.every((v, i) => v === picked[i]));
   const missing = choices.length > 0 && !chosen;
   const left = chosen ? chosen.stock : stock;
@@ -175,6 +183,7 @@ export function Buy({ id, stock, price, options, choices }: { id: string; stock:
   };
   return (
     <>
+      <div ref={box} className="scroll-mb-28 scroll-mt-24">
       {options.map((option, at) => {
         const values = [...new Set(choices.map((c) => c.choices[at]!))];
         return (
@@ -195,10 +204,11 @@ export function Buy({ id, stock, price, options, choices }: { id: string; stock:
         );
       })}
       {asked && missing && <p role="alert" className="mt-3 font-semibold">Choose {options.filter((_, i) => !picked[i]).map((o) => o.toLowerCase()).join(" and ") || "another combination"} first.</p>}
+      </div>
       {chosen && (varied || (chosen.stock !== null && chosen.stock <= 5)) && (
         <p className="mt-4 font-medium" aria-live="polite">{varied && <span className="mr-3 font-display text-xl font-semibold tabular-nums">{chosen.price}</span>}{chosen.stock === 0 ? "Sold out" : chosen.stock !== null && chosen.stock <= 5 ? `Only ${chosen.stock} left` : ""}</p>
       )}
-      <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:border-t max-md:border-(--line) max-md:bg-(--page) max-md:px-4 max-md:py-3 md:mt-7">
+      <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:border-t max-md:border-(--line) max-md:bg-(--page) max-md:px-4 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-md:pt-3 md:mt-7">
         <div className="flex gap-3">
           <div className="flex shrink-0 items-center rounded-full border border-(--line)">
             <button type="button" className={step} aria-label="One fewer" disabled={amount <= 1} onClick={() => setQuantity(amount - 1)}>−</button>
@@ -206,7 +216,11 @@ export function Buy({ id, stock, price, options, choices }: { id: string; stock:
             <button type="button" className={step} aria-label="One more" disabled={amount >= most} onClick={() => setQuantity(amount + 1)}>+</button>
           </div>
           <button type="button" disabled={!ready || chosen?.stock === 0} onClick={() => {
-            if (missing) return setAsked(true);
+            if (missing) {
+              setAsked(true);
+              // On a phone the choices are often out of sight when this is tapped.
+              return box.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+            }
             add(chosen ? `${id}.${chosen.id}` : id, amount);
             setQuantity(1);
           }} className="shop-btn flex-1 !px-4">Add to cart<span className="ml-2 tabular-nums opacity-80 md:hidden">{chosen?.price ?? price}</span></button>

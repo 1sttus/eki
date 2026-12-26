@@ -31,16 +31,16 @@ export default async function Home() {
   const top = shown.length ? `grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] ${beside.length ? "xl:grid-cols-[16rem_minmax(0,1fr)_17rem]" : ""}` : "";
   return (
     <>
-      <a href="#free" className="block bg-ink px-4 py-2.5 text-center text-white hover:bg-market-deep"><span className="font-medium">Get your store space on èki for free, with your own URL.</span> <span className="whitespace-nowrap underline underline-offset-4">See how</span></a>
-      <Market search>
-        <main className="flex-1 bg-sheet pb-14 pt-3 md:pt-4">
+      <a href="#free" className="block bg-ink px-4 py-2 text-center text-white max-md:text-[15px] md:py-2.5 hover:bg-market-deep"><span className="font-medium max-md:hidden">Get your store space on èki for free, with your own URL.</span><span className="font-medium md:hidden">Get your free shop on èki.</span> <span className="whitespace-nowrap underline underline-offset-4">See how</span></a>
+      <Market search tab="home">
+        <main className="flex-1 bg-sheet pb-8 md:pb-14 md:pt-4">
           <h1 className="sr-only">èki, the market for small shops</h1>
           {shown.length > 0 && (
             <div className={`${page} ${top}`}>
               <nav aria-label="Browse by category" className="bg-white py-2 max-lg:hidden">
                 <ul>{side.map((s) => <li key={s.href}><a href={s.href} className={`flex min-h-11 items-center justify-between gap-2 px-4 leading-tight hover:bg-sheet hover:text-market-deep ${s.inner ? "pl-7" : "font-medium"}`}>{s.name}<Next /></a></li>)}</ul>
               </nav>
-              <Showcase goods={shown} />
+              <div className="grid min-w-0 max-md:-mx-3"><Showcase goods={shown} /></div>
               {beside.length > 0 && <div className="grid grid-cols-2 gap-3 lg:col-span-2 xl:col-span-1 xl:grid-cols-1">{beside.map((g) => (
                 <a key={g.id} href={g.href} className="group relative flex items-center gap-3 bg-white p-3 hover:outline-2 hover:outline-market-deep max-sm:flex-col max-sm:items-stretch xl:flex-col xl:items-stretch">
                   {g.demo && <Demo className="absolute left-3 top-3" />}

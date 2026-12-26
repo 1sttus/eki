@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { saveBag } from "@/lib/use-bags";
+import { saveBag, useReady } from "@/lib/use-bags";
 import { changeMind, payNow, sendRider, sentMoney } from "@/modules/orders/actions";
 
 /** Looks again every few seconds while a payment is being confirmed. */
@@ -66,6 +66,8 @@ export function CancelButton({ orderKey }: { orderKey: string }) {
 export function RiderForm({ orderKey, name, phone, ready }: { orderKey: string; name: string; phone: string; ready: boolean }) {
   const { busy, error, run } = useWork();
   const [open, setOpen] = useState(!name);
+  // Before the script has loaded, the browser would send the form itself: the page reloads and the details are lost.
+  const loaded = useReady();
   const box = "block min-h-12 w-full rounded-[min(var(--card-r),0.8rem)] border border-(--line) bg-transparent px-3.5 py-2.5";
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-2 min-h-11 font-medium underline underline-offset-4">Change rider</button>;
   return (
@@ -78,7 +80,7 @@ export function RiderForm({ orderKey, name, phone, ready }: { orderKey: string; 
       {error && <p role="alert" className="font-semibold">{error}</p>}
       <div><label htmlFor="rider" className="mb-1.5 block font-medium">Rider&apos;s name</label><input id="rider" name="rider" defaultValue={name} required maxLength={80} autoComplete="off" className={box} /></div>
       <div><label htmlFor="rider-phone" className="mb-1.5 block font-medium">Rider&apos;s phone</label><input id="rider-phone" name="rider-phone" type="tel" defaultValue={phone} required maxLength={20} autoComplete="off" className={box} /></div>
-      <button className="shop-btn" disabled={busy}>{busy ? "Saving" : "Save rider"}</button>
+      <button className="shop-btn" disabled={busy || !loaded}>{busy ? "Saving" : "Save rider"}</button>
     </form>
   );
 }

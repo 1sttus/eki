@@ -6,16 +6,16 @@ import { readBags, saveBag, useBagText, useReady } from "@/lib/use-bags";
 const line = { viewBox: "0 0 24 24", "aria-hidden": true, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** The cart in the bar at the top, with how many things are waiting in every shop's bag together. */
-export function CartLink({ initial, className }: { initial: string; className: string }) {
+export function CartLink({ initial, className, href = "/cart", current, word = "max-lg:sr-only", icon = "h-7 w-7" }: { initial: string; className: string; href?: string; current?: boolean; word?: string; icon?: string }) {
   const text = useBagText(initial);
   const n = useMemo(() => countBags(parseBags(text)), [text]);
   return (
-    <a href="/cart" aria-label={`Cart, ${n} ${n === 1 ? "item" : "items"}`} className={className}>
+    <a href={href} aria-current={current ? "page" : undefined} aria-label={`Cart, ${n} ${n === 1 ? "item" : "items"}`} className={className}>
       <span className="relative">
-        <svg {...line} className="h-7 w-7"><path d="M3 4h2.3l2.2 11h10.6L20.5 7.5H6M9 20a1.2 1.2 0 1 0 0-2.4A1.2 1.2 0 0 0 9 20ZM17 20a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z" /></svg>
+        <svg {...line} className={icon}><path d="M3 4h2.3l2.2 11h10.6L20.5 7.5H6M9 20a1.2 1.2 0 1 0 0-2.4A1.2 1.2 0 0 0 9 20ZM17 20a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z" /></svg>
         {n > 0 && <span key={n} className="cart-count absolute -right-2.5 -top-2 grid h-5.5 min-w-5.5 place-items-center rounded-full bg-sun px-1 text-[13px] font-bold leading-none tabular-nums text-ink">{n > 99 ? "99+" : n}</span>}
       </span>
-      <span className="max-lg:sr-only">Cart</span>
+      <span className={word}>Cart</span>
     </a>
   );
 }

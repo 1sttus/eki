@@ -32,9 +32,9 @@ export async function AccountView({ person, shops }: { person: Account; shops: A
     </section>
   );
   return (
-    <Shell>
-      <h1 className="text-4xl">Hello, {person.name.split(" ")[0]}</h1>
-      <div className="mt-9 space-y-14">
+    <Shell tabs>
+      <h1 className="text-3xl md:text-4xl">Hello, {person.name.split(" ")[0]}</h1>
+      <div className="mt-7 space-y-12 md:mt-9 md:space-y-14">
         {yours}
         <section>
           <h2 className="text-3xl">Your orders</h2>

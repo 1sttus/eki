@@ -8,11 +8,11 @@ export function Listing({ q, section, sort, ...props }: Props & { q: string; sec
   const items = pick([...shop.products], { q, section, sort });
   const chip = "block whitespace-nowrap rounded-full border border-(--line) px-4 py-2.5 font-medium hover:border-(--ink) aria-[current=page]:border-(--ink) aria-[current=page]:bg-(--ink) aria-[current=page]:text-(--page)";
   return (
-    <main className={`${wide} pt-6 md:pt-10`}>
-      <h1 className="break-words text-[clamp(2rem,6vw,3.5rem)]">{q ? `“${q}”` : section || "Shop all"}</h1>
+    <main className={`${wide} pt-4 md:pt-10`}>
+      <h1 className="break-words text-[clamp(1.75rem,6vw,3.5rem)]">{q ? `“${q}”` : section || "Shop all"}</h1>
       <form action={`${base}/shop`} role="search" className="mt-5 flex flex-wrap gap-2.5">
         {section && <input type="hidden" name="section" value={section} />}
-        <input type="search" name="q" defaultValue={q} maxLength={60} placeholder="Search this shop" aria-label="Search this shop" className="min-h-11 min-w-0 flex-1 basis-52 rounded-full border border-(--line) bg-transparent px-5 placeholder:text-(--muted)" />
+        <input type="search" name="q" defaultValue={q} maxLength={60} placeholder="Search this shop" aria-label="Search this shop" className="min-h-11 min-w-0 flex-1 basis-52 max-md:hidden rounded-full border border-(--line) bg-transparent px-5 placeholder:text-(--muted)" />
         <Sort value={sort} />
         <button className="sr-only">Search</button>
       </form>
@@ -42,7 +42,7 @@ export function ProductPage({ product: p, photos, ...props }: Props & { product:
     <main className={p.stock === 0 ? "" : "max-md:[&~footer]:pb-28"}>
       <div className="mx-auto max-w-7xl md:grid md:grid-cols-[1.15fr_1fr] md:gap-12 md:px-6 md:pt-6">
         {pictures.length ? <Photos photos={pictures.map((id) => src(media, id))} name={p.name} /> : <div className="grid aspect-square place-items-center bg-(--shop) text-(--shop-on) md:rounded-(--card-r)"><span aria-hidden className="font-display text-[8rem] font-semibold">{p.name[0]!.toUpperCase()}</span></div>}
-        <div className="px-4 pt-6 md:sticky md:top-24 md:self-start md:px-0 md:pt-2">
+        <div className="px-4 pt-5 md:sticky md:top-24 md:self-start md:px-0 md:pt-2">
           {p.section && <a href={base + sectionPath(p.section)} className="text-(--muted) underline underline-offset-4 hover:text-(--ink)">{p.section}</a>}
           <h1 className="mt-1.5 break-words text-[clamp(1.9rem,4.5vw,3.1rem)]">{p.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-3">

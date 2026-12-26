@@ -1,11 +1,14 @@
 import { count, isNull } from "drizzle-orm";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Sheet } from "@/components/phone";
+import { tab, TabBar, TabIcon } from "@/components/tabs";
 import { Logo } from "@/components/ui";
 import { asStore } from "@/db/client";
 import { notices } from "@/db/schema";
 import { SignOut } from "@/modules/accounts/forms";
 import { countOpen } from "@/modules/orders/manage";
+import { marketUrl } from "@/lib/shop-url";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 
@@ -22,14 +25,20 @@ export async function Manage({ id, title, active, back, aside, children }: { id:
     ...(can(role, "discounts.edit") ? [["Discounts", `${base}/discounts`] as [string, string]] : []),
     ...(can(role, "store.edit") ? ([["Design", `${base}/design`], ["Team", `${base}/team`], ["Settings", `${base}/settings`]] as [string, string][]) : []),
   ];
+  const badge = (n?: number) => Boolean(n) && <span className="absolute left-1/2 top-1 ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-xs font-bold tabular-nums text-ink"><span className="sr-only">, </span>{n! > 99 ? "99+" : n}<span className="sr-only"> new</span></span>;
+  const icons = { Home: "home", Orders: "orders", Products: "tag", Stock: "stock" } as const;
+  const more = links.slice(4), look = `${tab} text-soft aria-[current]:font-semibold aria-[current]:text-market-deep`;
   return (
     <>
-      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 pb-2 pt-5 print:hidden">
+      <header className="app-bar sticky top-0 z-20 flex min-h-14 items-center gap-3 border-b border-line bg-white px-4 md:hidden print:hidden">
+        {active === "Home" ? <Logo className="h-9" /> : <Link href={base} className="flex min-h-11 min-w-0 flex-1 items-center font-display text-lg font-bold"><span className="truncate">{name || "Unnamed shop"}</span></Link>}
+      </header>
+      <header className="mx-auto max-md:!hidden flex max-w-7xl items-center justify-between gap-4 px-5 pb-2 pt-5 print:hidden">
         <span className="flex min-w-0 items-center gap-4"><Logo /><Link href="/" className="truncate font-medium text-soft hover:text-ink hover:underline hover:underline-offset-4" title="All your shops">{name || "Unnamed shop"}</Link></span>
         <SignOut />
       </header>
       <div className="mx-auto max-w-7xl lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10 lg:px-5">
-        <nav aria-label="Your shop" className="sticky top-0 z-10 bg-white lg:static lg:pt-8 print:hidden">
+        <nav aria-label="Your shop" className="sticky top-0 z-10 bg-white max-md:hidden lg:static lg:pt-8 print:hidden">
           <ul className="flex gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none] lg:sticky lg:top-6 lg:flex-col lg:px-0">
             {links.map(([text, href, n]) => (
               <li key={text}>
@@ -40,12 +49,24 @@ export async function Manage({ id, title, active, back, aside, children }: { id:
             ))}
           </ul>
         </nav>
-        <main className="min-w-0 px-5 py-6 lg:px-0 lg:py-8">
+        <main className="min-w-0 px-4 py-5 md:px-5 md:py-6 lg:px-0 lg:py-8">
           {back && <p className="mb-3 print:hidden"><Link className="link" href={back.href}>{back.text}</Link></p>}
-          <div className="mb-7 flex flex-wrap items-center justify-between gap-4"><h1 className="min-w-0 break-words text-4xl">{title}</h1>{aside}</div>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:mb-7"><h1 className="min-w-0 break-words text-[1.75rem] md:text-4xl">{title}</h1>{aside}</div>
           {children}
         </main>
       </div>
+      <TabBar label="Your shop" className="border-t border-line bg-white print:hidden">
+        {links.slice(0, 4).map(([text, href, n]) => <Link key={text} href={href} aria-current={text === active ? "page" : undefined} className={look}><TabIcon name={icons[text as keyof typeof icons]} />{text}{badge(n)}</Link>)}
+        <button type="button" popoverTarget="more" aria-current={more.some(([text]) => text === active) ? "page" : undefined} className={look}><TabIcon name="more" />More</button>
+      </TabBar>
+      <Sheet id="more" title="More">
+        <ul className="-mt-2 divide-y divide-line">
+          {more.map(([text, href]) => <li key={text}><Link href={href} aria-current={text === active ? "page" : undefined} className="flex min-h-13 items-center font-medium aria-[current]:text-market-deep">{text}</Link></li>)}
+          <li><Link href="/" className="flex min-h-13 items-center font-medium">All your shops</Link></li>
+          <li><a href={marketUrl()} className="flex min-h-13 items-center font-medium">Go shopping</a></li>
+        </ul>
+        <div className="mt-4"><SignOut /></div>
+      </Sheet>
     </>
   );
 }

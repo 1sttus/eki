@@ -4,7 +4,9 @@ import { cookies } from "next/headers";
 import { BAGS, SIGNED_IN } from "@/lib/bags";
 import { appUrl } from "@/lib/shop-url";
 import { listAisles, type Aisle, type Goods, type Stall } from "@/modules/marketplace/service";
+import { Back, Install } from "@/components/phone";
 import { CartLink, QuickAdd } from "./cart-link";
+import { MarketTabs, type MarketTab } from "./tabs";
 
 export const page = "mx-auto w-full max-w-[96rem] px-3 md:px-6";
 const line = { viewBox: "0 0 24 24", "aria-hidden": true, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -34,19 +36,24 @@ function Aisles({ aisles }: { aisles: Aisle[] }) {
   );
 }
 
-/** Around every marketplace page. With `search`, the header has the search box and the departments. */
-export async function Market({ search, q = "", category = "", children }: { search?: boolean; q?: string; category?: string; children: ReactNode }) {
+/**
+ * Around every marketplace page. With `search`, the header has the search box and the departments.
+ * On a phone it is an app: tabs at the foot, and one bar at the top with the way back and the search box, or `title` in its place.
+ */
+export async function Market({ search, q = "", category = "", tab, title, children }: { search?: boolean; q?: string; category?: string; tab?: MarketTab; title?: string; children: ReactNode }) {
   const [aisles, jar] = await Promise.all([search ? listAisles() : [], cookies()]);
-  const signedIn = jar.has(SIGNED_IN);
+  const signedIn = jar.has(SIGNED_IN), home = tab === "home";
   const foot = [["/find", "Everything on sale"], ["/shops", "Shops"], ["/sell", "Sell on èki"], [appUrl("/account"), "Your orders"], ["/credits", "Credits"]] as const;
   const top = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-market-deep";
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-line bg-white md:sticky md:top-0 md:z-30">
-        <div className={`${page} flex flex-wrap items-center gap-x-3 gap-y-2.5 py-3 md:gap-x-7`}>
-          <Logo />
+      <header className={`app-bar sticky z-30 border-b border-line bg-white md:top-0 ${home ? "max-md:-top-14" : "max-md:top-0"}`}>
+        <div className={`${page} flex flex-wrap items-center gap-x-3 gap-y-1 py-2 max-md:gap-x-1 md:gap-y-2.5 md:py-3 md:gap-x-7`}>
+          {!home && <Back href="/" className="-ml-2 md:hidden" />}
+          <span className={`flex ${search && !home ? "max-md:hidden" : "max-md:h-12 max-md:items-center"}`}><Logo /></span>
+          {title && <span aria-hidden className="font-display text-xl font-bold md:hidden">{title}</span>}
           {search && (
-            <form action="/find" role="search" className="order-last flex w-full border-2 border-market-deep md:order-none md:w-auto md:flex-1">
+            <form action="/find" role="search" className={`flex border-2 border-market-deep md:order-none md:w-auto md:flex-1 ${home ? "order-last w-full" : title ? "max-md:hidden" : "min-w-0 flex-1"}`}>
               {aisles.length > 1 && (
                 <select name="category" defaultValue={category} aria-label="Category" className="max-w-44 border-r border-line bg-white px-3 text-[15px] max-lg:hidden">
                   <option value="">All categories</option>
@@ -57,15 +64,16 @@ export async function Market({ search, q = "", category = "", children }: { sear
               <button className="flex items-center gap-2 bg-market-deep px-4 font-medium text-white hover:bg-ink md:px-6"><Glass /><span className="max-md:sr-only">Search</span></button>
             </form>
           )}
-          <nav aria-label="èki" className="ml-auto flex items-center">
+          <nav aria-label="èki" className="ml-auto flex items-center max-md:hidden">
             {!search && <><a className={`${top} max-sm:hidden`} href="/shops">Shops</a><a className={`${top} max-sm:hidden`} href="/find">Everything on sale</a></>}
             <a className={`${top} gap-2 max-md:px-2`} href={appUrl(signedIn ? "/account" : "/sign-in")}><Person /><span className="max-[359px]:sr-only">{signedIn ? "Account" : "Sign in"}</span></a>
             <CartLink initial={jar.get(BAGS)?.value ?? ""} className={`${top} gap-3.5 max-md:px-2 md:mr-3`} />
             <a className={`${top} max-md:hidden bg-ink text-white hover:bg-market-deep hover:!text-white`} href="/sell">Sell on èki</a>
           </nav>
+          {home && <a href="/sell" className="ml-auto flex min-h-11 items-center font-medium text-market-deep underline underline-offset-4 md:hidden">Sell on èki</a>}
         </div>
         {aisles.length > 0 && (
-          <div className={`${page} flex items-center gap-2 pb-1.5`}>
+          <div className={`${page} flex items-center gap-2 pb-1.5 max-md:hidden`}>
             <button type="button" popoverTarget="aisles" className="flex min-h-11 shrink-0 items-center gap-2.5 pr-3 font-medium hover:text-market-deep"><svg {...line} className="h-6 w-6"><path d="M4 6h16M4 12h16M4 18h16" /></svg>All categories</button>
             <nav aria-label="Departments" className="min-w-0">
               <ul className="flex overflow-x-auto [scrollbar-width:none]">
@@ -78,8 +86,12 @@ export async function Market({ search, q = "", category = "", children }: { sear
         )}
       </header>
       {children}
-      <footer className={`mt-auto ${search ? "" : "pt-14 md:pt-20"}`}>
-        <div className="bg-ink text-white">
+      <footer className={`mt-auto ${search ? "" : "md:pt-20"}`}>
+        <div className={`px-3 pb-6 md:hidden ${search ? "bg-sheet" : "pt-10"}`}>
+          <Install />
+          <ul className="mt-4 flex flex-wrap justify-center gap-x-5 text-[15px] text-soft">{foot.filter(([, text]) => text !== "Shops").map(([href, text]) => <li key={href}><a href={href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{text}</a></li>)}</ul>
+        </div>
+        <div className="bg-ink text-white max-md:hidden">
           <div className={`${page} flex flex-wrap items-end justify-between gap-x-16 gap-y-10 py-12 md:py-16`}>
             <div><Logo light className="h-12" /><p className="mt-5 font-display text-2xl">Your market. Your world.</p></div>
             <ul className="grid gap-x-12 gap-y-1 sm:grid-flow-col sm:grid-rows-3">
@@ -88,6 +100,7 @@ export async function Market({ search, q = "", category = "", children }: { sear
           </div>
         </div>
       </footer>
+      <MarketTabs active={tab} />
     </div>
   );
 }

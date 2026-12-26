@@ -8,6 +8,7 @@ import { corners, letters, type LayoutKey, type Style } from "./catalogue";
 import { homes } from "./homes";
 import { MarketHeader, MarketListing } from "./market";
 import { Listing, ProductPage } from "./pages";
+import { PhoneBar, ShopTabs } from "./phone";
 import { Icon, Mark, reach, sectionPath, sectionsOf, src, wide, type Product, type Props, type View } from "./parts";
 
 interface Design { display: string; text: string; page?: string; ink?: string; muted?: string; line?: string; tile?: string; radius: string; center?: boolean; light?: boolean; search?: boolean; look?: string; bar?: string; barInk?: string }
@@ -57,7 +58,7 @@ function Header({ design, ...props }: Props & { design: Design }) {
           {design.search && <Search {...props} className="mx-auto max-w-xl max-md:hidden" />}
           <div className="ml-auto flex shrink-0 items-center justify-self-end">
             <a href={`${base}/shop`} aria-label="Search" className={`${icon} ${design.search ? "hidden" : ""}`}><Icon name="search" /></a>
-            <BagButton className={icon}><Icon name="bag" /></BagButton>
+            <BagButton className={`${icon} max-md:hidden`}><Icon name="bag" /></BagButton>
           </div>
         </div>
         {design.search && <div className="px-4 pb-3 md:hidden"><Search {...props} className="" /></div>}
@@ -92,7 +93,7 @@ function Footer({ market, ...props }: Props & { market: string }) {
   const names = sectionsOf(shop.products).slice(0, 6);
   const link = "inline-block py-1 underline-offset-4 hover:underline";
   return (
-    <footer id="contact" className="mt-auto pt-20">
+    <footer id="contact" className="mt-auto pt-12 md:pt-20">
       {(delivery || returns || chat) && (
         <div className={`${wide} grid gap-8 border-t border-(--line) py-10 md:grid-cols-3`}>
           {delivery && <div><Icon name="truck" /><h2 className="mt-3 text-xl">Delivery</h2><p className="mt-1.5 whitespace-pre-line text-(--muted)">{delivery}</p></div>}
@@ -179,9 +180,11 @@ export function Storefront({ view, checkout = null, demo = false, category, ...g
     <Look color={shop.profile.color} layout={shop.layout} style={shop.style}>
       <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout, carts: marketUrl("/cart") }} items={bagItems(shop.products, media)}>
         {demo && <DemoNote />}
-        {market ? <><Strip {...props} /><MarketHeader {...props} /></> : <Header {...props} design={design} />}
+        {view.kind !== "home" && <PhoneBar {...props} view={view} />}
+        <div className={view.kind === "home" ? "contents" : "contents max-md:hidden"}>{market ? <><Strip {...props} /><MarketHeader {...props} /></> : <Header {...props} design={design} />}</div>
         {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? market ? <MarketListing {...props} {...view} /> : <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} />}
         <Footer {...props} market={marketUrl()} />
+        <ShopTabs {...props} view={view} market={marketUrl()} />
       </BagProvider>
     </Look>
   );

@@ -84,11 +84,14 @@ export function AddressForm({ id, around, shopName, current, open, cta }: { id: 
   useEffect(() => {
     if (!slug || slug === current) return;
     let stale = false;
-    const timer = setTimeout(async () => {
+    let timer = window.setTimeout(async function look(tries = 3) {
       try {
         const answer = await checkAddress(id, slug);
         if (!stale) setResult({ slug, ...answer });
-      } catch { /* The save checks again, so a failed look-up here costs nothing. */ }
+      } catch {
+        // A weak connection gets two more goes. After that the save, which checks again, has the last word.
+        if (!stale && tries > 1) timer = window.setTimeout(look, 1500, tries - 1);
+      }
     }, 350);
     return () => { stale = true; clearTimeout(timer); };
   }, [slug, id, current]);

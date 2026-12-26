@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { parseMoney } from "@/lib/money";
 import { listAisles, mainCurrency, searchGoods, sorts, type Sort } from "@/modules/marketplace/service";
-import { aisleHref, GoodsGrid, Market, Next, page as frame } from "../parts";
+import { Sheet } from "@/components/phone";
+import { aisleHref, GoodsGrid, Market, page as frame } from "../parts";
 
 export const metadata: Metadata = { title: "Find", robots: { index: false } };
 const PAGE = 40;
@@ -25,6 +26,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
     return text ? `/find?${text}` : "/find";
   };
   const narrowed = Boolean(min || max || offer || ready);
+  const limits = [min ?? max, offer, ready, aisle].filter(Boolean).length;
   const pages = Math.ceil(total / PAGE);
   const row = "flex min-h-11 items-center justify-between gap-3 leading-tight hover:text-market-deep aria-[current]:font-semibold aria-[current]:text-market-deep";
   const filters = (
@@ -58,18 +60,21 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
     </>
   );
   return (
-    <Market search q={q} category={aisle?.key}>
-      <main className="flex-1 bg-sheet pb-14 pt-4 md:pt-6">
+    <Market search q={q} category={aisle?.key} tab="categories">
+      <main className="flex-1 bg-sheet pb-8 pt-3 md:pb-14 md:pt-6">
         <div className={frame}>
           {aisle && <nav aria-label="Where you are" className="mb-1 text-[15px]"><a className="link" href="/">Market</a> / {kind ? <a className="link" href={aisleHref(aisle.key)}>{aisle.name}</a> : aisle.name}</nav>}
-          <h1 className="break-words text-[clamp(1.75rem,4vw,2.6rem)]">{q ? `Results for ${q}` : (kind?.name ?? aisle?.name ?? (offer ? "Prices cut now" : "Everything on the market"))}</h1>
+          <h1 className="break-words text-[clamp(1.5rem,4vw,2.6rem)]">{q ? `Results for ${q}` : (kind?.name ?? aisle?.name ?? (offer ? "Prices cut now" : "Everything on the market"))}</h1>
           <p className="mt-1 text-soft">{total === 1 ? "1 item" : `${total} items`}{q && aisle ? ` in ${kind?.name ?? aisle.name}` : ""}</p>
           {close && goods.length > 0 && <p className="mt-2 text-lg">Nothing matches all of that. These come close.</p>}
-          <div className="mt-4 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <div className="mt-3 grid gap-4 md:mt-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
             <aside aria-label="Narrow it down" className="self-start bg-white p-5 max-lg:hidden">{filters}</aside>
             <div className="min-w-0">
-              <details className="group/f mb-3 bg-white lg:hidden"><summary className="flex min-h-12 cursor-pointer items-center justify-between px-4 font-medium">Categories and filters<span className="rotate-90 group-open/f:-rotate-90"><Next /></span></summary><div className="border-t border-line p-4">{filters}</div></details>
-              {goods.length > 0 && <nav aria-label="Order" className="mb-3 bg-white"><ul className="flex overflow-x-auto px-1.5 [scrollbar-width:none]">{Object.entries(sorts).map(([key, name]) => <li key={key}><a href={link({ sort: key === "best" ? "" : key })} aria-current={sort === key ? "page" : undefined} className="flex min-h-12 items-center whitespace-nowrap border-b-3 border-transparent px-3 hover:text-market-deep aria-[current]:border-market-deep aria-[current]:font-semibold">{q || key !== "best" ? name : "Mixed"}</a></li>)}</ul></nav>}
+              <div className="z-20 mb-3 flex bg-white max-md:sticky max-md:top-[3.75rem] max-md:-mx-3 max-md:border-b max-md:border-line">
+                <button type="button" popoverTarget="narrow" className="flex min-h-12 shrink-0 items-center gap-2 border-r border-line px-4 font-medium lg:hidden"><svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M7 12h10M10 17h4" /></svg>Filter{limits > 0 && <span className="grid h-5.5 min-w-5.5 place-items-center rounded-full bg-market-deep px-1 text-[13px] font-bold text-white">{limits}<span className="sr-only"> in use</span></span>}</button>
+                {goods.length > 0 && <nav aria-label="Order" className="min-w-0 flex-1"><ul className="flex overflow-x-auto px-1.5 [scrollbar-width:none]">{Object.entries(sorts).map(([key, name]) => <li key={key}><a href={link({ sort: key === "best" ? "" : key })} aria-current={sort === key ? "page" : undefined} className="flex min-h-12 items-center whitespace-nowrap border-b-3 border-transparent px-3 hover:text-market-deep aria-[current]:border-market-deep aria-[current]:font-semibold">{q || key !== "best" ? name : "Mixed"}</a></li>)}</ul></nav>}
+              </div>
+              <Sheet id="narrow" title="Filter">{filters}</Sheet>
               {goods.length ? <GoodsGrid goods={goods} cols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5" /> : (
                 <div className="bg-white p-6 md:p-10">
                   <p className="max-w-lg text-lg">{at > 1 ? "There is nothing on this page." : narrowed ? "Nothing fits those limits. Clear them to see more." : q ? "No shop has that yet. Try fewer words, or ask for it in your own words and èki will suggest what comes close." : "Nothing is on sale here yet."}</p>

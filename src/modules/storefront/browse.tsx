@@ -18,7 +18,7 @@ export function Photos({ photos, name }: { photos: string[]; name: string }) {
   return (
     <div>
       <div ref={strip} tabIndex={photos.length > 1 ? 0 : undefined} role="group" aria-label={`Photos of ${name}`} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex snap-x snap-mandatory overflow-x-auto bg-(--tile) [scrollbar-width:none] md:rounded-(--card-r)">
-        {photos.map((url, i) => <img key={url} src={url} alt={i ? `${name}, photo ${i + 1}` : name} loading={i ? "lazy" : "eager"} className="aspect-[4/5] w-full shrink-0 snap-center object-cover" />)}
+        {photos.map((url, i) => <img key={url} src={url} alt={i ? `${name}, photo ${i + 1}` : name} loading={i ? "lazy" : "eager"} className="aspect-square w-full shrink-0 snap-center object-cover md:aspect-[4/5]" />)}
       </div>
       {photos.length > 1 && (
         <div className="mt-3 flex gap-2.5 px-4 md:px-0">
