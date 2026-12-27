@@ -1,3 +1,4 @@
+import { LiveLine } from "./services";
 import type { CSSProperties, ReactNode } from "react";
 import type { Hours } from "@/db/schema";
 import { contrast, shopColors } from "@/lib/color";
@@ -156,7 +157,7 @@ export function Look({ color, layout, style: own = {}, children }: { color: stri
 /** Everything a visitor can put in the bag. A product with sizes or colours is one entry for each. */
 export const bagItems = (products: Product[], media: string): BagItem[] =>
   products.flatMap<BagItem>((p) => {
-    const one = { product: p.id, name: p.name, currency: p.currency, image: p.imageId && src(media, p.imageId), serviceAt: p.serviceAt };
+    const one = { product: p.id, name: p.name, currency: p.currency, image: p.imageId && src(media, p.imageId), serviceAt: p.serviceAt, style: p.style };
     return p.variants.length
       ? p.variants.map((v) => ({ ...one, id: `${p.id}.${v.id}`, variant: v.id, choices: v.choices.join(", "), priceMinor: v.priceMinor ?? p.priceMinor, stock: v.stock }))
       : [{ ...one, id: p.id, variant: null, choices: "", priceMinor: p.priceMinor, stock: p.stock }];
@@ -176,13 +177,16 @@ export function Storefront({ view, checkout = null, sends = true, demo = false, 
   const Home = homes[shop.layout];
   const market = shop.layout === "market";
   const { chat, email } = reach(shop);
+  // A shop that serves people one after another says how long the wait is.
+  const visits = shop.products.flatMap((p) => (p.style === "visit" && p.minutes && (p.serviceAt === "shop" || p.serviceAt === "either") ? [p.minutes] : []));
   return (
     <Look color={shop.profile.color} layout={shop.layout} style={shop.style}>
       <BagProvider shop={{ id: shop.id, name: shop.name, chat, email, decimals: shop.country.currencyDecimals, locale: shop.country.locale, checkout, sends, carts: marketUrl("/cart") }} items={bagItems(shop.products, media)}>
         {demo && <DemoNote />}
         {view.kind !== "home" && <PhoneBar {...props} view={view} />}
         <div className={view.kind === "home" ? "contents" : "contents max-md:hidden"}>{market ? <><Strip {...props} /><MarketHeader {...props} /></> : <Header {...props} design={design} />}</div>
-        {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? market ? <MarketListing {...props} {...view} /> : <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} />}
+        {view.kind !== "product" && visits.length > 0 && <div className={`mx-auto w-full max-w-(--wide) px-4 pt-3 md:px-6 md:pt-5`}><LiveLine storeId={shop.id} minutes={Math.min(...visits)} className="md:w-fit" /></div>}
+        {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? market ? <MarketListing {...props} {...view} /> : <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} checkout={checkout} />}
         <Footer {...props} market={marketUrl()} />
         <ShopTabs {...props} view={view} market={marketUrl()} />
       </BagProvider>

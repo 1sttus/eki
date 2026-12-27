@@ -9,6 +9,7 @@ const paths = {
   orders: "M6 3.500h12V21l-3-2-3 2-3-2-3 2V3.500ZM9 8.500h6M9 12.500h6",
   tag: "M4 4h8l8.500 8.500-8 8L4 12V4ZM8.200 8.200h.01",
   stock: "M4 8l8-4.500L20 8v8.500L12 21l-8-4.500V8ZM4 8l8 4.500L20 8M12 12.500V21",
+  clock: "M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17ZM12 7.500V12l3 2",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
 export const TabIcon = ({ name }: { name: keyof typeof paths }) => <svg viewBox="0 0 24 24" aria-hidden className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.7} strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;

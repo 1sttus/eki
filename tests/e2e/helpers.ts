@@ -28,7 +28,7 @@ export async function signUp(page: Page, name: string, email: string, shop = "",
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 }
 
-export async function confirmEmail(page: Page, then = "What do you sell?") {
+export async function confirmEmail(page: Page, then = "Start your shop") {
   await page.getByLabel("Code from the email").fill(emailCode);
   await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(page.getByRole("heading", { name: then })).toBeVisible();
@@ -74,8 +74,9 @@ export async function chooseLogo(page: Page, file: { name: string; mimeType: str
 }
 
 /** Goes from a confirmed account to an open shop. Returns the shop's id. */
-export async function openShop(page: Page, o: { name: string; slug: string; category: string; template: string; product: string; price: string }) {
-  await page.getByText(o.category, { exact: true }).click();
+export async function openShop(page: Page, o: { name: string; slug: string; /** Goods. */ category?: string; /** What a service shop does most. */ service?: string; minutes?: string; /** What a package needs besides its price. */ pack?: { days: string; minutes: string; photos: string }; template: string; product: string; price: string }) {
+  await page.getByRole("radio", { name: o.service ? /^I offer a service/ : /^I sell goods/ }).check();
+  await page.getByText((o.service ?? o.category)!, { exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Shop name").fill(o.name);
   await page.getByLabel("Phone or WhatsApp").fill("0803 123 4567");
@@ -95,6 +96,12 @@ export async function openShop(page: Page, o: { name: string; slug: string; cate
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel(/^(Product name|Name of the service)$/).fill(o.product);
   await page.getByLabel(/^Price/).fill(o.price);
+  if (o.pack) {
+    await page.getByLabel("Ready in, days").fill(o.pack.days);
+    await page.getByLabel("Session, in minutes").fill(o.pack.minutes);
+    await page.getByRole("textbox", { name: "Finished pictures" }).fill(o.pack.photos);
+  }
+  if (o.minutes) await page.getByLabel(/^How long does it take/).fill(o.minutes);
   await page.getByLabel(/^Photo/).setInputFiles(await phonePhoto());
   await page.getByRole("button", { name: /^Add (product|service)$/ }).click();
   await expect(page.getByText(`Added ${o.product}`)).toBeVisible();
@@ -121,6 +128,23 @@ export async function putOnMarket(shop: string) {
   } finally { await db.end(); }
 }
 
+/** Makes a shop work for a whole day from this hour, so that a journey through its line passes at any hour. */
+export async function neverCloses(shop: string) {
+  const at = new URL(process.env.DATABASE_URL!);
+  at.username = "eki_app";
+  at.password = process.env.APP_DB_PASSWORD!;
+  const db = new pg.Client({ connectionString: at.href });
+  await db.connect();
+  try {
+    const hour = `${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Africa/Lagos" }).format()}:00`;
+    await db.query("begin");
+    await db.query("set local role eki_tenant");
+    await db.query("select set_config('app.store_id', $1, true)", [shop]);
+    await db.query("update store_profiles set hours = $1 where store_id = $2", [JSON.stringify(Array(7).fill([hour, hour])), shop]);
+    await db.query("commit");
+  } finally { await db.end(); }
+}
+
 export const grantAdmin = (email: string) => execFileSync("node", ["scripts/grant-admin.mjs", email], { env: process.env });
 
 export function totp(secret: string, at = Date.now()) {
@@ -143,4 +167,6 @@ export const send = (host: string, path: string, method = "GET", headers: Record
   });
 
 export const settle = (page: Page, text: string) => expect(page.getByText(text).first()).toBeVisible();
-export const noSideways = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} scrolls sideways`).toBeLessThanOrEqual(0);
+// A phone zooms out to fit a page that is too wide, so its own idea of its width proves nothing.
+export const noSideways = async (page: Page, what: string) =>
+  expect(await page.evaluate((width) => document.documentElement.scrollWidth - width, page.viewportSize()!.width), `${what} scrolls sideways`).toBeLessThanOrEqual(0);

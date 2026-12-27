@@ -2,8 +2,8 @@ import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { asPerson, asStore, type Tx } from "@/db/client";
-import { auditLog, categories, countries, products, productVariants, storeDomains, storeMembers, storeProfiles, stores } from "@/db/schema";
-import { OTHER, ownName } from "./kinds";
+import { auditLog, categories, countries, kinds, products, productVariants, storeDomains, storeMembers, storeProfiles, stores } from "@/db/schema";
+import { OTHER, ownName, SERVICES } from "./kinds";
 import { requirePerson } from "@/modules/accounts/session";
 import { withVariants } from "@/modules/storefront/service";
 import { can, type Permission } from "./permissions";
@@ -74,7 +74,21 @@ export function readTrade(text: string) {
   return read.data;
 }
 
-export async function createStore(personId: string, input: { category: string; country: string; name: string; ownTrade?: string }) {
+/** Someone cannot book a shop that has not said when it works. This writes a usual week down for the seller to check. */
+export async function usualHours(tx: Tx, storeId: string) {
+  const changed = await tx.update(storeProfiles).set({ hours: [...Array.from({ length: 6 }, () => ["09:00", "18:00"] as [string, string]), null] }).where(and(eq(storeProfiles.storeId, storeId), isNull(storeProfiles.hours)));
+  return Boolean(changed.rowCount);
+}
+
+/** What a service shop mostly does. Empty when it is not on the list, and for a shop that sells goods. */
+export async function readMainKind(tx: Tx, category: string, kind: string | null | undefined) {
+  if (category !== SERVICES || !kind) return null;
+  const [found] = await tx.select({ key: kinds.key }).from(kinds).where(and(eq(kinds.key, kind), eq(kinds.department, SERVICES)));
+  if (!found) throw new StoreProblem("Choose what you do from the list.");
+  return found.key;
+}
+
+export async function createStore(personId: string, input: { category: string; country: string; name: string; ownTrade?: string; mainKind?: string | null }) {
   const id = crypto.randomUUID();
   const owned = await asPerson(personId, (tx) => tx.select({ n: count() }).from(storeMembers).innerJoin(stores, eq(stores.id, storeMembers.storeId)).where(and(eq(storeMembers.role, "owner"), eq(stores.demo, false))));
   if ((owned[0]?.n ?? 0) >= MAX_STORES_PER_PERSON) throw new StoreProblem(`One account can own up to ${MAX_STORES_PER_PERSON} shops.`);
@@ -82,10 +96,11 @@ export async function createStore(personId: string, input: { category: string; c
     const category = (await listCategories(tx)).find((c) => c.key === input.category);
     const country = (await listCountries(tx)).find((c) => c.code === input.country);
     if (!category || !country) throw new StoreProblem("Choose what you sell and where your shop is.");
+    const mainKind = await readMainKind(tx, category.key, input.mainKind);
     const ownTrade = category.key === OTHER ? readTrade(input.ownTrade ?? "") : "";
     // Plain SQL because the role may only write these columns.
-    await tx.execute(sql`insert into stores (id, name, category, own_trade, country, currency, template, created_by)
-      values (${id}, ${input.name.trim().slice(0, 60)}, ${category.key}, ${ownTrade}, ${country.code}, ${country.currency}, ${category.suggestedTemplate}, ${personId})`);
+    await tx.execute(sql`insert into stores (id, name, category, own_trade, main_kind, country, currency, template, created_by)
+      values (${id}, ${input.name.trim().slice(0, 60)}, ${category.key}, ${ownTrade}, ${mainKind}, ${country.code}, ${country.currency}, ${category.suggestedTemplate}, ${personId})`);
     await tx.execute(sql`insert into store_profiles (store_id) values (${id})`);
     await tx.execute(sql`insert into store_settings (store_id) values (${id})`);
     await tx.insert(storeMembers).values({ storeId: id, userId: personId, role: "owner" });

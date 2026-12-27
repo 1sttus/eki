@@ -7,11 +7,14 @@ import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
 import { saveProduct } from "@/modules/stores/actions";
 import type { FormState } from "@/modules/stores/form-state";
 import type { KindGroup } from "@/modules/stores/kinds";
+import { isJob, type Style } from "@/modules/orders/ways";
+import { styleFor } from "@/modules/stores/styles";
 import { Choices, type Row } from "./choices";
+import { HowOrdered, Packages, Questions, type Pack } from "./packages";
 
-interface Initial { id: string; name: string; description: string; price: string; stock: string; was: string; section: string; kind: string; ownKind: string; what: string; serviceAt: string; featured: string; hidden: string; tags: string; options: string[]; rows: Row[] }
+interface Initial { id: string; name: string; description: string; price: string; stock: string; was: string; section: string; kind: string; ownKind: string; what: string; serviceAt: string; featured: string; hidden: string; tags: string; options: string[]; rows: Row[]; style: Style | ""; minutes: string; questions: string; packs: Pack[] }
 
-export function ProductForm({ storeId, currency, sections, aisles, named, trade, initial }: { /** Kinds other sellers have named. */ named: string[]; trade: string; storeId: string; currency: string; sections: string[]; aisles: KindGroup[]; initial?: Initial }) {
+export function ProductForm({ storeId, currency, sections, aisles, named, trade, main, initial }: { /** What a service shop mostly does. */ main?: string | null; /** Kinds other sellers have named. */ named: string[]; trade: string; storeId: string; currency: string; sections: string[]; aisles: KindGroup[]; initial?: Initial }) {
   const [state, action] = useActionState<FormState, FormData>(async (previous, form) => {
     const photo = form.get("photo");
     if (photo instanceof File && photo.size) {
@@ -24,20 +27,26 @@ export function ProductForm({ storeId, currency, sections, aisles, named, trade,
     }
     return saveProduct(storeId, initial?.id ?? null, previous, form);
   }, {});
-  const v: Partial<Record<string, string>> = state.values ?? (initial ? { name: initial.name, description: initial.description, price: initial.price, stock: initial.stock, was: initial.was, section: initial.section, kind: initial.kind, ownKind: initial.ownKind, what: initial.what, serviceAt: initial.serviceAt, featured: initial.featured, hidden: initial.hidden, tags: initial.tags } : {});
+  const v: Partial<Record<string, string>> = state.values ?? (initial ? { name: initial.name, description: initial.description, price: initial.price, stock: initial.stock, was: initial.was, section: initial.section, kind: initial.kind, ownKind: initial.ownKind, what: initial.what, serviceAt: initial.serviceAt, featured: initial.featured, hidden: initial.hidden, tags: initial.tags, style: initial.style, minutes: initial.minutes, questions: initial.questions } : main ? { kind: main } : {});
   const e = state.fields ?? {};
   const [service, setService] = useState((v.what ?? (trade === "services" ? "service" : "goods")) === "service");
   const [kind, setKind] = useState(v.kind ?? "");
+  // Follows the kind of service until the seller picks a way themselves.
+  const [picked, setPicked] = useState<Style | "" | null>(initial ? initial.style : null);
   // React empties a form once its answer is in, and puts ticks and lists back to how they first loaded. These are made
   // again for every answer, so that what is shown is always what will be sent.
   const [answer, setAnswer] = useState({ state, turn: 0 });
   if (answer.state !== state) {
     setAnswer({ state, turn: answer.turn + 1 });
     setKind(v.kind ?? "");
+    if (v.style !== undefined) setPicked(v.style as Style | "");
+    else if (state.ok && !initial) setPicked(null);
     if (v.what) setService(v.what === "service");
   }
   const offered = aisles.filter((a) => a.service === service);
   const known = kind === "own" || offered.some((a) => a.kinds.some((k) => k.key === kind)) ? kind : "";
+  const style = service ? (picked ?? styleFor(known)) : "", job = isJob(style as Style);
+  const places = [["either", "At my place or the customer's"], ["shop", "At my place"], ["customer", "I go to the customer"], ["online", "Online, nobody has to meet"]].filter(([k]) => k !== "online" || style === "project" || style === "") as [string, string][];
   return (
     <form action={action} className="space-y-5">
       {state.error && <Notice tone="bad">{state.error}</Notice>}
@@ -53,10 +62,12 @@ export function ProductForm({ storeId, currency, sections, aisles, named, trade,
           ))}
         </div>
       </fieldset>
+      {service && <HowOrdered value={style} turn={answer.turn} onPick={setPicked} />}
       <Field label={service ? "Name of the service" : "Product name"} name="name" defaultValue={v.name ?? ""} error={e.name} required maxLength={120} />
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label={`Price (${currency})`} name="price" inputMode="decimal" defaultValue={v.price ?? ""} error={e.price} required />
-        <Field label="Old price (optional)" name="was" inputMode="decimal" defaultValue={v.was ?? ""} error={e.was} hint="Shown crossed out, with the saving." />
+        {!job && <Field label={`Price (${currency})`} name="price" inputMode="decimal" defaultValue={v.price ?? ""} error={e.price} required />}
+        {!job && <Field label="Old price (optional)" name="was" inputMode="decimal" defaultValue={v.was ?? ""} error={e.was} hint="Shown crossed out, with the saving." />}
+        {style === "visit" && <Field label="How long does it take, in minutes?" name="minutes" inputMode="numeric" maxLength={3} defaultValue={v.minutes ?? ""} error={e.minutes} required hint="Sets your free times and how long people wait, so be honest about it." />}
         <Field label="Section (optional)" name="section" list="sections" defaultValue={v.section ?? ""} error={e.section} maxLength={40} autoComplete="off" hint={`Groups ${service ? "services" : "products"} in your shop, like: ${service ? "Bridal" : "Dresses"}.`} />
         <Field label="Where on the èki market?" name="kind" error={e.kind} hint="èki picks from the name unless you choose.">
           <select id="kind" name="kind" key={`${answer.turn}${service}`} defaultValue={known} onChange={(x) => setKind(x.target.value)} className="input">
@@ -67,14 +78,16 @@ export function ProductForm({ storeId, currency, sections, aisles, named, trade,
         </Field>
         {known === "own" && <Field label="What do you call it?" name="ownKind" list="named" defaultValue={v.ownKind ?? ""} error={e.ownKind} maxLength={30} autoComplete="off" required hint={`Your own category, like: ${service ? "Pet grooming" : "Pet supplies"}. It shows on the èki market once your shop is on it.`} />}
         {service && (
-          <Field label="Where is it done?" name="serviceAt" error={e.serviceAt} hint="Customers pick a day when they book, and you agree it.">
-            <select id="serviceAt" name="serviceAt" defaultValue={v.serviceAt ?? "either"} key={answer.turn} className="input"><option value="either">At my place or the customer&apos;s</option><option value="shop">At my place</option><option value="customer">I go to the customer</option><option value="online">Online, nobody has to meet</option></select>
+          <Field label="Where is it done?" name="serviceAt" error={e.serviceAt} hint={style === "visit" || style === "shoot" ? "Your working hours and home visits are set in Settings, under Bookings." : style === "project" ? undefined : "Customers pick a day when they book, and you agree it."}>
+            <select id="serviceAt" name="serviceAt" defaultValue={v.serviceAt && places.some(([k]) => k === v.serviceAt) ? v.serviceAt : style === "project" ? "online" : "either"} key={`${answer.turn}${style}`} className="input">{places.map(([k, text]) => <option key={k} value={k}>{text}</option>)}</select>
           </Field>
         )}
         {!service && <Field label="How many in stock? (optional)" name="stock" inputMode="numeric" defaultValue={v.stock ?? ""} error={e.stock} hint="Leave empty if you make to order, or if you count each size or colour below." />}
         {initial && !service && <input type="hidden" name="stockWas" value={initial.stock} />}
       </div>
-      <Choices service={service} key={JSON.stringify(initial?.rows ?? state.id ?? "")} currency={currency} options={initial?.options ?? []} saved={initial?.rows ?? []} error={e.variants} />
+      {job && <Packages turn={answer.turn} key={`packs${JSON.stringify(initial?.packs ?? state.id ?? "")}`} style={style as Style} currency={currency} saved={initial?.packs ?? []} error={e.packages} />}
+      {job && <Questions key={`questions${initial ? "" : state.id ?? ""}`} kind={known} initial={v.questions ?? ""} error={e.questions} />}
+      {!job && <Choices service={service} timed={style === "visit"} key={JSON.stringify(initial?.rows ?? state.id ?? "")} currency={currency} options={initial?.options ?? []} saved={initial?.rows ?? []} error={e.variants} />}
       <Field label="Description (optional)" name="description" error={e.description}>
         <textarea id="description" name="description" rows={3} maxLength={1000} defaultValue={v.description ?? ""} className="input" />
       </Field>

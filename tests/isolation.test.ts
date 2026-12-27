@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { asAdmin, asCheckout, asPerson, asPublic, asStore, asAuth, type Tx } from "@/db/client";
-import { assets, auditLog, customers, deliveryAreas, discounts, notices, orderEvents, orderLines, orders, mails, payments, productPhotos, products, productVariants, refundRequests, refunds, stockMoves, storeInvites, storeSettings, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
+import { assets, auditLog, customers, daysOff, deliveryAreas, discounts, notices, orderEvents, orderFiles, orderLines, orderMessages, orders, mails, payments, productPhotos, products, productVariants, refundRequests, refunds, stockMoves, storeInvites, storeSettings, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
 import { askRefund, placeOrder } from "@/modules/orders/checkout";
 import { confirmMoney, writeRefund } from "@/modules/orders/manage";
 import { invite } from "@/modules/stores/team";
@@ -56,11 +56,16 @@ beforeAll(async () => {
   await writeRefund(who, orderB.id, 50, "test");
   await askRefund(b.store, orderB.key, "A private reason");
   await invite(b.store, b.person, "new@example.com", "order_manager");
-  await asStore(b.store, (tx) => tx.update(stores).set({ publishedAt: null }));
+  await asStore(b.store, async (tx) => {
+    await tx.insert(daysOff).values({ storeId: b.store, day: "2030-01-01" });
+    await tx.insert(orderMessages).values({ storeId: b.store, orderId: orderB.id, sender: "shop", body: "Private" });
+    await tx.insert(orderFiles).values({ storeId: b.store, orderId: orderB.id, sender: "shop", name: "a.pdf", mime: "application/pdf", size: 1, bytes: Buffer.from("x") });
+    await tx.update(stores).set({ publishedAt: null });
+  });
 });
 afterAll(() => owner.end());
 
-const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog, storeSettings, productVariants, customers, deliveryAreas, discounts, orders, orderLines, orderEvents, stockMoves, payments, refunds, refundRequests, notices, storeInvites };
+const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog, storeSettings, productVariants, customers, deliveryAreas, discounts, orders, orderLines, orderEvents, stockMoves, payments, refunds, refundRequests, notices, storeInvites, daysOff, orderMessages, orderFiles };
 
 describe("one shop against another", () => {
   test.each(Object.entries(tenantTables))("reads only its own %s", async (_, table) => {

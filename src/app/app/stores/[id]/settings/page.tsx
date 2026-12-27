@@ -1,16 +1,20 @@
 import { asc } from "drizzle-orm";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Area, Form, Input, Tick } from "@/components/form";
+import { Area, Choose, Form, Input, Tick } from "@/components/form";
 import { Submit } from "@/components/submit";
 import { Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
-import { deliveryAreas, storeSettings } from "@/db/schema";
+import { daysOff, deliveryAreas, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
 import { moneyIn } from "@/modules/orders/checkout";
 import type { Bank } from "@/modules/payments/gateway";
 import { gateway } from "@/modules/payments/gateways";
 import { addArea, removeArea, saveBank, saveHours, saveNotices, savePayOnDelivery, saveCustomerRider, savePickup, saveSearch, switchOnline } from "@/modules/stores/business-actions";
+import { addDayOff, removeDayOff, saveDiary } from "@/modules/stores/service-actions";
+import { worksBySlot } from "@/modules/orders/board";
+import { SERVICES } from "@/modules/stores/kinds";
+import { dayIn } from "@/modules/orders/ways";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 import { Manage } from "../manage";
@@ -26,7 +30,9 @@ const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { role } = await requireStore(id, "store.edit");
-  const { current: { store, profile, country }, s, areas } = await asStore(id, async (tx) => ({ current: await readStore(tx), s: (await tx.select().from(storeSettings))[0]!, areas: await tx.select().from(deliveryAreas).orderBy(asc(deliveryAreas.sort)) }));
+  const { current: { store, profile, country }, s, areas, off, bySlot } = await asStore(id, async (tx) => ({ current: await readStore(tx), s: (await tx.select().from(storeSettings))[0]!, areas: await tx.select().from(deliveryAreas).orderBy(asc(deliveryAreas.sort)), off: await tx.select().from(daysOff).orderBy(asc(daysOff.day)), bySlot: await worksBySlot(tx) }));
+  const books = bySlot || store.category === SERVICES;
+  const today = dayIn(country.timezone);
   const money = (minor: number) => moneyIn(country, minor, store.currency);
   const bank = can(role, "bank.edit");
   let banks: Bank[] = [];
@@ -81,11 +87,38 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </div>
         </Part>
 
-        <Part id="hours" title="Opening hours" lead="Shown at the bottom of your shop. Customers can still order at any time.">
+        <Part id="hours" title={books ? "Working hours" : "Opening hours"} lead={books ? "Appointments and your line follow these hours. They also show at the bottom of your shop." : "Shown at the bottom of your shop. Customers can still order at any time."}>
           <Form action={saveHours.bind(null, id)} button="Save hours" look="btn-quiet">
             <ul className="space-y-2">{days.map((day, i) => { const h = profile.hours?.[i]; return <li key={day} className="grid grid-cols-[8.5rem_1fr] items-center gap-3 max-sm:grid-cols-1 max-sm:gap-1"><label className="flex min-h-11 items-center gap-3 font-medium"><input type="checkbox" name={`open-${i}`} defaultChecked={Boolean(h)} className={box} />{day}</label><span className="flex items-center gap-2"><input type="time" name={`from-${i}`} defaultValue={h?.[0] ?? "09:00"} aria-label={`${day}, opens`} className="input !w-auto" /> to <input type="time" name={`to-${i}`} defaultValue={h?.[1] ?? "18:00"} aria-label={`${day}, closes`} className="input !w-auto" /></span></li>; })}</ul>
           </Form>
         </Part>
+
+        {books && (
+          <Part id="bookings" title="Bookings" lead="How people book a time with you, and how your line works.">
+            {!profile.hours && <div className="mb-5"><Notice tone="plain">Save your <a className="link" href="#hours">working hours</a> first. Without them there are no times to book.</Notice></div>}
+            <Form action={saveDiary.bind(null, id)} button="Save bookings" look="btn-quiet">
+              <Input label="How many people can you serve at the same time?" name="chairs" inputMode="numeric" maxLength={2} initial={String(s.chairs)} hint="Count the people working, like 3 barbers." />
+              <div className="grid gap-5 sm:grid-cols-3">
+                <Choose label="Offer a time every" name="slotMinutes" initial={String(s.slotMinutes)} options={[["15", "15 minutes"], ["30", "30 minutes"], ["60", "Hour"]]} />
+                <Choose label="Book at least" name="noticeMinutes" initial={String(s.noticeMinutes)} options={[["0", "Any time before"], ["30", "30 minutes before"], ["60", "1 hour before"], ["120", "2 hours before"], ["240", "4 hours before"], ["1440", "1 day before"], ["2880", "2 days before"]]} />
+                <Choose label="Book up to" name="bookDays" initial={String(s.bookDays)} options={[["7", "1 week ahead"], ["14", "2 weeks ahead"], ["30", "1 month ahead"], ["60", "2 months ahead"], ["90", "3 months ahead"]]} />
+              </div>
+              <Tick name="instant" initial={s.instant}>Book a free time at my place at once, without asking me</Tick>
+              <Tick name="walkIns" initial={s.walkIns}>Let people join today&apos;s line from their phone</Tick>
+              <h3 className="pt-3 text-xl">Home visits</h3>
+              <p className="!mt-1 text-soft">For services you do at the customer&apos;s place. You always agree these before they are booked.</p>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Input label={`What do you charge to come? (${store.currency})`} name="visitFee" inputMode="decimal" initial={s.visitFeeMinor === null ? "" : (s.visitFeeMinor / 10 ** country.currencyDecimals).toFixed(country.currencyDecimals).replace(/\.0+$/, "")} hint="Added to their total. Use 0 if it is free. Leave it empty to agree it each time." />
+                <Choose label="Time to get there" name="visitTravelMinutes" initial={String(s.visitTravelMinutes)} hint="Kept free before and after each visit." options={[["0", "None"], ["15", "15 minutes"], ["30", "30 minutes"], ["45", "45 minutes"], ["60", "1 hour"], ["90", "1 hour 30 minutes"], ["120", "2 hours"]]} />
+              </div>
+              <Input label="Where do you go? (optional)" name="visitPlaces" maxLength={200} initial={s.visitPlaces} hint="Like: Lekki, Ajah and Victoria Island." />
+            </Form>
+            <h3 className="mb-1 mt-9 text-xl">Days off</h3>
+            <p className="mb-4 text-soft">Holidays and days away. Nobody can book them.</p>
+            {off.some((d) => d.day >= today) && <ul className="mb-5 divide-y divide-line border-y border-line">{off.filter((d) => d.day >= today).map((d) => <li key={d.day} className="flex items-center justify-between gap-4 px-1 py-2"><span className="font-medium">{new Intl.DateTimeFormat(country.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d.day}T12:00:00Z`))}</span><form action={removeDayOff.bind(null, id, d.day)}><Submit busy="Removing" className="link py-2">Remove<span className="sr-only"> {d.day}</span></Submit></form></li>)}</ul>}
+            <Form action={addDayOff.bind(null, id)} button="Add day off" look="btn-quiet"><Input label="Day" name="day" type="date" min={today} max={dayIn(country.timezone, 365)} /></Form>
+          </Part>
+        )}
 
         <Part id="messages" title="Notifications" lead={env.resendKey ? "News always shows on your home page. These go by email as well." : "News always shows on your home page. Email is not switched on at èki yet, and will follow these choices when it is."}>
           <Form action={saveNotices.bind(null, id)} button="Save notifications" look="btn-quiet">

@@ -386,6 +386,7 @@ test("setup saves progress and explains mistakes", async ({ page }) => {
   const email = address("efe");
   await signUp(page, "Efe", email);
   await confirmEmail(page);
+  await page.getByRole("radio", { name: /^I sell goods/ }).check();
   await page.getByText("Cakes and bakery").click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Shop name").fill("Efe Bakes");

@@ -1,4 +1,5 @@
 // Typed view of the tables in migrations/. The SQL files are the source of truth.
+import { sql } from "drizzle-orm";
 import { bigint, boolean, customType, date, integer, jsonb, pgSchema, pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
@@ -67,6 +68,8 @@ export const stores = pgTable("stores", {
   category: text().notNull(),
   /** What the owner calls their trade, when it is "other". */
   ownTrade: text("own_trade").notNull().default(""),
+  /** What a service shop mostly does. */
+  mainKind: text("main_kind"),
   country: text().notNull(),
   currency: text().notNull(),
   template: text().notNull(),
@@ -142,6 +145,10 @@ export const products = pgTable("products", {
   shownKind: text("shown_kind"),
   /** Where a service is done. Empty for goods. */
   serviceAt: text("service_at").$type<import("@/modules/orders/ways").ServiceAt>(),
+  /** How a service is ordered. Empty when only the day is agreed. */
+  style: text().$type<import("@/modules/orders/ways").Style>(),
+  minutes: smallint(),
+  questions: text().array().notNull().default([]),
   featured: boolean().notNull().default(false),
   stock: integer(),
   hidden: boolean().notNull().default(false),
@@ -202,6 +209,17 @@ export const storeSettings = pgTable("store_settings", {
   payoutLast4: text("payout_last4").notNull(),
   emailOrders: boolean("email_orders").notNull(),
   emailCustomers: boolean("email_customers").notNull(),
+  chairs: smallint().notNull(),
+  slotMinutes: smallint("slot_minutes").notNull(),
+  noticeMinutes: smallint("notice_minutes").notNull(),
+  bookDays: smallint("book_days").notNull(),
+  instant: boolean().notNull(),
+  walkIns: boolean("walk_ins").notNull(),
+  lineShutOn: date("line_shut_on"),
+  visitFeeMinor: money("visit_fee_minor"),
+  visitPlaces: text("visit_places").notNull(),
+  visitTravelMinutes: smallint("visit_travel_minutes").notNull(),
+  diarySavedAt: when("diary_saved_at"),
   updatedAt: when("updated_at").notNull(),
 });
 
@@ -212,6 +230,12 @@ export const productVariants = pgTable("product_variants", {
   choices: text().array().notNull(),
   priceMinor: money("price_minor"),
   stock: integer(),
+  /** A package: how long, by when, with how many changes. No number of changes means as many as it takes. */
+  minutes: smallint(),
+  days: smallint(),
+  revisions: smallint(),
+  photos: smallint(),
+  includes: text().array().notNull().default([]),
   sort: smallint().notNull().default(0),
   removedAt: when("removed_at"),
 });
@@ -294,6 +318,24 @@ export const orders = pgTable("orders", {
   doneAt: text("done_at").$type<import("@/modules/orders/ways").DoneAt>(),
   bookedFor: date("booked_for"),
   bookedTime: text("booked_time").notNull().default(""),
+  style: text().$type<import("@/modules/orders/ways").Style>(),
+  startsAt: when("starts_at"),
+  lineAt: when("line_at"),
+  minutes: smallint(),
+  travelMinutes: smallint("travel_minutes").notNull().default(0),
+  comingMinutes: smallint("coming_minutes"),
+  /** Given by the database. */
+  chair: smallint(),
+  arrivedAt: when("arrived_at"),
+  startedAt: when("started_at"),
+  finishedAt: when("finished_at"),
+  brief: jsonb().$type<{ q: string; a: string }[]>().notNull().default([]),
+  days: smallint(),
+  revisions: smallint(),
+  revisionsUsed: smallint("revisions_used").notNull().default(0),
+  photos: smallint(),
+  dueAt: when("due_at"),
+  deliveredAt: when("delivered_at"),
 });
 
 export const orderLines = pgTable("order_lines", {
@@ -306,6 +348,36 @@ export const orderLines = pgTable("order_lines", {
   choices: text().notNull().default(""),
   priceMinor: money("price_minor").notNull(),
   quantity: integer().notNull(),
+  includes: text().array().notNull().default([]),
+});
+
+export const daysOff = pgTable("days_off", { storeId: uuid("store_id").notNull(), day: date().notNull() });
+
+export const orderMessages = pgTable("order_messages", {
+  id: uuid().primaryKey().defaultRandom(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  at: when("at").notNull().default(sql`clock_timestamp()`),
+  sender: text().$type<"customer" | "shop">().notNull(),
+  actorId: uuid("actor_id"),
+  kind: text().$type<"note" | "delivery" | "revision">().notNull().default("note"),
+  body: text().notNull().default(""),
+  link: text().notNull().default(""),
+});
+
+export const orderFiles = pgTable("order_files", {
+  id: uuid().primaryKey().defaultRandom(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  messageId: uuid("message_id"),
+  at: when("at").notNull().default(sql`clock_timestamp()`),
+  sender: text().$type<"customer" | "shop">().notNull(),
+  name: text().notNull(),
+  mime: text().notNull(),
+  size: integer().notNull(),
+  bytes: bytea().notNull(),
+  preview: bytea(),
+  picked: boolean().notNull().default(false),
 });
 
 export const orderEvents = pgTable("order_events", {

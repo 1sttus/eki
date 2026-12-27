@@ -57,7 +57,7 @@ export function CancelButton({ orderKey, what }: { orderKey: string; what: strin
   return (
     <div>
       {error && <p role="alert" className="mb-3 font-semibold">{error}</p>}
-      <button type="button" disabled={busy} onClick={() => (sure ? void run(() => changeMind(orderKey)) : setSure(true))} className="shop-btn-quiet">{busy ? "Cancelling" : sure ? "Yes, cancel it" : `Cancel this ${what}`}</button>
+      <button type="button" disabled={busy} onClick={() => (sure ? void run(() => changeMind(orderKey)) : setSure(true))} className="shop-btn-quiet">{busy ? "Cancelling" : sure ? (what.startsWith("place") ? "Yes, let it go" : "Yes, cancel it") : what.startsWith("place") ? "Leave the line" : `Cancel this ${what}`}</button>
     </div>
   );
 }

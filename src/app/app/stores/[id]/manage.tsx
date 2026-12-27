@@ -7,26 +7,30 @@ import { Logo } from "@/components/ui";
 import { asStore } from "@/db/client";
 import { notices } from "@/db/schema";
 import { SignOut } from "@/modules/accounts/forms";
+import { worksBySlot } from "@/modules/orders/board";
 import { countOpen } from "@/modules/orders/manage";
 import { marketUrl } from "@/lib/shop-url";
+import { SERVICES } from "@/modules/stores/kinds";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 
 /** The frame around every page for running a shop. Shows a person only what their role may open. */
 export async function Manage({ id, title, active, back, aside, children }: { id: string; title: string; active: string; back?: { href: string; text: string }; aside?: ReactNode; children: ReactNode }) {
   const { role } = await requireStore(id, "store.view");
-  const { name, open, unread } = await asStore(id, async (tx) => ({
-    name: (await readStore(tx)).store.name, open: await countOpen(tx), unread: (await tx.select({ n: count() }).from(notices).where(isNull(notices.readAt)))[0]!.n,
+  const { name, open, unread, bySlot, service } = await asStore(id, async (tx) => ({
+    name: (await readStore(tx)).store.name, open: await countOpen(tx), bySlot: await worksBySlot(tx), service: (await readStore(tx)).store.category === SERVICES, unread: (await tx.select({ n: count() }).from(notices).where(isNull(notices.readAt)))[0]!.n,
   }));
   const base = `/stores/${id}`;
+  const bookings: [string, string][] = bySlot || service ? [["Bookings", `${base}/work`]] : [];
   const links: [string, string, number?][] = [
-    ["Home", base, unread], ["Orders", `${base}/orders`, open], ["Products", `${base}/products`], ["Stock", `${base}/stock`],
+    // Four of these sit at the foot of a phone. A shop that works by appointment has its day there in place of its stock.
+    ["Home", base, unread], ...bookings, ["Orders", `${base}/orders`, open], ["Products", `${base}/products`], ["Stock", `${base}/stock`],
     ...(can(role, "customers.view") ? [["Customers", `${base}/customers`] as [string, string]] : []),
     ...(can(role, "discounts.edit") ? [["Discounts", `${base}/discounts`] as [string, string]] : []),
     ...(can(role, "store.edit") ? ([["Design", `${base}/design`], ["Team", `${base}/team`], ["Settings", `${base}/settings`]] as [string, string][]) : []),
   ];
   const badge = (n?: number) => Boolean(n) && <span className="absolute left-1/2 top-1 ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-xs font-bold tabular-nums text-ink"><span className="sr-only">, </span>{n! > 99 ? "99+" : n}<span className="sr-only"> new</span></span>;
-  const icons = { Home: "home", Orders: "orders", Products: "tag", Stock: "stock" } as const;
+  const icons = { Home: "home", Orders: "orders", Products: "tag", Stock: "stock", Bookings: "clock" } as const;
   const more = links.slice(4), look = `${tab} text-soft aria-[current]:font-semibold aria-[current]:text-market-deep`;
   return (
     <>

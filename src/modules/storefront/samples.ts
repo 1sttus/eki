@@ -89,6 +89,6 @@ const sets: Record<string, Row[]> = {
 /** Goods that fill a shop's preview before it has products of its own. Never sent to visitors. */
 export const samplesFor = (category: string, currency: string, decimals: number): Product[] =>
   (sets[category] ?? sets.general!).map(([image, name, section, price, was, description], i) => ({
-    id: `5a3b1e0${i}-0000-4000-8000-000000000000`, name, section, description, currency, stock: null, featured: false, imageId: `/demo/${image}.webp`, tags: [], options: [], variants: [], serviceAt: null,
+    id: `5a3b1e0${i}-0000-4000-8000-000000000000`, name, section, description, currency, stock: null, featured: false, imageId: `/demo/${image}.webp`, tags: [], options: [], variants: [], serviceAt: null, style: null, minutes: null,
     priceMinor: price * 10 ** decimals, wasPriceMinor: was && was * 10 ** decimals, createdAt: new Date(2026, 0, 20 - i),
   }));

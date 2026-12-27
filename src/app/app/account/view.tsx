@@ -3,7 +3,8 @@ import { Tile } from "@/components/ui";
 import { marketUrl, shopLabel, shopUrl } from "@/lib/shop-url";
 import type { Account } from "@/modules/accounts/people";
 import { listMyOrders } from "@/modules/orders/mine";
-import { paymentName, statusName } from "@/modules/orders/workflow";
+import { isJob } from "@/modules/orders/ways";
+import { isOpen, paymentName, statusName } from "@/modules/orders/workflow";
 import { MAX_STORES_PER_PERSON, type listMyStores } from "@/modules/stores/service";
 import { Shell } from "../shell";
 
@@ -45,7 +46,7 @@ export async function AccountView({ person, shops }: { person: Account; shops: A
                   <span className="min-w-0">
                     {o.slug ? <a href={shopUrl(o.slug, `/order/${o.key}`)} className="font-display text-xl font-semibold after:absolute after:inset-0">{o.shop}</a> : <span className="font-display text-xl font-semibold">{o.shop}</span>}
                     <span className="block truncate">{o.items}</span>
-                    <span className="block text-[15px] text-soft">{o.doneAt ? "Booking" : "Order"} {o.number}, {o.placed}{o.booked && `. For ${o.booked}`}</span>
+                    <span className="block text-[15px] text-soft">{o.doneAt && !isJob(o.style) ? "Booking" : "Order"} {o.number}, {o.placed}{o.lineAt ? isOpen(o.status) && ". In line today" : o.booked && `. For ${o.booked}`}{o.due && isOpen(o.status) && o.status !== "sent" && `. Expected by ${o.due}`}</span>
                   </span>
                   <span className="sm:text-right"><span className="block font-semibold tabular-nums">{o.total}</span><span className="block text-[15px] text-soft">{statusName(o)}, {o.asked ? "refund requested" : paymentName(o).toLowerCase()}</span></span>
                 </li>
@@ -56,7 +57,7 @@ export async function AccountView({ person, shops }: { person: Account; shops: A
         </section>
         {!shops.length && (
           <section className="bg-sheet p-6">
-            <h2 className="text-2xl">Have something to sell?</h2>
+            <h2 className="text-2xl">Have something to sell, or a service to offer?</h2>
             <p className="mt-1.5">Open your own shop with this same account.</p>
             <Link href="/new" className="btn-quiet mt-5">Start a shop</Link>
           </section>

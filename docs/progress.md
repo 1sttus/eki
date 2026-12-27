@@ -191,6 +191,25 @@ Brought forward before subscriptions.
 - "Something else": a seller names a category for one product, or for the whole shop. It shows on the market under Other (or Services) as soon as something in it is on sale, and leaves when nothing is. Different capitals make one category
 
 **Known limits**
-- There is no calendar. Two people can ask for the same time, and the shop says yes to one
+- For services where a day is agreed, two people can ask for the same time, and the shop says yes to one. Services booked by time do not have this problem (see below)
 - Administrators cannot rename or merge categories that sellers have named. Taking the shop off the market removes them
-- Travel cost for a visit is not added at checkout. The shop agrees it with the customer
+- Travel cost for a visit is added at checkout only for services booked by time, and only when the shop has set it
+
+## Service shops: bookings, the line, packages and photo sessions
+
+**Works and tested**
+- A shop starts with "I sell goods" or "I offer a service", then what it does most. That sets how its services are ordered. The seller can choose another way for each service
+- By time or by joining the line (barbers, make-up, hair, nails, lessons): free times from the shop's hours, how many people work there, days off and travel. The database refuses a second booking for the same chair and time, even when both are sent at the same moment
+- The line: the shop's pages, checkout and the customer's page show how many are ahead and about how long. The customer's page says when to leave and lets them say they have arrived. Visitors see only times, never names
+- The owner's Bookings page: who is being served, who is next, walk-ins, people who did not come, closing the line, requests, coming days, and work by its due date
+- Home visits: a charge set by the shop and shown before ordering, with travel time kept free around it. The shop always agrees a visit first
+- Packages (design, video, websites, writing): up to three, compared side by side, each with a price, days, changes and what is included. Questions, messages, files, delivery, changes and accepting the work are on the order page
+- Photo sessions: a time for the session, then favourites, then finished pictures
+- Work is shown marked, and full files refuse to open, until the shop confirms payment. A link sent as the finished work is held back in the same way. One written in a message is not
+- Files are checked by their content, up to 4 MB each, and removed 30 days after an order closes
+
+**Known limits**
+- èki does not hold the money between customer and seller, and takes no deposits. Both need Paystack to be live
+- Waiting times are worked out from the length each seller gives. They are estimates
+- No reviews, no choosing a particular barber, no paid extras on a package, and no link with Google Calendar
+- Updates reach customers on their order page. Emails wait for Resend

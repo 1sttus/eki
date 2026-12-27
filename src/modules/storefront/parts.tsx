@@ -3,7 +3,7 @@ import { Tile } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import type { Hours } from "@/db/schema";
 import type { LayoutKey, Style } from "./catalogue";
-import type { ServiceAt } from "@/modules/orders/ways";
+import type { ServiceAt, Style as Ordered } from "@/modules/orders/ways";
 import { AddButton } from "./bag";
 
 export interface Product {
@@ -12,9 +12,11 @@ export interface Product {
   tags: string[]; options: string[]; variants: Variant[];
   /** Where it is done, when this is a service. */
   serviceAt: ServiceAt | null;
+  /** How it is ordered, and how long it takes. */
+  style: Ordered | null; minutes: number | null;
 }
 /** One way a product comes, like Size M in Blue. A missing price means the product's own. */
-export interface Variant { id: string; choices: string[]; priceMinor: number | null; stock: number | null }
+export interface Variant { id: string; choices: string[]; priceMinor: number | null; stock: number | null; minutes: number | null; days: number | null; revisions: number | null; photos: number | null; includes: string[] }
 export interface ShopView {
   id: string;
   name: string;

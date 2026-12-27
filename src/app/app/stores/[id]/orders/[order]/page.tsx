@@ -6,25 +6,31 @@ import { Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
 import { shopUrl } from "@/lib/shop-url";
 import { moneyIn } from "@/modules/orders/checkout";
+import { lasts } from "@/modules/orders/diary";
+import { mayMove } from "@/modules/orders/checkout";
+import { readWork } from "@/modules/orders/jobs";
+import { Thread } from "@/modules/orders/thread";
 import { readOrder } from "@/modules/orders/manage";
-import { isOpen, methodFor, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
-import { bookedText, doneAtName } from "@/modules/orders/ways";
+import { canDeliver, isOpen, methodFor, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
+import { bookedText, changesText, daysText, doneAtName, isJob, isTimed } from "@/modules/orders/ways";
 import { confirmMoney, declineRefund, moveOrder, notReceived, refundOrder, saveRider, stopOrder } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
 import { listTeam } from "@/modules/stores/team";
 import { dateIn, Manage, Status } from "../../manage";
+import { Rebook, Reply } from "./work";
 
 export const metadata = { title: "Order" };
-const happened: Record<string, string> = { placed: "Order placed", sold: "Sold in person", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made", declined: "Order turned down", refund_asked: "Customer asked for a refund", refund_declined: "Refund request refused" };
+const happened: Record<string, string> = { placed: "Order placed", sold: "Sold in person", paid: "Payment received", claimed: "Customer says the money is sent", unclaimed: "Payment not found yet", refunded: "Refund made", declined: "Order turned down", moved: "Time changed", walked_in: "Walked in and joined the line", revision: "Customer asked for a change", refund_asked: "Customer asked for a refund", refund_declined: "Refund request refused" };
 const refundName = { pending: "on its way", done: "done", failed: "failed", attention: "needs the customer's bank details, which Paystack will ask for" };
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="bg-sheet p-5"><h2 className="mb-3 text-xl">{title}</h2>{children}</section>;
 
 export default async function Page({ params }: { params: Promise<{ id: string; order: string }> }) {
   const { id, order: orderId } = await params;
   const { role } = await requireStore(id, "store.view");
-  const found = await asStore(id, async (tx) => ({ current: await readStore(tx), team: await listTeam(tx), read: await readOrder(tx, orderId) }));
+  const found = await asStore(id, async (tx) => ({ current: await readStore(tx), team: await listTeam(tx), read: await readOrder(tx, orderId), work: await readWork(tx, orderId) }));
   if (!found.read) notFound();
+  const { work } = found;
   const { current: { store, country, slug }, team, read: { order: o, lines, events, payments, refunds, requests, goodsOut } } = found;
   const request = requests.find((r) => r.status === "open");
   const isNew = o.status === "new";
@@ -41,11 +47,12 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
   const paid = payments.find((p) => p.status === "paid");
   const odd = payments.find((p) => p.status === "review");
   const canStop = edit && isOpen(o.status) && (!needsManager(o) || manager);
-  const booked = bookedText(o, country.locale);
-  const waitMoney = o.method === "transfer" && o.payment !== "paid" && (isOpen(o.status) || o.status === "expired");
+  const booked = o.lineAt ? "Today, in the line" : bookedText(o, country.locale);
+  const job = isJob(o.style), timed = isTimed(o.style);
+  const waitMoney = (o.method === "transfer" || (job && o.status === "sent")) && o.payment !== "paid" && (isOpen(o.status) || o.status === "expired");
   const riderForm = <Form action={saveRider.bind(null, id, o.id)} button="Save rider" look="btn-quiet"><Input label="Rider's name" name="name" maxLength={80} initial={o.riderName} /><Input label="Rider's phone" name="phone" type="tel" maxLength={20} initial={o.riderPhone} /></Form>;
   return (
-    <Manage id={id} title={`${o.doneAt ? "Booking" : "Order"} ${o.number}`} active="Orders" back={{ href: `/stores/${id}/orders`, text: "Back to orders" }} aside={<Status status={o.status}>{statusName(o)}</Status>}>
+    <Manage id={id} title={`${o.doneAt && !job ? "Booking" : "Order"} ${o.number}`} active="Orders" back={{ href: `/stores/${id}/orders`, text: "Back to orders" }} aside={<Status status={o.status}>{statusName(o)}</Status>}>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-8">
           {owesRefund(o) && <Notice tone="bad">This order is closed but the customer has paid. Refund {money(left)}{manager ? " below" : ". Ask an owner or administrator"}, or agree something else with them.</Notice>}
@@ -63,7 +70,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
 
           {edit && waitMoney && (
             <section className="border-2 border-line p-5">
-              <h2 className="text-xl">{o.payment === "claimed" ? `${contacts ? o.name : "The customer"} says they have sent ${money(o.totalMinor)}` : `Waiting for a transfer of ${money(o.totalMinor)}`}</h2>
+              <h2 className="text-xl">{o.payment === "claimed" ? `${contacts ? o.name : "The customer"} says they have sent ${money(o.totalMinor)}` : `${o.method === "transfer" ? "Waiting for a transfer of" : "Waiting for payment of"} ${money(o.totalMinor)}`}</h2>
               <p className="mt-1.5 text-soft">Open your bank app and look for it before you confirm. A screenshot is not proof.</p>
               {o.holdUntil && isOpen(o.status) && <p className="mt-1.5 text-soft">{o.doneAt ? <>The booking is held until {dateIn(country, o.holdUntil)}. Then it closes, unless you accept it.</> : <>The goods are held until {dateIn(country, o.holdUntil)}. Then the order closes and they go back in stock, unless you start preparing it.</>}</p>}
               <div className="mt-4 flex flex-wrap items-start gap-3">
@@ -72,29 +79,47 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
               </div>
             </section>
           )}
-          {o.doneAt && (
+          {o.doneAt && o.style !== "project" && (
             <section className="bg-mint p-5">
               <p className="text-soft">{o.status === "new" ? "They would like" : "Booked for"}</p>
               <p className="mt-0.5 font-display text-2xl font-bold">{booked || "No day given"}</p>
-              <p className="mt-1">{doneAtName[o.doneAt]}</p>
-              {o.status === "new" && <p className="mt-3 text-soft">Accept if you can do it then. If not, message them and agree another day before you accept.</p>}
+              <p className="mt-1">{doneAtName[o.doneAt]}{o.minutes ? `, ${lasts(o.minutes)}` : ""}</p>
+              {o.arrivedAt && isOpen(o.status) && !o.startedAt && <p className="mt-1 font-semibold">They are here.</p>}
+              {o.status === "new" && <p className="mt-3 text-soft">{timed ? "This time is kept for them until you answer." : "Accept if you can do it then. If not, message them and agree another day before you accept."}</p>}
+              {edit && mayMove(o) && lines.every((l) => l.productId) && <Rebook storeId={id} orderId={o.id} asked={JSON.stringify(lines.map((l) => ({ product: l.productId, variant: l.variantId, quantity: l.quantity })))} place={o.doneAt === "customer" ? "customer" : "shop"} />}
+              {timed && isOpen(o.status) && <p className="mt-1"><Link className="link py-1" href={`/stores/${id}/work`}>See the whole day</Link></p>}
             </section>
           )}
           {!o.doneAt && booked && <Notice tone="plain">Part of this order is a service. They would like it on {booked}.</Notice>}
+          {job && o.dueAt && isOpen(o.status) && o.status !== "sent" && <Notice tone={+o.dueAt < Date.now() ? "bad" : "plain"}>{+o.dueAt < Date.now() ? "This was due" : "Deliver this by"} {dateIn(country, o.dueAt)}.</Notice>}
           {edit && to && (
             <section>
               {needsMoney(to, o) ? <p className="text-soft">Confirm the payment before you {to === "sent" ? "send this out" : o.doneAt ? "mark this as done" : "hand this over"}.</p> : <Form action={moveOrder.bind(null, id, o.id, o.status)} button={stepName(to, o)} busy="Saving" look={waitMoney ? "btn-quiet" : "btn"} />}
             </section>
           )}
 
+          {o.brief.length > 0 && contacts && <section><h2 className="mb-2 text-xl">What they told you</h2><dl className="space-y-3 bg-sheet p-5">{o.brief.map((b) => <div key={b.q}><dt className="text-soft">{b.q}</dt><dd className="whitespace-pre-line break-words font-medium">{b.a}</dd></div>)}</dl></section>}
+          {job && contacts && o.status !== "waiting" && (
+            <section id="work" className="scroll-mt-20">
+              <h2 className="mb-4 text-xl">Work and messages</h2>
+              {o.style === "shoot" && work.some((m) => m.files.some((f) => f.picked)) && <p className="mb-4 font-medium">They have chosen {work.flatMap((m) => m.files).filter((f) => f.picked).length}{o.photos ? ` of ${o.photos}` : ""} pictures to finish.</p>}
+              {work.length > 0 && <div className="mb-6"><Thread messages={work} me="shop" names={{ customer: o.name, shop: store.name }} when={(d) => dateIn(country, d)} file={(f, small) => `/stores/${id}/orders/${o.id}/file/${f}${small ? "?small" : ""}`} bubble="bg-sheet" own="bg-mint" muted="text-soft" tools={(f) => f.picked && <span className="absolute right-1.5 top-1.5 bg-market-deep px-2 py-1 text-[13px] font-semibold text-white">Chosen</span>} /></div>}
+              {edit && isOpen(o.status) && o.status !== "new" && <Reply storeId={id} orderId={o.id} customer={o.name.split(" ")[0]!} mayDeliver={canDeliver(o) && !needsMoney("sent", o)} again={o.revisionsUsed > 0} shoot={o.style === "shoot"} />}
+              {edit && canDeliver(o) && needsMoney("sent", o) && <p className="mt-3 text-soft">Confirm the payment to deliver.</p>}
+              {o.status === "sent" && o.payment !== "paid" && <p className="mt-3 text-soft">They see the pictures with a mark across them until you confirm the payment.</p>}
+            </section>
+          )}
+
           <section>
-            <h2 className="mb-2 text-xl">{o.doneAt ? "What they booked" : "What they ordered"}</h2>
+            <h2 className="mb-2 text-xl">{job ? "The package" : o.doneAt ? "What they booked" : "What they ordered"}</h2>
             <ul className="divide-y divide-line border-y border-line">
               {lines.map((l) => <li key={l.id} className="flex justify-between gap-4 py-3"><span className="min-w-0 break-words"><strong className="tabular-nums">{l.quantity}</strong> x {l.name}{l.choices && <span className="block text-soft">{l.choices}</span>}</span><span className="tabular-nums">{money(l.priceMinor * l.quantity)}</span></li>)}
             </ul>
+            {job && <p className="mt-3">{[o.days && `${daysText(o.days)} to deliver`, o.photos && `${o.photos} finished pictures`, changesText(o.revisions) + (o.revisionsUsed ? `, ${o.revisionsUsed} used` : "")].filter(Boolean).join(". ")}.</p>}
             <dl className="mt-3 space-y-1 tabular-nums [&>div]:flex [&>div]:justify-between">
               <div><dt>{o.doneAt ? "Services" : "Goods"}</dt><dd>{money(o.subtotalMinor)}</dd></div>
               {o.discountMinor > 0 && <div><dt>Discount ({o.discountCode})</dt><dd>-{money(o.discountMinor)}</dd></div>}
+              {o.doneAt && o.deliveryMinor > 0 && <div><dt>Coming to them</dt><dd>{money(o.deliveryMinor)}</dd></div>}
               {!o.pickup && !o.doneAt && <div><dt>Delivery</dt><dd>{o.deliveryMinor ? money(o.deliveryMinor) : "Free"}</dd></div>}
               <div className="pt-1 font-display text-xl font-semibold"><dt>Total</dt><dd>{money(o.totalMinor)}</dd></div>
               {o.refundedMinor > 0 && <div><dt>Refunded</dt><dd>-{money(o.refundedMinor)}</dd></div>}
@@ -119,7 +144,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           )}
           {canStop && (
             <details className="border-t-2 border-line pt-5">
-              <summary className="link cursor-pointer">{isNew ? "Turn down this " : "Cancel this "}{o.doneAt ? "booking" : "order"}</summary>
+              <summary className="link cursor-pointer">{isNew ? "Turn down this " : "Cancel this "}{o.doneAt && !job ? "booking" : "order"}</summary>
               <div className="mt-4 max-w-md">
                 <Form action={stopOrder.bind(null, id, o.id)} button={`${isNew ? "Turn down" : "Cancel"} ${o.doneAt ? "booking" : "order"}`} busy="Saving" look="btn-danger">
                   <Input label="Why?" name="reason" maxLength={300} hint="The customer sees this." />

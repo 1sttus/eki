@@ -33,7 +33,7 @@ export async function startStore(_: FormState, form: FormData): Promise<FormStat
   const person = await requirePerson();
   let id = "";
   const state = await attempt(form, async () => {
-    id = await service.createStore(person.id, { category: String(form.get("category")), country: String(form.get("country")), ownTrade: String(form.get("ownTrade") ?? ""), name: String(form.get("name") ?? "") });
+    id = await service.createStore(person.id, { category: String(form.get("category")), country: String(form.get("country")), ownTrade: String(form.get("ownTrade") ?? ""), mainKind: String(form.get("mainKind") ?? ""), name: String(form.get("name") ?? "") });
   });
   return id ? redirect(`/stores/${id}/setup/2`) : state;
 }
@@ -45,7 +45,7 @@ export async function saveCategory(storeId: string, _: FormState, form: FormData
       const category = (await service.listCategories(tx)).find((c) => c.key === form.get("category"));
       if (!category) throw new service.StoreProblem("Choose what you sell.");
       const ownTrade = category.key === OTHER ? service.readTrade(String(form.get("ownTrade") ?? "")) : "";
-      await tx.update(stores).set({ category: category.key, ownTrade, updatedAt: sql`now()` }).where(eq(stores.id, storeId));
+      await tx.update(stores).set({ category: category.key, ownTrade, mainKind: await service.readMainKind(tx, category.key, String(form.get("mainKind") ?? "")), updatedAt: sql`now()` }).where(eq(stores.id, storeId));
       // What èki filed by the old trade is looked at again.
       await tx.execute(sql`select set_config('eki.refile', 'yes', true)`);
       await tx.update(products).set({ updatedAt: sql`now()` }).where(and(isNull(products.kind), isNull(products.deletedAt)));
@@ -177,7 +177,8 @@ export async function saveProduct(storeId: string, productId: string | null, _: 
       const id = await writeProduct(tx, { storeId, personId: person.id, currency: store.currency }, productId, read.input);
       const photoId = image ? await addPhoto(tx, storeId, id, await saveImage(tx, storeId, "product", image)) : undefined;
       await service.record(tx, storeId, person.id, productId ? "product.updated" : "product.added", { name: read.input.name });
-      return { ok: productId ? "Saved" : `Added ${read.input.name}.`, id, photoId };
+      const hours = (read.input.style === "visit" || read.input.style === "shoot") && (await service.usualHours(tx, storeId));
+      return { ok: `${productId ? "Saved" : `Added ${read.input.name}.`}${hours ? " People can book it from Monday to Saturday, 09:00 to 18:00. Change your hours in Settings." : ""}`, id, photoId };
     });
   });
   if (state.ok) revalidatePath("/", "layout");

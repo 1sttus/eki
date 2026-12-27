@@ -9,7 +9,7 @@ import { scenes } from "@/modules/studio/scenes";
 
 const item = (n: number, name: string, more: Partial<Product> = {}): Product => ({
   id: `${n}`.repeat(8) + "-0000-4000-8000-000000000000", name, description: "", priceMinor: n * 1000, wasPriceMinor: null, currency: "NGN",
-  stock: null, imageId: null, section: "", featured: false, createdAt: new Date(2026, 0, n), tags: [], options: [], variants: [], serviceAt: null, ...more,
+  stock: null, imageId: null, section: "", featured: false, createdAt: new Date(2026, 0, n), tags: [], options: [], variants: [], serviceAt: null, style: null, minutes: null, ...more,
 });
 const goods = [item(1, "Ankara gown", { section: "Dresses", description: "Cut to fit" }), item(2, "Àdìrẹ wrap", { section: "Fabric", featured: true }), item(3, "Lace gown", { section: "Dresses" })];
 const names = (items: Product[]) => items.map((p) => p.name);

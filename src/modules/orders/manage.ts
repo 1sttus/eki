@@ -6,9 +6,12 @@ import { gatewayFor } from "@/modules/payments/gateways";
 import { receiveMoney, totalRefunds } from "@/modules/payments/service";
 import { can, type Role } from "@/modules/stores/permissions";
 import { readStore, record, StoreProblem } from "@/modules/stores/service";
-import { CheckoutProblem, priceOrder, release, type Wanted } from "./checkout";
+import { CheckoutProblem, isTaken, moveTime as moveIt, priceOrder, release, TAKEN, type Wanted } from "./checkout";
+import { lineEnds } from "./diary";
+import { readDiary } from "./schedule";
 import { goodsOut, OutOfStock, returnStock, takeStock } from "./stock";
-import { isOpen, needsManager, needsMoney, nextStep, statusName, type counterMethods } from "./workflow";
+import { dayIn, isJob, styleOf } from "./ways";
+import { ANSWER_DAYS, isOpen, needsManager, needsMoney, nextStep, statusName, type counterMethods } from "./workflow";
 
 export const ORDERS_ON_A_PAGE = 30;
 export const filters = {
@@ -71,9 +74,15 @@ export const moveOrder = (who: Actor, id: string, from: string) =>
     const to = nextStep(order);
     if (order.status !== from || !to) throw new StoreProblem(`Someone else has changed this order. It is now: ${statusName(order).toLowerCase()}.`);
     if (needsMoney(to, order)) throw new StoreProblem(`Confirm the payment before you ${to === "sent" ? "send this out" : order.doneAt ? "mark this as done" : "hand this over"}.`);
+    if (order.status === "sent" && isJob(order.style) && order.deliveredAt && +order.deliveredAt > Date.now() - ANSWER_DAYS * 86_400_000) throw new StoreProblem(`Your customer has ${ANSWER_DAYS} days to look at the work and answer. You can close it after that.`);
     if (to === "completed" && order.payment !== "paid") await takeMoney(tx, who, order, "cash");
     // Accepting an unpaid order does not stop its clock. Starting work on it does, and so does agreeing a booking.
-    await tx.update(orders).set({ status: to, ...(to === "accepted" && !order.doneAt ? {} : { holdUntil: null }), ...(to === "completed" ? { closedAt: sql`now()` as never, holding: false } : {}) }).where(eq(orders.id, id));
+    await tx.update(orders).set({ status: to, ...(to === "accepted" && !order.doneAt ? {} : { holdUntil: null }), ...(to === "completed" ? { closedAt: sql`now()` as never, holding: false } : {}),
+      ...(order.style === "visit" && to === "preparing" ? { startedAt: sql`now()` as never } : {}),
+      ...((order.style === "visit" && to === "completed") || (order.style === "shoot" && to === "preparing") ? { finishedAt: sql`now()` as never } : {}),
+      // The clock on a job starts when the shop takes it on, and on pictures once they are taken.
+      ...(order.days && ((order.style === "project" && to === "accepted") || (order.style === "shoot" && to === "preparing")) ? { dueAt: sql`now() + make_interval(days => ${order.days})` as never } : {}),
+    }).where(eq(orders.id, id));
     await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: to, actorId: who.personId });
     await record(tx, who.storeId, who.personId, "order.moved", { order: order.number, to: statusName({ ...order, status: to, declined: false }) });
     return { key: order.key, to };
@@ -86,6 +95,41 @@ async function takeMoney(tx: Tx, who: Actor, order: typeof orders.$inferSelect, 
   });
   return receiveMoney(tx, order, who.personId);
 }
+
+/** Moves an appointment to another free time. The shop has agreed it with the customer. */
+export const moveTime = (who: Actor, id: string, startsAt: string) =>
+  asStore(who.storeId, async (tx) => {
+    const order = await lock(tx, id);
+    await moveIt(tx, order, startsAt, { actorId: who.personId, agreed: true });
+    await record(tx, who.storeId, who.personId, "order.rebooked", { order: order.number });
+    return order.key;
+  }).catch((error) => {
+    if (isTaken(error)) throw new StoreProblem(TAKEN);
+    if (error instanceof CheckoutProblem) throw new StoreProblem(error.message);
+    throw error;
+  });
+
+/** Someone has walked in. They get a place in the line, and a page of their own to follow it. */
+export const addWalkIn = (who: Actor, w: { product: string; variant: string | null; name: string; phone: string }) =>
+  asStore(who.storeId, async (tx) => {
+    const { store, country } = await readStore(tx);
+    const { lines, ...amounts } = await priceOrder(tx, { store, country }, [{ product: w.product, variant: w.variant, quantity: 1 }], null, "");
+    if (styleOf(lines).style !== "visit" || lines[0]!.serviceAt === "customer") throw new StoreProblem("Choose something you do at your place, with a set length.");
+    const id = crypto.randomUUID();
+    const day = dayIn(country.timezone);
+    const [order] = await tx.insert(orders).values({
+      id, storeId: who.storeId, key: randomBytes(24).toString("base64url"), attempt: crypto.randomUUID(), source: "counter", status: "accepted", payment: "unpaid", method: "cash",
+      name: w.name, phone: w.phone, pickup: true, currency: store.currency, ...amounts, holding: false, doneAt: "shop", style: "visit", lineAt: sql`now()` as never, minutes: lines[0]!.minutes, bookedFor: day,
+      arrivedAt: sql`now()` as never, holdUntil: lineEnds((await readDiary(tx, who.storeId, "", true))!.rules, new Date()),
+    }).returning({ number: orders.number });
+    await tx.insert(orderLines).values(lines.map((l) => ({ ...l, storeId: who.storeId, orderId: id })));
+    await tx.insert(orderEvents).values({ storeId: who.storeId, orderId: id, what: "walked_in", actorId: who.personId });
+    await record(tx, who.storeId, who.personId, "order.walk_in", { order: order!.number });
+    return id;
+  }).catch((error) => {
+    if (error instanceof CheckoutProblem) throw new StoreProblem(error.message);
+    throw error;
+  });
 
 export interface Sale { attempt: string; wanted: Wanted[]; method: (typeof counterMethods)[number]; name: string; phone: string; expectedMinor: number }
 /** Writes down goods sold in person: paid, handed over and out of stock, all at once. Asking twice with one attempt saves one sale. */

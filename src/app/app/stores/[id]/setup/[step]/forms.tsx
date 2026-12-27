@@ -23,26 +23,56 @@ function Choice({ name, value, label, checked }: { name: string; value: string; 
     </label>
   );
 }
-function Categories({ categories, chosen, own }: { categories: Option[]; chosen?: string; own?: string }) {
+const SERVICES = "services";
+/** Goods or a service first, then which. A service shop says what it does, so that booking suits it from the start. */
+function Categories({ categories, services, chosen, own, main }: { categories: Option[]; services: Option[]; chosen?: string; own?: string; main?: string | null }) {
   const [other, setOther] = useState(chosen === "other");
+  const [sells, setSells] = useState(chosen ? (chosen === SERVICES ? "service" : "goods") : "");
+  const ask = useRef<HTMLFieldSetElement>(null);
+  // On a slow phone the choice can be made before the page has finished loading. It counts all the same.
+  useEffect(() => { const early = ask.current?.querySelector<HTMLInputElement>("input:checked")?.value; if (early) setSells(early); }, []);
   return (
-  <fieldset onChange={(e) => { const t = e.target as unknown as HTMLInputElement; if (t.name === "category") setOther(t.value === "other"); }}>
-    <legend className="sr-only">Category</legend>
+  <div className="space-y-7">
+  <fieldset ref={ask}>
+    <legend className="mb-3 font-display text-xl font-semibold">What is your shop for?</legend>
     <div className="grid gap-3 sm:grid-cols-2">
-      {categories.map((c) => <Choice key={c.key} name="category" value={c.key} label={c.key === "other" ? "Something else" : c.name} checked={c.key === chosen} />)}
+      {([["goods", "I sell goods", "Clothes, food, phones, anything people take home."], ["service", "I offer a service", "Barbing, make-up, design, video, photos, repairs and more."]] as const).map(([value, title, text]) => (
+        <label key={value} className="flex cursor-pointer items-start gap-3 border-2 border-line px-4 py-4 hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep">
+          <input type="radio" name="sells" value={value} defaultChecked={sells === value} onChange={() => setSells(value)} required className="mt-1 h-5 w-5 shrink-0 accent-market-deep" />
+          <span><span className="block text-lg font-semibold">{title}</span><span className="block text-[15px] leading-snug text-soft">{text}</span></span>
+        </label>
+      ))}
     </div>
-    {other && <div className="mt-5"><Field label="What do you sell or do?" name="ownTrade" defaultValue={own ?? ""} maxLength={30} required autoComplete="off" hint="In a few words, like: Pet supplies. It becomes your category on the èki market." /></div>}
   </fieldset>
+  {sells === "service" && (
+    <fieldset>
+      <legend className="mb-1 font-display text-xl font-semibold">What do you do most?</legend>
+      <p className="mb-3 text-soft">You can add other services later.</p>
+      <input type="hidden" name="category" value={SERVICES} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {services.map((s) => <Choice key={s.key} name="mainKind" value={s.key} label={s.name} checked={s.key === main} />)}
+        <Choice name="mainKind" value="" label="Something else" checked={chosen === SERVICES && !main} />
+      </div>
+    </fieldset>
+  )}
+  {sells === "goods" && <fieldset onChange={(e) => { const t = e.target as unknown as HTMLInputElement; if (t.name === "category") setOther(t.value === "other"); }}>
+    <legend className="mb-3 font-display text-xl font-semibold">What do you sell?</legend>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {categories.filter((c) => c.key !== SERVICES).map((c) => <Choice key={c.key} name="category" value={c.key} label={c.key === "other" ? "Something else" : c.name} checked={c.key === chosen} />)}
+    </div>
+    {other && <div className="mt-5"><Field label="What do you sell?" name="ownTrade" defaultValue={own ?? ""} maxLength={30} required autoComplete="off" hint="In a few words, like: Pet supplies. It becomes your category on the èki market." /></div>}
+  </fieldset>}
+  </div>
   );
 }
 
-export function StartForm({ categories, countries, name }: { name: string; categories: Option[]; countries: { code: string; name: string }[] }) {
+export function StartForm({ categories, services, countries, name }: { services: Option[]; name: string; categories: Option[]; countries: { code: string; name: string }[] }) {
   const [state, action] = useActionState(startStore, none);
   return (
     <form action={action} className="space-y-6">
       <Problem state={state} />
       <input type="hidden" name="name" value={name} />
-      <Categories key={state.values ? `${state.values.category} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} chosen={state.values?.category} own={state.values?.ownTrade} />
+      <Categories key={state.values ? `${state.values.category} ${state.values.mainKind} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} services={services} chosen={state.values?.category} own={state.values?.ownTrade} main={state.values?.mainKind} />
       {countries.length > 1 ? (
         <Field label="Where is your shop?" name="country"><select id="country" name="country" className="input">{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
       ) : (
@@ -53,9 +83,9 @@ export function StartForm({ categories, countries, name }: { name: string; categ
   );
 }
 
-export function CategoryForm({ id, categories, chosen, own, cta }: { own: string; id: string; categories: Option[]; chosen: string; cta: string }) {
+export function CategoryForm({ id, categories, services, chosen, own, main, cta }: { services: Option[]; main: string | null; own: string; id: string; categories: Option[]; chosen: string; cta: string }) {
   const [state, action] = useActionState(saveCategory.bind(null, id), none);
-  return <form action={action} className="space-y-6"><Problem state={state} /><Categories key={state.values ? `${state.values.category} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} chosen={state.values?.category ?? chosen} own={state.values?.ownTrade ?? own} /><Submit busy="Saving">{cta}</Submit></form>;
+  return <form action={action} className="space-y-6"><Problem state={state} /><Categories key={state.values ? `${state.values.category} ${state.values.mainKind} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} services={services} chosen={state.values?.category ?? chosen} own={state.values?.ownTrade ?? own} main={state.values ? state.values.mainKind : main} /><Submit busy="Saving">{cta}</Submit></form>;
 }
 
 export function BusinessForm({ id, initial, regionLabel, dialCode, cta }: { id: string; initial: Record<string, string>; regionLabel: string; dialCode: string; cta: string }) {

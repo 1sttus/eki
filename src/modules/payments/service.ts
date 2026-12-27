@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { asCheckout, asStore, type Tx } from "@/db/client";
-import { notices, orderEvents, orderLines, orders, paymentMessages, payments, refunds } from "@/db/schema";
+import { notices, orderEvents, orderLines, orders, paymentMessages, payments, refunds, storeSettings } from "@/db/schema";
 import { env } from "@/lib/env";
 import { shopUrl } from "@/lib/shop-url";
 import { deliverMail, tidyMail } from "@/modules/mail/outbox";
-import { CheckoutProblem, expireOrder, moneyIn, orderForCustomer, readShop, release } from "@/modules/orders/checkout";
+import { bookedAtOnce, CheckoutProblem, expireOrder, isTaken, moneyIn, orderForCustomer, readShop, release } from "@/modules/orders/checkout";
 import { OutOfStock, takeStock } from "@/modules/orders/stock";
 import { tell } from "@/modules/orders/messages";
 import { GatewayRefused, GatewaySilent, isGatewayError, type RefundState, type Said } from "./gateway";
@@ -47,16 +47,23 @@ export async function startPayment(storeId: string, key: string): Promise<string
  * still there. The caller holds the lock on the order.
  */
 export async function receiveMoney(tx: Tx, order: Order, actorId: string | null) {
-  let status = order.status === "waiting" ? ("new" as const) : order.status;
+  const atOnce = async () => bookedAtOnce({ style: order.style, doneAt: order.doneAt, line: Boolean(order.lineAt) }, (await tx.select({ instant: storeSettings.instant }).from(storeSettings))[0]!.instant);
+  let status = order.status === "waiting" ? ((await atOnce()) ? ("accepted" as const) : ("new" as const)) : order.status;
   let holding = order.holding;
-  if (order.status === "expired") {
+  // An appointment whose time has gone by cannot be kept.
+  if (order.status === "expired" && !(order.startsAt && +order.startsAt < Date.now())) {
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id));
     try {
-      await tx.transaction((inner) => takeStock(inner as Tx, order.storeId, order.id, lines));
-      status = "new";
+      const next = (await atOnce()) ? "accepted" : "new";
+      await tx.transaction(async (inner) => {
+        await takeStock(inner as Tx, order.storeId, order.id, lines);
+        // An appointment takes its time back here, if nobody else has it by now.
+        if (order.startsAt) await inner.update(orders).set({ status: next }).where(eq(orders.id, order.id));
+      });
+      status = next;
       holding = true;
     } catch (error) {
-      if (!(error instanceof OutOfStock)) throw error;
+      if (!(error instanceof OutOfStock) && !isTaken(error)) throw error;
     }
   }
   const stopped = status === "expired" || status === "cancelled";
@@ -211,6 +218,7 @@ export async function sweep() {
   for (const reference of refunded) await checkRefunds(reference);
   const closed = await closeOverdue(null);
   await asCheckout("", "", (tx) => tx.execute(sql`select forget_visitors()`));
+  await asCheckout("", "", (tx) => tx.execute(sql`select forget_files()`));
   await deliverMail();
   await tidyMail();
   return { payments: started.length, refunds: refunded.length, closed };

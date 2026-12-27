@@ -80,6 +80,8 @@ Whole numbers of the smallest unit (kobo) with a currency code. Currency, decima
 - **`/hooks/check` runs every ten minutes** and settles anything a lost message left behind.
 - **Orders cannot be edited or deleted by a shop.** The database allows changes to an order's state, not its contents.
 
+- **A service's `style` decides its journey.** `visit` has a time or a place in the line, `project` has packages and a delivery, `shoot` has a time and then a delivery, and none means a day is agreed. `orders/diary.ts` works out times and waits with no database, so checkout, the customer's page and the owner's board agree. The trigger `seat_order` gives each booking a chair under a lock on the shop, so two people can never get the same one. `shop_diary` lets a visitor see when a shop is busy without seeing who with.
+- **Work files live apart from shop pictures**, in `order_files`, behind `fileFor`. It gives the customer a marked copy until the order is paid.
 - **`orders/ways.ts` says how a cart can reach the customer.** The checkout page and the server both ask it, so the page never offers a way the server would refuse. An order made only of services has `done_at` and is a booking. The database refuses a rider or a delivery price on one.
 - **Emails are queued with the change they tell about**, in `mail/outbox.ts`, and `/hooks/check` sends again what failed.
 

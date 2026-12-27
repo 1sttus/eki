@@ -3,11 +3,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { formatMoney } from "@/lib/money";
 import { countBags, isId, MOST, parseBags, withBag } from "@/lib/bags";
 import { readBags, saveBag, useBagText } from "@/lib/use-bags";
-import type { ServiceAt } from "@/modules/orders/ways";
+import type { ServiceAt, Style } from "@/modules/orders/ways";
 import { writeBag } from "@/modules/orders/bag-link";
 
 /** `id` is the product, or the product and its chosen size or colour as "product.variant". */
-export interface BagItem { id: string; product: string; variant: string | null; name: string; choices: string; priceMinor: number; currency: string; stock: number | null; image: string | null; serviceAt: ServiceAt | null }
+export interface BagItem { id: string; product: string; variant: string | null; name: string; choices: string; priceMinor: number; currency: string; stock: number | null; image: string | null; serviceAt: ServiceAt | null; style: Style | null }
 interface Shop { id: string; name: string; chat: string | null; email: string | null; decimals: number; locale: string; checkout: string | null; /** Whether goods can be collected or delivered yet. Services need neither. */ sends?: boolean; /** The page with every shop's cart on it. */ carts?: string }
 export interface BagLine { item: BagItem; quantity: number }
 interface Bag { count: number; lines: BagLine[]; clear: () => void; add: (id: string, quantity?: number) => void; open: () => void; ready: boolean; /** A message to the shop ordering just this, or null when it has no number or email. */ message: (id: string, quantity: number) => string | null }
@@ -139,7 +139,7 @@ export function BagProvider({ shop, items, start, children }: { shop: Shop; item
                 <p className="mt-4 flex justify-between font-display text-xl font-semibold tabular-nums"><span>Total</span><span>{money(lines.reduce((s, l) => s + l.item.priceMinor * l.quantity, 0), lines[0]!.item.currency)}</span></p>
                 {checkout && <a href={`${checkout}?bag=${writeBag(lines.map((l) => [l.item.id, l.quantity]))}`} className="shop-btn mt-4 w-full">Check out</a>}
                 {send && <a href={send} rel="noreferrer" className={`${checkout ? "shop-btn-quiet mt-2.5" : "shop-btn mt-4"} w-full`}>{services ? "Book" : "Order"} {shop.chat ? "on WhatsApp" : "by email"}</a>}
-                <p className="mt-3 text-[15px] leading-snug text-(--muted)">{checkout ? `Check out here to follow it on èki${services ? "" : " and see the delivery cost first"}${send ? ", or send it straight to the shop" : ""}.` : `${shop.name} will confirm ${services ? "the day" : "delivery"} and how to pay.`}</p>
+                <p className="mt-3 text-[15px] leading-snug text-(--muted)">{checkout ? `Check out here to follow it on èki${services ? "" : " and see the delivery cost first"}${send ? ", or send it straight to the shop" : ""}.` : `${shop.name} will confirm ${services ? "the time" : "delivery"} and how to pay.`}</p>
               </div>
             </>
           )}

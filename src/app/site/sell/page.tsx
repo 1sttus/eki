@@ -6,7 +6,7 @@ import { previews } from "@/modules/storefront/previews";
 import { Market } from "../parts";
 import { NameYourShop } from "./name-your-shop";
 
-export const metadata = { title: "Open a free shop on èki", description: "Get your own online shop on èki, free, with your own address and a design made for your trade.", alternates: { canonical: marketUrl("/sell") } };
+export const metadata = { title: "Open a free shop on èki", description: "Get your own online shop on èki, free, with your own address and a design made for your trade. For goods and for services.", alternates: { canonical: marketUrl("/sell") } };
 
 const grounds = ["#e3f6ea", "#fff4d6", "#eef4f0", "#f4f7f5"];
 
@@ -43,9 +43,9 @@ export default async function Landing() {
           <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">From your name to an open shop</h2>
           <ol className="mt-10 grid gap-x-10 gap-y-10 md:mt-14 md:grid-cols-3">
             {[
-              ["Say what you sell", "Pick a category, add your phone number and claim an address customers can remember."],
+              ["Say what you do", "Sell goods or offer a service. Pick a category, add your phone number and claim an address customers can remember."],
               ["Make it look like yours", "Choose a design. Upload your logo and èki picks out your colour from it."],
-              ["Add products and open", "A photo, a name and a price is enough. Skip it and come back if you are busy."],
+              ["Add what you offer and open", "A photo, a name and a price is enough. Skip it and come back if you are busy."],
             ].map(([title, text], i) => (
               <li key={title} className="flex gap-5 md:block">
                 <span aria-hidden className="font-display text-6xl font-semibold leading-none tracking-[-0.05em] text-market md:text-8xl">{i + 1}</span>
@@ -58,6 +58,20 @@ export default async function Landing() {
           </ol>
           <h3 className="mt-14 text-2xl md:mt-20">Want your products on the èki market too?</h3>
           <p className="mt-2 max-w-2xl text-lg text-soft">Your shop and its address are free. To show your products on èki's front page and in its search, ask for a place from your dashboard. It needs a subscription, and èki looks at every shop before letting it on.</p>
+        </section>
+
+        <section id="services" className="scroll-mt-4 bg-sheet">
+          <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
+            <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">Offer a service? Open a shop for it</h2>
+            <dl className="mt-10 divide-y divide-line border-y border-line md:mt-14">
+              {[
+                ["Barbers, make-up, hair and nails", "Customers book a free time or join today's line from their phone. Everyone sees how many are ahead, how long the wait is and when to leave home. You can offer home visits and set what you charge to travel."],
+                ["Designers and video editors", "Offer up to three packages, each with a price, a delivery date and a number of changes. Take the details, deliver the files and handle changes in one place. The full files open once you confirm you have been paid."],
+                ["Photographers", "Customers pick a time for the session, choose their favourites from the pictures you send, then get the finished ones on their order page."],
+                ["Cleaning, repairs, events and more", "Customers ask for a day and you agree it with them."],
+              ].map(([title, text]) => <div key={title} className="grid gap-x-12 gap-y-2 py-6 md:grid-cols-[1fr_1.4fr] md:py-8"><dt className="font-display text-2xl font-semibold tracking-[-0.03em]">{title}</dt><dd className="max-w-2xl md:text-lg">{text}</dd></div>)}
+            </dl>
+          </div>
         </section>
 
         <section className="relative overflow-hidden bg-ink text-white">

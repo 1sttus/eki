@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { marketUrl, shopUrl } from "@/lib/shop-url";
 import { readListing } from "@/modules/marketplace/listing";
 import { moneyIn } from "@/modules/orders/checkout";
+import { diarySaved } from "@/modules/orders/board";
 import { listOrders } from "@/modules/orders/manage";
 import { paymentName, statusName } from "@/modules/orders/workflow";
 import { tidyShop } from "@/modules/payments/service";
@@ -26,13 +27,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { role } = await requireStore(id, "store.view");
   await tidyShop(id);
   const contacts = can(role, "orders.contacts"), people = can(role, "customers.view"), edit = can(role, "store.edit");
-  const { current, period, figures, low, latest, customers, news, products, settings, areas, listing } = await asStore(id, async (tx) => {
+  const { current, period, figures, low, latest, customers, news, products, settings, areas, listing, diary } = await asStore(id, async (tx) => {
     const current = await readStore(tx);
     const period = readPeriod(query, current.country.timezone);
     return {
       current, period, figures: await readFigures(tx, period, current.country.timezone), low: await lowStock(tx, 6), latest: (await listOrders(tx, "all", "", 1, false)).rows.filter((o) => o.status !== "expired").slice(0, 5),
       customers: people ? (await listCustomers(tx, "", 1, 5)).rows : [], news: await tx.select().from(notices).where(isNull(notices.readAt)).orderBy(desc(notices.id)).limit(6),
-      products: await listProducts(tx), settings: (await tx.select().from(storeSettings))[0]!, areas: await tx.select({ id: deliveryAreas.id }).from(deliveryAreas).limit(1), listing: await readListing(tx),
+      products: await listProducts(tx), settings: (await tx.select().from(storeSettings))[0]!, areas: await tx.select({ id: deliveryAreas.id }).from(deliveryAreas).limit(1), listing: await readListing(tx), diary: await diarySaved(tx),
     };
   });
   const { store, country, slug } = current;
@@ -43,7 +44,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const money = (minor: number) => moneyIn(country, minor, store.currency);
   const pays = settings.payTransfer || settings.payOnDelivery || (settings.payOnline && Boolean(env.paystackKey));
   const todo: [string, string, string][] = !edit ? [] : [
-    ...(products.length ? [] : [["Add your first product", "Customers can only buy what they can see.", `${base}/products`] as [string, string, string]]),
+    ...(products.length ? [] : [[store.category === "services" ? "Add your first service" : "Add your first product", "Customers can only buy what they can see.", `${base}/products`] as [string, string, string]]),
+    ...(diary.days && !diary.at ? [["Check when you can be booked", "People can book your working hours. Check your hours, how many you serve at once and whether you do home visits.", `${base}/settings#bookings`] as [string, string, string]] : []),
     // A new shop starts with collecting and paying in person, so that it can take orders at once.
     ...(areas.length || settings.pickupNote || settings.customerRider || (products.length && products.every((p) => p.serviceAt)) ? [] : [["Say how orders reach people", settings.pickup ? "For now customers collect from you. Say where, or add the areas you deliver to and your prices." : "Add the areas you deliver to, or let people collect.", `${base}/settings#delivery`] as [string, string, string]]),
     ...(settings.payTransfer || settings.payOnline ? [] : [["Choose how you get paid", pays ? "For now customers pay you in person. Add your bank account so they can pay before you send anything." : "Checkout opens once you do. Until then, orders reach you as messages.", `${base}/settings#payment`] as [string, string, string]]),
