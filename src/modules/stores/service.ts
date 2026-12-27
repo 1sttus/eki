@@ -4,6 +4,7 @@ import { cache } from "react";
 import { asPerson, asStore, type Tx } from "@/db/client";
 import { auditLog, categories, countries, kinds, products, productVariants, storeDomains, storeMembers, storeProfiles, stores } from "@/db/schema";
 import { OTHER, ownName, SERVICES } from "./kinds";
+import { sameTrade, tradesFor, type Known, type ShopStyle } from "./trades";
 import { requirePerson } from "@/modules/accounts/session";
 import { withVariants } from "@/modules/storefront/service";
 import { can, type Permission } from "./permissions";
@@ -68,9 +69,9 @@ export const record = (tx: Tx, storeId: string, actorId: string, action: string,
 export class StoreProblem extends Error {}
 
 /** What the owner calls a trade that is not on the list. */
-export function readTrade(text: string) {
+export function readTrade(text: string, service = false) {
   const read = ownName.safeParse(text);
-  if (!read.success) throw new StoreProblem(`Say what you sell. ${read.error.issues[0]!.message}`);
+  if (!read.success) throw new StoreProblem(`Say what you ${service ? "do" : "sell"}. ${read.error.issues[0]!.message}`);
   return read.data;
 }
 
@@ -80,15 +81,21 @@ export async function usualHours(tx: Tx, storeId: string) {
   return Boolean(changed.rowCount);
 }
 
-/** What a service shop mostly does. Empty when it is not on the list, and for a shop that sells goods. */
-export async function readMainKind(tx: Tx, category: string, kind: string | null | undefined) {
-  if (category !== SERVICES || !kind) return null;
-  const [found] = await tx.select({ key: kinds.key }).from(kinds).where(and(eq(kinds.key, kind), eq(kinds.department, SERVICES)));
-  if (!found) throw new StoreProblem("Choose what you do from the list.");
-  return found.key;
+export interface Filed { category: string; mainKind: string | null; ownTrade: string; mainStyle: ShopStyle | null }
+export async function readKnown(tx: Tx): Promise<Known> {
+  return { categories: (await listCategories(tx)).map((c) => ({ key: c.key, name: c.name })), kinds: await tx.select({ key: kinds.key, name: kinds.name, department: kinds.department, words: sql<string[]>`words` }).from(kinds).orderBy(kinds.sort) };
+}
+/** Files a shop under what its owner typed: a place on èki's list when it is there, and a category of its own when it is not. */
+export async function fileShop(tx: Tx, said: { sells: string; trade: string; style: string }): Promise<Filed> {
+  if (said.sells !== "goods" && said.sells !== "service") throw new StoreProblem("Choose whether you sell goods or offer a service.");
+  const service = said.sells === "service";
+  const mainStyle = service ? (["visit", "project", "shoot", "day"] as const).find((s) => s === said.style) : null;
+  if (mainStyle === undefined) throw new StoreProblem("Choose how customers get your service.");
+  const same = sameTrade(tradesFor(await readKnown(tx), said.sells), said.trade);
+  return { category: same?.category ?? (service ? SERVICES : OTHER), mainKind: same?.kind ?? null, ownTrade: same?.category ? "" : same ? same.name : readTrade(said.trade, service), mainStyle };
 }
 
-export async function createStore(personId: string, input: { category: string; country: string; name: string; ownTrade?: string; mainKind?: string | null }) {
+export async function createStore(personId: string, input: { category: string; country: string; name: string; ownTrade?: string; mainKind?: string | null; mainStyle?: ShopStyle | null }) {
   const id = crypto.randomUUID();
   const owned = await asPerson(personId, (tx) => tx.select({ n: count() }).from(storeMembers).innerJoin(stores, eq(stores.id, storeMembers.storeId)).where(and(eq(storeMembers.role, "owner"), eq(stores.demo, false))));
   if ((owned[0]?.n ?? 0) >= MAX_STORES_PER_PERSON) throw new StoreProblem(`One account can own up to ${MAX_STORES_PER_PERSON} shops.`);
@@ -96,11 +103,10 @@ export async function createStore(personId: string, input: { category: string; c
     const category = (await listCategories(tx)).find((c) => c.key === input.category);
     const country = (await listCountries(tx)).find((c) => c.code === input.country);
     if (!category || !country) throw new StoreProblem("Choose what you sell and where your shop is.");
-    const mainKind = await readMainKind(tx, category.key, input.mainKind);
-    const ownTrade = category.key === OTHER ? readTrade(input.ownTrade ?? "") : "";
+    const ownTrade = category.key === OTHER || input.ownTrade ? readTrade(input.ownTrade ?? "") : "";
     // Plain SQL because the role may only write these columns.
-    await tx.execute(sql`insert into stores (id, name, category, own_trade, main_kind, country, currency, template, created_by)
-      values (${id}, ${input.name.trim().slice(0, 60)}, ${category.key}, ${ownTrade}, ${mainKind}, ${country.code}, ${country.currency}, ${category.suggestedTemplate}, ${personId})`);
+    await tx.execute(sql`insert into stores (id, name, category, own_trade, main_kind, main_style, country, currency, template, created_by)
+      values (${id}, ${input.name.trim().slice(0, 60)}, ${category.key}, ${ownTrade}, ${input.mainKind ?? null}, ${input.mainStyle ?? null}, ${country.code}, ${country.currency}, ${category.suggestedTemplate}, ${personId})`);
     await tx.execute(sql`insert into store_profiles (store_id) values (${id})`);
     await tx.execute(sql`insert into store_settings (store_id) values (${id})`);
     await tx.insert(storeMembers).values({ storeId: id, userId: personId, role: "owner" });

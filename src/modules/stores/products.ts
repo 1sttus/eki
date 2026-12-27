@@ -86,7 +86,7 @@ export function readProductForm(raw: Record<string, string>, decimals: number): 
   const named = v.kind === "own" ? ownName.safeParse(v.ownKind) : null;
   if (named && !named.success) return { fields: { ownKind: named.error.issues[0]!.message } };
   const style = service && v.style ? v.style : null;
-  if (style && style !== "project" && v.serviceAt === "online") return { fields: { serviceAt: "Someone has to be there for a set time. Choose where, or choose another way to order it." } };
+  if (style === "shoot" && v.serviceAt === "online") return { fields: { serviceAt: "Someone has to be there for a session. Choose where, or choose another way to order it." } };
   const packs = isJob(style) ? readPackages(v.packages, style!, decimals) : null;
   if (packs && "problem" in packs) return { fields: { packages: packs.problem } };
   const minutes = style === "visit" ? between(v.minutes, 5, 720) : packs?.minutes ?? null;

@@ -60,6 +60,13 @@ describe("free times", () => {
 });
 
 describe("clocks", () => {
+  test("a time after midnight is listed under the date it really is", () => {
+    const late = rules({ hours: Array(7).fill(["18:00", "02:00"]) as Rules["hours"] });
+    const days = freeTimes(late, [], { minutes: 30, travelMinutes: 0 }, new Date());
+    for (const d of days) for (const t of d.times) expect(new Intl.DateTimeFormat("en-CA", { timeZone: late.timezone }).format(new Date(t.at))).toBe(d.day);
+    expect(days[2]!.times.map((t) => t.time).slice(0, 4)).toEqual(["00:00", "00:30", "01:00", "01:30"]);
+    expect(days[2]!.times[4]!.time).toBe("18:00");
+  });
   test("a shop open past midnight closes the next day", () => {
     const [open, shut] = openingOn("2025-06-02", { timezone: "Africa/Lagos", daysOff: [], hours: week.map(() => ["18:00", "02:00"] as [string, string]) })!;
     expect((+shut - +open) / 3_600_000).toBe(8);

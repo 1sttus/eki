@@ -42,7 +42,7 @@ const place = (storeId: string, buyerId: string, product: string, o: Partial<Pla
   placeOrder({ storeId, buyerId, attempt: crypto.randomUUID(), wanted: [{ product, variant, quantity: 1 }], method: "delivery", pickup: false, area: null, address: "", doneAt: "shop", name: "Ada", phone: "08035551234", email: "", note: "", code: "", expectedMinor: 500_000, visitor: null, ...o });
 const read = async (store: string, key: string) => (await asStore(store, (tx) => tx.select().from(orders).where(eq(orders.key, key))))[0]!;
 const seller = (storeId: string) => ({ storeId, personId: owner, role: "owner" as const });
-const times = async (lines: object[], where: "shop" | "customer" = "shop") => (await getTimes(barber, lines, where)) as Times;
+const times = async (lines: object[], where: "shop" | "customer" | "online" = "shop") => (await getTimes(barber, lines, where)) as Times;
 const slot = async (index: number, where: "shop" | "customer" = "shop") => (await times([{ product: haircut, variant: null, quantity: 1 }], where)).days[2]!.times[index]!.at;
 let haircut = "", logo = "", shoot = "", basic = "", gold = "", session = "";
 const answers = ["Mama's Kitchen", "Green"];
@@ -66,7 +66,7 @@ describe("setting up a service", () => {
     expect(await variants(studio, logo)).toMatchObject([{ choices: ["Basic"], days: 3, revisions: 1, includes: ["One idea", "PNG file"] }, { choices: ["Premium"], priceMinor: 2_000_000, revisions: null }]);
   });
   test.each([
-    ["how long a visit takes", { serviceAt: "shop", style: "visit", minutes: "" }, "minutes"], ["a place for a visit", { serviceAt: "online", style: "visit", minutes: "30" }, "serviceAt"],
+    ["how long a visit takes", { serviceAt: "shop", style: "visit", minutes: "" }, "minutes"],
     ["at least one package", { serviceAt: "online", style: "project" }, "packages"], ["when a package is ready", { serviceAt: "online", style: "project", packages: JSON.stringify([{ name: "A", price: "1", days: "", revisions: "1", includes: "" }]) }, "packages"],
     ["different names for packages", { serviceAt: "online", style: "project", packages: JSON.stringify([1, 2].map(() => ({ name: "A", price: "1", days: "1", revisions: "1", includes: "" }))) }, "packages"],
     ["how many pictures", { serviceAt: "shop", style: "shoot", packages: JSON.stringify([{ name: "A", price: "1", days: "1", revisions: "1", minutes: "60", photos: "", includes: "" }]) }, "packages"],
@@ -76,7 +76,6 @@ describe("setting up a service", () => {
     expect(await asStore(id, (tx) => usualHours(tx, id))).toBe(true);
     expect(await asStore(id, (tx) => usualHours(tx, id))).toBe(false);
   });
-  test("what a shop mostly does has to be a service", () => expect(createStore(owner, { category: "services", country: "NG", name: "X", mainKind: "shoes" })).rejects.toThrow(/from the list/));
 });
 
 describe("an appointment", () => {
@@ -123,6 +122,23 @@ describe("an appointment", () => {
     expect(await cancelByCustomer(barber, key)).toBe(true);
     await expect(moveByCustomer(barber, key, from)).rejects.toThrow(/no longer/);
   });
+  test("on a call takes a slot, no travel and no place in the line, and the link goes between the two of them", async () => {
+    const lesson = await add(barber, { name: "Clipper lesson", serviceAt: "online", style: "visit", minutes: "45" });
+    const free = await times([{ product: lesson, variant: null, quantity: 1 }], "online");
+    expect(free.line).toBeNull();
+    const at = free.days[4]!.times[0]!.at;
+    const { key } = await place(barber, ada, lesson, { doneAt: "online", startsAt: at, expectedMinor: 500_000 });
+    const booked = await read(barber, key);
+    expect(booked).toMatchObject({ status: "accepted", style: "visit", doneAt: "online", travelMinutes: 0, address: "" });
+    await expect(place(barber, bola, lesson, { doneAt: "online", startsAt: at, expectedMinor: 500_000 })).rejects.toThrow(/just been taken/);
+    await expect(place(barber, bola, lesson, { doneAt: "online", joinLine: true, expectedMinor: 500_000 })).rejects.toThrow(/Choose a time/);
+    await sendWords({ by: "shop", storeId: barber, orderId: booked.id, personId: owner }, { body: "See you then", link: "https://meet.example.com/abc", files: [] });
+    expect((await orderForCustomer(barber, key))!.work).toMatchObject([{ sender: "shop", link: "https://meet.example.com/abc" }]);
+    // A visit in person has the shop's phone and address instead.
+    const visit = await place(barber, ada, haircut, { startsAt: free.days[5]!.times[0]!.at });
+    await expect(sendWords({ by: "customer", storeId: barber, key: visit.key }, { body: "Hello", link: "", files: [] })).rejects.toThrow(/could not be found/);
+  });
+  test("a photo session cannot be a call", () => expect(form({ serviceAt: "online", style: "shoot", packages: "[]" })).toMatchObject({ fields: { serviceAt: expect.any(String) } }));
   test("cannot share an order with goods", async () => {
     const cream = await asStore(barber, (tx) => writeProduct(tx, { storeId: barber, personId: owner, currency: "NGN" }, null, { name: "Cream", description: "", priceMinor: 100_000, wasPriceMinor: null, section: "", featured: false, hidden: false, tags: [], options: [], variants: [], stock: null }));
     await expect(place(barber, ada, haircut, { startsAt: await slot(12), wanted: [haircut, cream].map((product) => ({ product, variant: null, quantity: 1 })), expectedMinor: 600_000 })).rejects.toThrow(/two orders/);

@@ -11,7 +11,7 @@ import { tell } from "./messages";
 import { about, freeTimes, lineNow } from "./diary";
 import { asPublic } from "@/db/client";
 import { publicLine, readDiary } from "./schedule";
-import { isJob, isTimed, styleOf } from "./ways";
+import { isJob, isTimed, styleOf, type DoneAt } from "./ways";
 
 const wanted = z.array(z.object({ product: z.uuid(), variant: z.uuid().nullable(), quantity: z.int().min(1).max(99) })).max(100);
 type Totals = Pick<Quote, "subtotalMinor" | "discountMinor" | "discountCode" | "deliveryMinor" | "totalMinor">;
@@ -40,8 +40,8 @@ export async function getLine(storeId: string, minutes: number): Promise<{ open:
 }
 
 /** The free times for what is in a cart, and how long today's line is. Only what a visitor may know. */
-export async function getTimes(storeId: string, lines: unknown, place: "shop" | "customer"): Promise<Times | { error: string }> {
-  const asked = z.object({ storeId: z.uuid(), lines: wanted, place: z.enum(["shop", "customer"]) }).safeParse({ storeId, lines, place });
+export async function getTimes(storeId: string, lines: unknown, place: DoneAt): Promise<Times | { error: string }> {
+  const asked = z.object({ storeId: z.uuid(), lines: wanted, place: z.enum(["shop", "customer", "online"]) }).safeParse({ storeId, lines, place });
   if (!asked.success) return { error: "Something in your cart could not be read. Empty it and start again." };
   try {
     const quote = await quoteOrder(storeId, asked.data.lines, null, "");

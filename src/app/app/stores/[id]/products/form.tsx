@@ -9,12 +9,13 @@ import type { FormState } from "@/modules/stores/form-state";
 import type { KindGroup } from "@/modules/stores/kinds";
 import { isJob, type Style } from "@/modules/orders/ways";
 import { styleFor } from "@/modules/stores/styles";
+import type { ShopStyle } from "@/modules/stores/trades";
 import { Choices, type Row } from "./choices";
 import { HowOrdered, Packages, Questions, type Pack } from "./packages";
 
 interface Initial { id: string; name: string; description: string; price: string; stock: string; was: string; section: string; kind: string; ownKind: string; what: string; serviceAt: string; featured: string; hidden: string; tags: string; options: string[]; rows: Row[]; style: Style | ""; minutes: string; questions: string; packs: Pack[] }
 
-export function ProductForm({ storeId, currency, sections, aisles, named, trade, main, initial }: { /** What a service shop mostly does. */ main?: string | null; /** Kinds other sellers have named. */ named: string[]; trade: string; storeId: string; currency: string; sections: string[]; aisles: KindGroup[]; initial?: Initial }) {
+export function ProductForm({ storeId, currency, sections, aisles, named, trade, main, mainStyle, initial }: { /** What the shop mostly offers. */ main?: string | null; /** How a service shop mostly works. */ mainStyle?: ShopStyle | null; /** Kinds other sellers have named. */ named: string[]; trade: string; storeId: string; currency: string; sections: string[]; aisles: KindGroup[]; initial?: Initial }) {
   const [state, action] = useActionState<FormState, FormData>(async (previous, form) => {
     const photo = form.get("photo");
     if (photo instanceof File && photo.size) {
@@ -27,7 +28,7 @@ export function ProductForm({ storeId, currency, sections, aisles, named, trade,
     }
     return saveProduct(storeId, initial?.id ?? null, previous, form);
   }, {});
-  const v: Partial<Record<string, string>> = state.values ?? (initial ? { name: initial.name, description: initial.description, price: initial.price, stock: initial.stock, was: initial.was, section: initial.section, kind: initial.kind, ownKind: initial.ownKind, what: initial.what, serviceAt: initial.serviceAt, featured: initial.featured, hidden: initial.hidden, tags: initial.tags, style: initial.style, minutes: initial.minutes, questions: initial.questions } : main ? { kind: main } : {});
+  const v: Partial<Record<string, string>> = state.values ?? (initial ? { name: initial.name, description: initial.description, price: initial.price, stock: initial.stock, was: initial.was, section: initial.section, kind: initial.kind, ownKind: initial.ownKind, what: initial.what, serviceAt: initial.serviceAt, featured: initial.featured, hidden: initial.hidden, tags: initial.tags, style: initial.style, minutes: initial.minutes, questions: initial.questions } : main && trade === "services" ? { kind: main } : {});
   const e = state.fields ?? {};
   const [service, setService] = useState((v.what ?? (trade === "services" ? "service" : "goods")) === "service");
   const [kind, setKind] = useState(v.kind ?? "");
@@ -45,8 +46,8 @@ export function ProductForm({ storeId, currency, sections, aisles, named, trade,
   }
   const offered = aisles.filter((a) => a.service === service);
   const known = kind === "own" || offered.some((a) => a.kinds.some((k) => k.key === kind)) ? kind : "";
-  const style = service ? (picked ?? styleFor(known)) : "", job = isJob(style as Style);
-  const places = [["either", "At my place or the customer's"], ["shop", "At my place"], ["customer", "I go to the customer"], ["online", "Online, nobody has to meet"]].filter(([k]) => k !== "online" || style === "project" || style === "") as [string, string][];
+  const style = service ? (picked ?? (mainStyle && known === (main ?? "") ? (mainStyle === "day" ? "" : mainStyle) : styleFor(known))) : "", job = isJob(style as Style);
+  const places = [["either", "At my place or the customer's"], ["shop", "At my place"], ["customer", "I go to the customer"], ["online", style === "visit" ? "Online, on a call or video" : "Online, nobody has to meet"]].filter(([k]) => k !== "online" || style !== "shoot") as [string, string][];
   return (
     <form action={action} className="space-y-5">
       {state.error && <Notice tone="bad">{state.error}</Notice>}
@@ -78,7 +79,7 @@ export function ProductForm({ storeId, currency, sections, aisles, named, trade,
         </Field>
         {known === "own" && <Field label="What do you call it?" name="ownKind" list="named" defaultValue={v.ownKind ?? ""} error={e.ownKind} maxLength={30} autoComplete="off" required hint={`Your own category, like: ${service ? "Pet grooming" : "Pet supplies"}. It shows on the èki market once your shop is on it.`} />}
         {service && (
-          <Field label="Where is it done?" name="serviceAt" error={e.serviceAt} hint={style === "visit" || style === "shoot" ? "Your working hours and home visits are set in Settings, under Bookings." : style === "project" ? undefined : "Customers pick a day when they book, and you agree it."}>
+          <Field label="Where is it done?" name="serviceAt" error={e.serviceAt} hint={style === "visit" || style === "shoot" ? "Your working hours and home visits are set in Settings, under Bookings. For a call, you send the link once it is booked." : style === "project" ? undefined : "Customers pick a day when they book, and you agree it."}>
             <select id="serviceAt" name="serviceAt" defaultValue={v.serviceAt && places.some(([k]) => k === v.serviceAt) ? v.serviceAt : style === "project" ? "online" : "either"} key={`${answer.turn}${style}`} className="input">{places.map(([k, text]) => <option key={k} value={k}>{text}</option>)}</select>
           </Field>
         )}

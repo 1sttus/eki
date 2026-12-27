@@ -7,7 +7,7 @@ import { changesLeft, isLocked } from "@/modules/orders/jobs";
 import { Thread } from "@/modules/orders/thread";
 import { expireOrder, mayAskRefund, mayCancel, mayMove, moneyIn, orderForCustomer, shopOfOrder } from "@/modules/orders/checkout";
 import { tell } from "@/modules/orders/messages";
-import { aheadText, bookedText, changesText, daysText, isJob } from "@/modules/orders/ways";
+import { aheadText, bookedText, changesText, daysText, isJob, isTalk } from "@/modules/orders/ways";
 import { ANSWER_DAYS, isOpen, methodFor, paymentName, statusName } from "@/modules/orders/workflow";
 import { confirmPayment } from "@/modules/payments/service";
 import { readStyle } from "@/modules/storefront/catalogue";
@@ -43,7 +43,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (back || late) found = (await load(key))!;
 
   const { order: o, shop, lines, events, payment, refunds, requests, work, diary } = found;
-  const job = isJob(o.style), shoot = o.style === "shoot";
+  const job = isJob(o.style), talk = isTalk(o), shoot = o.style === "shoot";
   const now = new Date();
   const turn = diary && planLine(diary.entries, diary.rules.chairs, now);
   const me = turn?.find((p) => p.entry.mine);
@@ -136,10 +136,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <p className="mt-3 text-[15px] text-(--muted)">They open here as soon as {shop.store.name} confirms your payment.</p>
           </section>
         )}
-        {job && o.status !== "waiting" && (work.length > 0 || !stopped) && (
+        {talk && o.status !== "waiting" && (work.length > 0 || !stopped) && (
           <section className="mt-10" id="work">
-            <h2 className="text-2xl">Your work</h2>
+            <h2 className="text-2xl">{job ? "Your work" : "Messages and the link"}</h2>
             {picking && work.some((m) => m.files.length > 0) && <p className="mt-2 font-medium">Tap the heart on the pictures you want finished. {o.photos ? `${chosen} of ${o.photos} chosen.` : `${chosen} chosen.`}</p>}
+            {!job && !stopped && !work.some((m) => m.sender === "shop" && m.link) && <p className="mt-2">{shop.store.name} sends the link for your call here.</p>}
             <div className="mt-5"><Thread messages={work} me="customer" names={{ customer: "You", shop: shop.store.name }} when={when} file={(id, small) => `${base}/order/${key}/file/${id}${small ? "?small" : ""}`} locked={locked} bubble="rounded-(--card-r) bg-(--tile)" own="rounded-(--card-r) bg-(--shop-tint)" muted="text-(--muted)"
               tools={(f, m) => m.sender === "shop" && (picking ? <PickPicture orderKey={key} file={f.id} picked={f.picked} name={f.name} /> : f.picked && <span className="absolute right-1.5 top-1.5 bg-(--shop-strong) px-2 py-1 text-[13px] font-semibold text-white">Chosen</span>)} /></div>
             {o.status === "sent" && <Decide orderKey={key} left={left === Infinity ? null : left} locked={locked} />}
@@ -179,7 +180,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="mt-10 flex flex-wrap gap-3">
           {o.payment === "paid" && <a href={`${base}/order/${key}/receipt`} className="shop-btn">Get your receipt</a>}
           {chat && <a href={chat} rel="noreferrer" className="shop-btn-quiet">Message the shop</a>}
-          {mayMove(o) && o.startsAt && +o.startsAt > +now && o.source === "online" && lines.every((l) => l.productId) && <MoveForm orderKey={key} storeId={storeId} asked={JSON.stringify(lines.map((l) => ({ product: l.productId, variant: l.variantId, quantity: l.quantity })))} place={o.doneAt === "customer" ? "customer" : "shop"} />}
+          {mayMove(o) && o.startsAt && +o.startsAt > +now && o.source === "online" && lines.every((l) => l.productId) && <MoveForm orderKey={key} storeId={storeId} asked={JSON.stringify(lines.map((l) => ({ product: l.productId, variant: l.variantId, quantity: l.quantity })))} place={o.doneAt ?? "shop"} />}
           {mayCancel(o) && !back && (o.source === "online" || o.lineAt) && <CancelButton orderKey={key} what={o.lineAt ? "place in the line" : o.doneAt && !job ? "booking" : "order"} />}
         </div>
         {mayAskRefund(o, requests) && <RefundForm orderKey={key} shop={shop.store.name} />}

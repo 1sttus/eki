@@ -13,7 +13,7 @@ import * as manage from "@/modules/orders/manage";
 import { tell } from "@/modules/orders/messages";
 import { openNow } from "@/modules/orders/diary";
 import { readDiary } from "@/modules/orders/schedule";
-import { dayIn } from "@/modules/orders/ways";
+import { dayIn, type DoneAt } from "@/modules/orders/ways";
 import { attempt, fieldErrors, values, type FormState } from "./form-state";
 import type { Permission } from "./permissions";
 import * as service from "./service";
@@ -56,7 +56,7 @@ export async function notHere(storeId: string, orderId: string) {
 }
 
 /** The shop's own free times, which it can see even while it is closed to visitors. */
-export async function shopTimes(storeId: string, lines: unknown, place: "shop" | "customer") {
+export async function shopTimes(storeId: string, lines: unknown, place: DoneAt) {
   await enter(storeId, "orders.edit");
   return getTimes(storeId, lines, place);
 }

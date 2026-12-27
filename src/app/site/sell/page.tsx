@@ -43,7 +43,7 @@ export default async function Landing() {
           <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">From your name to an open shop</h2>
           <ol className="mt-10 grid gap-x-10 gap-y-10 md:mt-14 md:grid-cols-3">
             {[
-              ["Say what you do", "Sell goods or offer a service. Pick a category, add your phone number and claim an address customers can remember."],
+              ["Say what you do", "Sell goods or offer a service. Use your own words, add your phone number and claim an address customers can remember."],
               ["Make it look like yours", "Choose a design. Upload your logo and èki picks out your colour from it."],
               ["Add what you offer and open", "A photo, a name and a price is enough. Skip it and come back if you are busy."],
             ].map(([title, text], i) => (
@@ -65,6 +65,7 @@ export default async function Landing() {
             <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">Offer a service? Open a shop for it</h2>
             <dl className="mt-10 divide-y divide-line border-y border-line md:mt-14">
               {[
+                ["Tutors, advisers and other calls", "Customers book a time and meet you on a call, from any country. You send the link on their order page."],
                 ["Barbers, make-up, hair and nails", "Customers book a free time or join today's line from their phone. Everyone sees how many are ahead, how long the wait is and when to leave home. You can offer home visits and set what you charge to travel."],
                 ["Designers and video editors", "Offer up to three packages, each with a price, a delivery date and a number of changes. Take the details, deliver the files and handle changes in one place. The full files open once you confirm you have been paid."],
                 ["Photographers", "Customers pick a time for the session, choose their favourites from the pictures you send, then get the finished ones on their order page."],

@@ -40,7 +40,7 @@ const goods = sql`select p.id, p.name, p.section, p.description, p.tags, p.curre
   from products p join stores s on s.id = p.store_id join market_listings m on m.store_id = s.id join store_domains d on d.store_id = s.id and d.is_primary
     left join kinds k on k.key = p.shown_kind
     -- With no kind on the list, what the seller called it: on the product, or for the whole shop.
-    cross join lateral (select case when k.key is null then coalesce(nullif(p.own_kind, ''), nullif(s.own_trade, '')) end as name) o
+    cross join lateral (select case when k.key is null then coalesce(nullif(p.own_kind, ''), case when s.category = 'other' or p.service_at is not null then nullif(s.own_trade, '') end) end as name) o
     join categories c on c.key = case when k.key is not null then k.department when p.service_at is not null then 'services' when o.name is not null or s.category = 'services' then 'other' else s.category end join countries n on n.code = s.country
     left join lateral (select min(coalesce(x.price_minor, p.price_minor)) as low, max(coalesce(x.price_minor, p.price_minor)) as high
       from product_variants x where x.store_id = p.store_id and x.product_id = p.id) v on true`;

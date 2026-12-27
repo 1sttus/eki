@@ -198,6 +198,9 @@ Brought forward before subscriptions.
 ## Service shops: bookings, the line, packages and photo sessions
 
 **Works and tested**
+- What a shop is for is typed in the owner's own words. èki suggests what it knows, and files the shop there when the words match. Anything else becomes its own category on the market. A service shop also says how customers get it: by appointment, remotely as a job, a session then a delivery, or on an agreed day
+- An appointment can be a call. It takes a free time like any other, the shop sends the link on the order page, and the customer also sees the time on their own clock
+- Times after midnight are listed under the date they really are
 - A shop starts with "I sell goods" or "I offer a service", then what it does most. That sets how its services are ordered. The seller can choose another way for each service
 - By time or by joining the line (barbers, make-up, hair, nails, lessons): free times from the shop's hours, how many people work there, days off and travel. The database refuses a second booking for the same chair and time, even when both are sent at the same moment
 - The line: the shop's pages, checkout and the customer's page show how many are ahead and about how long. The customer's page says when to leave and lets them say they have arrived. Visitors see only times, never names

@@ -7,10 +7,32 @@ insert into kinds (department, key, name, words, sort)
   select 'services', 'video-editing', 'Video and animation', string_to_array('video, video editing, video editor, videography, animation, motion graphics, reel, reels, subtitles, vlog', ', '), sort from kinds where key = 'photography';
 alter table kinds force row level security;
 
--- What a service shop mostly does, so that it is asked the right questions.
-alter table stores add column main_kind text references kinds (key);
-grant select (main_kind) on stores to eki_public, eki_checkout;
-grant insert (main_kind), update (main_kind) on stores to eki_tenant;
+-- What a shop mostly offers, and how a service shop mostly works, so that it is asked the right questions. A trade that is
+-- not on the list keeps the owner's own name for it, for services as well as goods.
+alter table stores add column main_kind text references kinds (key),
+  add column main_style text check (main_style in ('visit', 'project', 'shoot', 'day')),
+  add check (own_trade = '' or main_kind is null);
+grant select (main_kind, main_style) on stores to eki_public, eki_checkout;
+grant insert (main_kind, main_style), update (main_kind, main_style) on stores to eki_tenant;
+
+create or replace function set_kind() returns trigger language plpgsql set search_path = public as $$
+declare trade text; own text;
+begin
+  if tg_op = 'UPDATE' and current_setting('eki.refile', true) is distinct from 'yes'
+    and (new.name, new.section, new.tags, new.kind, new.own_kind, new.service_at) is not distinct from (old.name, old.section, old.tags, old.kind, old.own_kind, old.service_at) then
+    new.shown_kind := old.shown_kind;
+    return new;
+  end if;
+  if new.kind is not null and (select department = 'services' from kinds where key = new.kind) <> (new.service_at is not null) then
+    raise exception 'A service is filed with services, and goods with goods';
+  end if;
+  select category, own_trade into trade, own from stores where id = new.store_id;
+  -- A seller who named what they do is not second-guessed.
+  new.shown_kind := case when new.kind is not null then new.kind when new.own_kind <> '' or (own <> '' and (trade = 'other' or new.service_at is not null)) then null
+    else guess_kind(new.name, new.section, new.tags, trade, new.service_at is not null) end;
+  return new;
+end $$;
+revoke execute on function set_kind() from public;
 
 alter table products
   -- How a service is ordered. visit: at a set time, or by joining today's line. project: a job with packages and a
@@ -21,7 +43,8 @@ alter table products
   add column questions text[] not null default '{}' check (cardinality(questions) <= 6),
   add check (style is null or service_at is not null),
   add check ((coalesce(style, '') in ('visit', 'shoot')) = (minutes is not null)),
-  add check (coalesce(style, '') not in ('visit', 'shoot') or service_at <> 'online');
+  -- An appointment can be a call. A photo session needs both people there.
+  add check (coalesce(style, '') <> 'shoot' or service_at <> 'online');
 alter table product_variants
   add column minutes smallint check (minutes between 5 and 720),
   add column days smallint check (days between 1 and 180),

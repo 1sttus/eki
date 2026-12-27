@@ -33,7 +33,7 @@ In Hostinger, `@` is an `A` record to `216.198.79.1`, and `*` is a `CNAME` to `a
 3. In Vercel, choose Verify, then open the address and check for the padlock.
 4. Add the name to `SHOP_SUBDOMAINS`, with commas between names, and redeploy. If a shop changes its address, do this again for the new one and keep the old one for its 90 days.
 
-The six shops open in December 2026 were done this way. For every shop, present and future, get one wildcard certificate, in this order:
+The eight shops of December 2026 were done this way. For every shop, present and future, get one wildcard certificate, in this order:
 
 1. In Vercel's Domains page, add `eki.space` and choose Verify and claim. It was first registered there by another Vercel account.
 2. Open it, choose DNS Records, then Set up Vercel DNS. Do not change the nameservers in Hostinger.

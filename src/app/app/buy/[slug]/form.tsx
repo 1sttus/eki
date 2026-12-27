@@ -120,7 +120,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
   };
   // A message goes as soon as its box is changed.
   const e = Object.fromEntries(Object.entries(state.fields ?? {}).filter(([name]) => !fixed.includes(name)));
-  const label = busy ? "One moment" : method === "paystack" && quote?.totalMinor !== 0 ? `Pay ${quote ? show(quote.totalMinor) : ""}` : job ? (style === "shoot" ? "Book the session" : "Send order") : chosen && "line" in chosen ? "Join the line" : timed && place === "shop" && options.instant ? "Book this time" : ways.booking ? "Send booking" : "Place order";
+  const label = busy ? "One moment" : method === "paystack" && quote?.totalMinor !== 0 ? `Pay ${quote ? show(quote.totalMinor) : ""}` : job ? (style === "shoot" ? "Book the session" : "Send order") : chosen && "line" in chosen ? "Join the line" : timed && (place === "shop" || place === "online") && options.instant ? "Book this time" : ways.booking ? "Send booking" : "Place order";
   const heading = "mb-4 text-2xl";
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-4 md:px-6">
@@ -133,7 +133,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
             <div role="radiogroup" aria-label={ways.booking ? "Where should it be done?" : "How do you want to get it?"} className="space-y-2.5">
               {ways.shop && <Pick name="place" value="shop" checked={place === "shop"} onChange={() => setPlace("shop")} title={`At ${shopName}`}>{shopPlace || "The shop tells you where."}</Pick>}
               {ways.customer && <Pick name="place" value="customer" checked={place === "customer"} onChange={() => setPlace("customer")} title="Come to me" aside={fee === null ? undefined : fee ? show(fee) : "Free"}>{[options.visitPlaces && `They come to ${options.visitPlaces}.`, fee === null && "If travel costs extra, the shop agrees it with you first."].filter(Boolean).join(" ")}</Pick>}
-              {ways.online && <Pick name="place" value="online" checked={place === "online"} onChange={() => setPlace("online")} title="Online">{shopName} talks to you by phone or message, and sends you the work.</Pick>}
+              {ways.online && <Pick name="place" value="online" checked={place === "online"} onChange={() => setPlace("online")} title="Online">{timed ? `${shopName} meets you on a call. The link comes on your order page.` : `${shopName} talks to you by phone or message, and sends you the work.`}</Pick>}
               {ways.pickup && <Pick name="place" value="pickup" checked={place === "pickup"} onChange={() => setPlace("pickup")} title="Collect it yourself" aside="Free">{options.pickupNote}</Pick>}
               {ways.rider && <Pick name="place" value="rider" checked={place === "rider"} onChange={() => setPlace("rider")} title="Send my own rider" aside="You pay the rider">You book the rider. {shopName} tells you when to send them.</Pick>}
               {ways.areas && options.areas.map((a) => <Pick key={a.id} name="place" value={a.id} checked={place === a.id} onChange={() => setPlace(a.id)} title={`Deliver to ${a.name}`} aside={a.feeMinor ? show(a.feeMinor) : "Free"}>{["The shop books the rider.", a.note].filter(Boolean).join(" ")}</Pick>)}
@@ -144,7 +144,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
           {timed && !problem && hasWay(ways) && (
             <section>
               <h2 className={heading}>{style === "visit" && place === "shop" ? "Now, or at a set time?" : "When?"}</h2>
-              {place ? <TimePicker storeId={storeId} asked={asked} place={home ? "customer" : "shop"} chosen={chosen} onChoose={(c) => { setChosen(c); setFixed((f) => [...f, "startsAt"]); }} turn={state} /> : <p className="text-(--muted)">Choose where first, and the free times show here.</p>}
+              {place ? <TimePicker storeId={storeId} asked={asked} place={place === "customer" || place === "online" ? place : "shop"} chosen={chosen} onChoose={(c) => { setChosen(c); setFixed((f) => [...f, "startsAt"]); }} turn={state} /> : <p className="text-(--muted)">Choose where first, and the free times show here.</p>}
               {e.startsAt && <p role="alert" tabIndex={-1} aria-invalid="true" className="mt-3 font-semibold">{e.startsAt}</p>}
               {chosen && place === "shop" && style === "visit" && (
                 <div className="mt-5 max-w-sm"><label htmlFor="coming" className="mb-1.5 block font-medium">How long does it take you to get there?</label>

@@ -10,7 +10,7 @@ import type { Method } from "./workflow";
 import { lineEnds, lineNow } from "./diary";
 import { isLocked, readWork } from "./jobs";
 import { readDiary, readSlot } from "./schedule";
-import { dayIn, FURTHEST_DAY, isJob, isTimed, styleOf, waysFor, type DoneAt, type ServiceAt, type Style } from "./ways";
+import { dayIn, FURTHEST_DAY, isJob, isTalk, isTimed, styleOf, waysFor, type DoneAt, type ServiceAt, type Style } from "./ways";
 
 export class CheckoutProblem extends Error {}
 /** A discount code that cannot be used. These are counted, so nobody can find codes by trying them all. */
@@ -178,7 +178,7 @@ async function readTime(tx: Tx, storeId: string, input: Placing, style: Style, m
   return { startsAt: slot.at, lineAt: null, minutes, travelMinutes, bookedFor: slot.day, bookedTime: slot.time, until: slot.at };
 }
 /** Booked straight away, without waiting for the shop to agree. */
-export const bookedAtOnce = (o: { style: Style | null; doneAt: DoneAt | null | undefined; line: boolean }, instant: boolean) => isTimed(o.style) && o.doneAt === "shop" && (o.line || instant);
+export const bookedAtOnce = (o: { style: Style | null; doneAt: DoneAt | null | undefined; line: boolean }, instant: boolean) => isTimed(o.style) && (o.doneAt === "shop" || o.doneAt === "online") && (o.line || instant);
 
 /** Records an order and takes its goods out of stock, all or nothing. Asking twice with one attempt gives the same order. */
 export async function placeOrder(input: Placing): Promise<{ key: string; again: boolean; reference: string | null }> {
@@ -266,7 +266,7 @@ export const orderForCustomer = (storeId: string, key: string) =>
       payment: (await tx.select().from(payments).orderBy(desc(payments.createdAt)).limit(1))[0] ?? null,
       refunds: await tx.select({ amountMinor: refunds.amountMinor, status: refunds.status }).from(refunds),
       requests: await tx.select().from(refundRequests).orderBy(desc(refundRequests.askedAt)),
-      work: isJob(order.style) ? await readWork(tx, order.id, isLocked(order)) : [],
+      work: isTalk(order) ? await readWork(tx, order.id, isLocked(order)) : [],
       /** The line it is in, or the day it is booked for. */
       diary: order.style === "visit" && isLive(order) ? await readDiary(tx, storeId, key, true) : null,
     };

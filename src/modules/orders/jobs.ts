@@ -6,7 +6,7 @@ import { record, StoreProblem } from "@/modules/stores/service";
 import { CheckoutProblem } from "./checkout";
 import { imageResponse } from "@/modules/media/images";
 import { marked, type readFile } from "./files";
-import { isJob } from "./ways";
+import { isTalk } from "./ways";
 import { canDeliver, needsMoney } from "./workflow";
 
 type Order = typeof orders.$inferSelect;
@@ -20,7 +20,7 @@ const SHOP_ROOM = 100 * 1024 * 1024;
 const open = <T>(side: Side, work: (tx: Tx, order: Order) => Promise<T>) => {
   const run = async (tx: Tx) => {
     const [order] = await (side.by === "shop" ? tx.select().from(orders).where(eq(orders.id, side.orderId)) : tx.select().from(orders)).for("update");
-    if (!order || !isJob(order.style)) throw new (side.by === "shop" ? StoreProblem : CheckoutProblem)("That order could not be found.");
+    if (!order || !isTalk(order)) throw new (side.by === "shop" ? StoreProblem : CheckoutProblem)("That order could not be found.");
     return work(tx, order);
   };
   return side.by === "shop" ? asStore(side.storeId, run) : asCheckout(side.storeId, side.key, run);

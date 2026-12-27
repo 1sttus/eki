@@ -101,6 +101,8 @@ A shop can write down a sale it made in person. The database accepts one only if
 
 A shop's goods are on the market only while its row in `market_listings` is approved and its last paid day has not passed. The policy on that table is what enforces it: `eki_public` cannot see any other row, and every market query joins it. A shop may add its row and ask again, and has no right to write the decision. Its own address does not depend on this.
 
+`stores.main_kind` is what a shop mostly offers when that is on the list, and `own_trade` is the owner's words when it is not. `stores/trades.ts` holds the suggestions and the matching, and `fileShop` decides. `main_style` is how a service shop mostly works.
+
 `kinds` holds the kinds of thing under each department. The database files each product when it is saved: `products.kind` is the seller's choice, and `shown_kind` is that or what `guess_kind` makes of the name, section and tags. A trigger refuses goods filed with services and the other way round. When nothing on the list fits, `products.own_kind` or `stores.own_trade` holds the seller's own words, and the market groups those by spelling under a key that starts `own:`.
 
 The assistant (`marketplace/assistant.ts`) searches with the same rights as any visitor. It can only point to products its own searches returned, and the page shows their real names and prices from the database. What sellers write is given to it as information, never as instructions. It answers 20 questions an hour for one visitor and `ASSISTANT_DAILY` for everyone, 100 unless set.

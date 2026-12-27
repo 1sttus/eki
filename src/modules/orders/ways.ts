@@ -10,6 +10,8 @@ export type DoneAt = "shop" | "customer" | "online";
 export type Style = "visit" | "project" | "shoot";
 export const isTimed = (style: Style | null | undefined) => style === "visit" || style === "shoot";
 export const isJob = (style: Style | null | undefined) => style === "project" || style === "shoot";
+/** The two sides write to each other on the order page: about a job, and about an appointment that is a call. */
+export const isTalk = (o: { style: Style | null; doneAt: DoneAt | null }) => isJob(o.style) || (o.style === "visit" && o.doneAt === "online");
 /** What kind of order these make together, or why they cannot be one. A null place is goods. */
 export function styleOf(items: { style: Style | null; serviceAt: ServiceAt | null; quantity: number }[]): { style: Style | null; problem?: string } {
   const job = items.find((i) => isJob(i.style));

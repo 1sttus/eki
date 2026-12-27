@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { asStore } from "@/db/client";
 import { addressParts, shopLabel } from "@/lib/shop-url";
-import { listCategories, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
+import { readKnown, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { finishProducts } from "@/modules/stores/actions";
 import { namedKinds } from "@/modules/marketplace/service";
-import { listKinds, SERVICES } from "@/modules/stores/kinds";
+import { listKinds, OTHER, SERVICES } from "@/modules/stores/kinds";
+import type { Known } from "@/modules/stores/trades";
 import { inOrder } from "@/modules/storefront/catalogue";
 import { listDesigns } from "@/modules/storefront/designs";
 import { captionsFor } from "@/modules/storefront/captions";
@@ -13,19 +14,23 @@ import { sectionsOf } from "@/modules/storefront/parts";
 import { Submit } from "@/components/submit";
 import { ProductForm } from "../../products/form";
 import { ProductList } from "../../products/list";
-import { AddressForm, BusinessForm, CategoryForm, LookForm, PublishForm, TemplateForm } from "./forms";
+import { AddressForm, BusinessForm, CategoryForm, LookForm, PublishForm, TemplateForm, type Said } from "./forms";
 import { SetupFrame } from "./frame";
 
+const saidBefore = (known: Known, s: { category: string; mainKind: string | null; ownTrade: string; mainStyle: string | null }): Said => ({
+  sells: s.category === SERVICES ? "service" : "goods", style: s.mainStyle ?? "",
+  trade: s.ownTrade || known.kinds.find((k) => k.key === s.mainKind)?.name || (s.category === SERVICES || s.category === OTHER ? "" : known.categories.find((c) => c.key === s.category)?.name ?? ""),
+});
 export const metadata = { title: "Set up your shop" };
 export default async function Page({ params }: { params: Promise<{ id: string; step: string }> }) {
   const { id, step: raw } = await params;
   await requireStore(id, "store.edit");
   const step = /^[1-7]$/.test(raw) ? Number(raw) : notFound();
-  const { current, categories, products, aisles, designs } = await asStore(id, async (tx) => {
+  const { current, known, products, aisles, designs } = await asStore(id, async (tx) => {
     const current = await readStore(tx);
     return {
       current,
-      categories: step === 1 ? await listCategories(tx) : [],
+      known: step === 1 ? await readKnown(tx) : null,
       designs: step === 4 ? await listDesigns(tx, current.store.template) : [],
       products: step === 6 ? await listProducts(tx) : [],
       aisles: step === 6 ? await listKinds(tx, current.store.category) : [],
@@ -40,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
 
   switch (step) {
     case 1:
-      return <SetupFrame {...frame} title="What is your shop for?" lead="Customers will find you under this category."><CategoryForm id={id} categories={categories} services={(await asStore(id, (tx) => listKinds(tx, SERVICES)))[0]!.kinds} main={store.mainKind} chosen={store.category} own={store.ownTrade} cta={cta} /></SetupFrame>;
+      return <SetupFrame {...frame} title="What is your shop for?" lead="Customers will find you under this on the èki market."><CategoryForm id={id} known={known!} saved={saidBefore(known!, store)} cta={cta} /></SetupFrame>;
     case 2:
       return (
         <SetupFrame {...frame} title="Tell customers who you are" lead="Your name and one way to reach you are enough to start.">
@@ -57,7 +62,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
       return (
         <SetupFrame {...frame} title={store.category === SERVICES ? "Add your first service" : "Add your first products"} lead={store.category === SERVICES ? "Say what you do and what it costs. Add one now, or skip this and do it later." : "Goods or services. Add one now, or skip this and do it later."}>
           <ProductList storeId={id} products={products} country={country} />
-          <ProductForm storeId={id} currency={store.currency} sections={sectionsOf(products)} aisles={aisles} named={await namedKinds()} trade={store.category} main={store.mainKind} />
+          <ProductForm storeId={id} currency={store.currency} sections={sectionsOf(products)} aisles={aisles} named={await namedKinds()} trade={store.category} main={store.mainKind} mainStyle={store.mainStyle} />
           <form action={finishProducts.bind(null, id)} className="mt-8 border-t-2 border-line pt-6">
             <Submit className={products.length ? "btn" : "btn-quiet"} busy="One moment">{products.length ? "Continue" : "Skip for now"}</Submit>
           </form>

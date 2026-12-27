@@ -104,7 +104,7 @@ export function freeTimes(r: Rules, entries: Entry[], need: { minutes: number; t
   const live = planLine(entries.filter((e) => e.startedAt || e.lineAt || (e.startsAt && dayOf(e.startsAt, r.timezone) === today)), r.chairs, now).filter((p) => p.serving || p.entry.lineAt);
   const days = only ? [only] : Array.from({ length: r.bookDays + 1 }, (_, i) => dayIn(r.timezone, i));
   const last = dayIn(r.timezone, r.bookDays);
-  return days.filter((d) => d >= today && d <= last).map((day) => {
+  const found = days.filter((d) => d >= today && d <= last).map((day) => {
     const open = openingOn(day, r);
     const times: FreeDay["times"] = [];
     if (open) for (let at = open[0]; +plus(at, need.minutes) <= +open[1]; at = plus(at, r.slotMinutes)) {
@@ -115,6 +115,15 @@ export function freeTimes(r: Rules, entries: Entry[], need: { minutes: number; t
       if (busy < r.chairs) times.push({ at: at.toISOString(), time: clock(at, r.timezone) });
     }
     return { day, times };
+  });
+  if (only) return found;
+  // A shop open past midnight has times on the next date. They are shown under the date people will read on their phone.
+  let over: FreeDay["times"] = [];
+  return found.map(({ day, times }) => {
+    const midnight = moment(day, 1440, r.timezone).toISOString();
+    const mine = [...over, ...times.filter((t) => t.at < midnight && !over.some((o) => o.at === t.at))];
+    over = times.filter((t) => t.at >= midnight);
+    return { day, times: mine.sort((a, b) => a.at.localeCompare(b.at)) };
   });
 }
 

@@ -3,7 +3,7 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { asStore, type Tx } from "@/db/client";
+import { asPublic, asStore, type Tx } from "@/db/client";
 import { assets, productPhotos, products, storeProfiles, stores } from "@/db/schema";
 import { requirePerson } from "@/modules/accounts/session";
 import { askForPlace, readListing } from "@/modules/marketplace/listing";
@@ -29,11 +29,13 @@ async function next(storeId: string, step: number): Promise<never> {
   redirect(store.publishedAt ? `/stores/${storeId}?saved=1` : `/stores/${storeId}/setup/${step}`);
 }
 
+const said = (form: FormData) => ({ sells: String(form.get("sells") ?? ""), trade: String(form.get("trade") ?? ""), style: String(form.get("style") ?? "") });
 export async function startStore(_: FormState, form: FormData): Promise<FormState> {
   const person = await requirePerson();
   let id = "";
   const state = await attempt(form, async () => {
-    id = await service.createStore(person.id, { category: String(form.get("category")), country: String(form.get("country")), ownTrade: String(form.get("ownTrade") ?? ""), mainKind: String(form.get("mainKind") ?? ""), name: String(form.get("name") ?? "") });
+    const filed = await asPublic((tx) => service.fileShop(tx, said(form)));
+    id = await service.createStore(person.id, { ...filed, country: String(form.get("country")), name: String(form.get("name") ?? "") });
   });
   return id ? redirect(`/stores/${id}/setup/2`) : state;
 }
@@ -42,15 +44,13 @@ export async function saveCategory(storeId: string, _: FormState, form: FormData
   const { person } = await service.requireStore(storeId, "store.edit");
   const state = await attempt(form, () =>
     asStore(storeId, async (tx) => {
-      const category = (await service.listCategories(tx)).find((c) => c.key === form.get("category"));
-      if (!category) throw new service.StoreProblem("Choose what you sell.");
-      const ownTrade = category.key === OTHER ? service.readTrade(String(form.get("ownTrade") ?? "")) : "";
-      await tx.update(stores).set({ category: category.key, ownTrade, mainKind: await service.readMainKind(tx, category.key, String(form.get("mainKind") ?? "")), updatedAt: sql`now()` }).where(eq(stores.id, storeId));
+      const filed = await service.fileShop(tx, said(form));
+      await tx.update(stores).set({ ...filed, updatedAt: sql`now()` }).where(eq(stores.id, storeId));
       // What èki filed by the old trade is looked at again.
       await tx.execute(sql`select set_config('eki.refile', 'yes', true)`);
       await tx.update(products).set({ updatedAt: sql`now()` }).where(and(isNull(products.kind), isNull(products.deletedAt)));
       await tx.execute(sql`select set_config('eki.refile', '', true)`);
-      await service.record(tx, storeId, person.id, "category.set", { category: category.key });
+      await service.record(tx, storeId, person.id, "category.set", { category: filed.category });
     }),
   );
   return state.error ? state : next(storeId, 2);

@@ -68,8 +68,10 @@ export const stores = pgTable("stores", {
   category: text().notNull(),
   /** What the owner calls their trade, when it is "other". */
   ownTrade: text("own_trade").notNull().default(""),
-  /** What a service shop mostly does. */
+  /** What the shop mostly offers, when it is on èki's list. */
   mainKind: text("main_kind"),
+  /** How a service shop mostly works. "day" is when only the day is agreed. */
+  mainStyle: text("main_style").$type<"visit" | "project" | "shoot" | "day">(),
   country: text().notNull(),
   currency: text().notNull(),
   template: text().notNull(),

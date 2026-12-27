@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Field, Notice } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { contrast, shopColors } from "@/lib/color";
@@ -9,70 +9,87 @@ import { suits, type Design } from "@/modules/storefront/catalogue";
 import { New, Shot } from "@/modules/storefront/vault";
 import { checkAddress, saveAddress, saveBusiness, saveCategory, saveLook, saveTemplate, setPublished, startStore, uploadLogo, type FormState } from "@/modules/stores/actions";
 import { suggestSlug } from "@/modules/stores/slug";
+import { styleNames } from "@/modules/stores/styles";
+import { nearTrades, sameTrade, tradesFor, type Known, type Sells } from "@/modules/stores/trades";
 import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, shrinkPhoto } from "@/lib/shrink";
 
-type Option = { key: string; name: string };
 const none: FormState = {};
 const Problem = ({ state }: { state: FormState }) => (state.error ? <Notice tone="bad">{state.error}</Notice> : null);
 
-function Choice({ name, value, label, checked }: { name: string; value: string; label: string; checked?: boolean }) {
-  return (
-    <label className="flex min-h-14 cursor-pointer items-center gap-3 border-2 border-line px-4 py-2 font-semibold hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep">
-      <input type="radio" name={name} value={value} defaultChecked={checked} required className="h-5 w-5 accent-market-deep" />
-      {label}
-    </label>
-  );
-}
-const SERVICES = "services";
-/** Goods or a service first, then which. A service shop says what it does, so that booking suits it from the start. */
-function Categories({ categories, services, chosen, own, main }: { categories: Option[]; services: Option[]; chosen?: string; own?: string; main?: string | null }) {
-  const [other, setOther] = useState(chosen === "other");
-  const [sells, setSells] = useState(chosen ? (chosen === SERVICES ? "service" : "goods") : "");
+const tile = "flex cursor-pointer items-start gap-3 border-2 border-line px-4 py-4 hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep";
+const dot = "mt-1 h-5 w-5 shrink-0 accent-market-deep";
+const ways = ["visit", "project", "shoot", "day"] as const;
+export interface Said { sells: Sells | ""; trade: string; style: string }
+/** Goods or a service, then what, in the owner's own words. èki offers what it knows while they type, and takes anything else as it is. */
+function What({ known, said }: { known: Known; said: Said }) {
+  const [sells, setSells] = useState(said.sells);
+  const [trade, setTrade] = useState(said.trade);
+  // Follows what they do until they choose a way themselves.
+  const [picked, setPicked] = useState(said.style);
   const ask = useRef<HTMLFieldSetElement>(null);
   // On a slow phone the choice can be made before the page has finished loading. It counts all the same.
-  useEffect(() => { const early = ask.current?.querySelector<HTMLInputElement>("input:checked")?.value; if (early) setSells(early); }, []);
+  useEffect(() => { const early = ask.current?.querySelector<HTMLInputElement>("input:checked")?.value; if (early) setSells(early as Sells); }, []);
+  const service = sells === "service";
+  const trades = useMemo(() => (sells ? tradesFor(known, sells) : []), [known, sells]);
+  const same = sameTrade(trades, trade);
+  const near = same?.name === trade.trim() ? [] : nearTrades(trades, trade);
+  const popular = trade.trim() ? [] : trades.filter((t) => t.category).slice(0, service ? 18 : 10);
+  const style = picked || (same ? same.style || "day" : "");
+  const change = (to: Sells) => { if (to === sells) return; setSells(to); setTrade(""); setPicked(""); };
   return (
-  <div className="space-y-7">
-  <fieldset ref={ask}>
-    <legend className="mb-3 font-display text-xl font-semibold">What is your shop for?</legend>
-    <div className="grid gap-3 sm:grid-cols-2">
-      {([["goods", "I sell goods", "Clothes, food, phones, anything people take home."], ["service", "I offer a service", "Barbing, make-up, design, video, photos, repairs and more."]] as const).map(([value, title, text]) => (
-        <label key={value} className="flex cursor-pointer items-start gap-3 border-2 border-line px-4 py-4 hover:border-ink has-checked:border-market-deep has-checked:bg-sheet has-focus-visible:outline-3 has-focus-visible:outline-market-deep">
-          <input type="radio" name="sells" value={value} defaultChecked={sells === value} onChange={() => setSells(value)} required className="mt-1 h-5 w-5 shrink-0 accent-market-deep" />
-          <span><span className="block text-lg font-semibold">{title}</span><span className="block text-[15px] leading-snug text-soft">{text}</span></span>
-        </label>
-      ))}
+    <div className="space-y-7">
+      <fieldset ref={ask}>
+        <legend className="mb-3 font-display text-xl font-semibold">What is your shop for?</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([["goods", "I sell goods", "Anything people buy and keep, eat or use."], ["service", "I offer a service", "Anything you do for people, in person or from anywhere."]] as const).map(([value, title, text]) => (
+            <label key={value} className={tile}>
+              <input type="radio" name="sells" value={value} defaultChecked={sells === value} onChange={() => change(value)} required className={dot} />
+              <span><span className="block text-lg font-semibold">{title}</span><span className="block text-[15px] leading-snug text-soft">{text}</span></span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {sells && (
+        <div>
+          <label htmlFor="trade" className="mb-1.5 block font-display text-xl font-semibold">{service ? "What do you do?" : "What do you sell?"}</label>
+          <input id="trade" name="trade" value={trade} onChange={(e) => setTrade(e.target.value)} className="input" maxLength={30} required autoComplete="off" placeholder={service ? "Like: Barbing, Translation, Dog walking" : "Like: Shoes, Pet supplies, Farm tools"} aria-describedby="trade-hint" />
+          <p id="trade-hint" aria-live="polite" className="mt-1.5 text-[15px] leading-snug text-soft">{same || trade.trim().length < 3 ? `Use your own words. You can add other ${service ? "services" : "goods"} later.` : `New on èki. "${trade.trim()}" becomes its own category on the market.`}</p>
+          {(near.length > 0 || popular.length > 0) && (
+            <ul aria-label={near.length ? "Did you mean" : "Popular"} className="mt-3 flex flex-wrap gap-2">
+              {(near.length ? near : popular).map((t) => <li key={t.name}><button type="button" onClick={() => setTrade(t.name)} className="min-h-11 border border-line bg-white px-3.5 py-2 text-left font-medium hover:border-ink">{t.name}</button></li>)}
+            </ul>
+          )}
+        </div>
+      )}
+      {service && trade.trim().length > 2 && (
+        <fieldset>
+          <legend className="mb-1 font-display text-xl font-semibold">How do customers get it?</legend>
+          <p className="mb-3 text-soft">Choose what fits most of your work. You can choose again for each service.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {ways.map((w) => { const [title, text] = styleNames[w === "day" ? "" : w]; return (
+              <label key={w} className={tile}>
+                <input type="radio" name="style" value={w} checked={style === w} onChange={() => setPicked(w)} required className={dot} />
+                <span><span className="block font-semibold">{title}</span><span className="block text-[15px] leading-snug text-soft">{text}</span></span>
+              </label>
+            ); })}
+          </div>
+        </fieldset>
+      )}
     </div>
-  </fieldset>
-  {sells === "service" && (
-    <fieldset>
-      <legend className="mb-1 font-display text-xl font-semibold">What do you do most?</legend>
-      <p className="mb-3 text-soft">You can add other services later.</p>
-      <input type="hidden" name="category" value={SERVICES} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        {services.map((s) => <Choice key={s.key} name="mainKind" value={s.key} label={s.name} checked={s.key === main} />)}
-        <Choice name="mainKind" value="" label="Something else" checked={chosen === SERVICES && !main} />
-      </div>
-    </fieldset>
-  )}
-  {sells === "goods" && <fieldset onChange={(e) => { const t = e.target as unknown as HTMLInputElement; if (t.name === "category") setOther(t.value === "other"); }}>
-    <legend className="mb-3 font-display text-xl font-semibold">What do you sell?</legend>
-    <div className="grid gap-3 sm:grid-cols-2">
-      {categories.filter((c) => c.key !== SERVICES).map((c) => <Choice key={c.key} name="category" value={c.key} label={c.key === "other" ? "Something else" : c.name} checked={c.key === chosen} />)}
-    </div>
-    {other && <div className="mt-5"><Field label="What do you sell?" name="ownTrade" defaultValue={own ?? ""} maxLength={30} required autoComplete="off" hint="In a few words, like: Pet supplies. It becomes your category on the èki market." /></div>}
-  </fieldset>}
-  </div>
   );
 }
+/** React empties a form after its answer, so what was typed is put back by making the questions again. */
+const again = (state: FormState, saved: Said): { key: string; said: Said } =>
+  state.values ? { key: JSON.stringify([state.values, state.error]), said: { sells: state.values.sells as Sells, trade: state.values.trade ?? "", style: state.values.style ?? "" } } : { key: "", said: saved };
 
-export function StartForm({ categories, services, countries, name }: { services: Option[]; name: string; categories: Option[]; countries: { code: string; name: string }[] }) {
+export function StartForm({ known, countries, name }: { known: Known; name: string; countries: { code: string; name: string }[] }) {
   const [state, action] = useActionState(startStore, none);
+  const { key, said } = again(state, { sells: "", trade: "", style: "" });
   return (
     <form action={action} className="space-y-6">
       <Problem state={state} />
       <input type="hidden" name="name" value={name} />
-      <Categories key={state.values ? `${state.values.category} ${state.values.mainKind} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} services={services} chosen={state.values?.category} own={state.values?.ownTrade} main={state.values?.mainKind} />
+      <What key={key} known={known} said={said} />
       {countries.length > 1 ? (
         <Field label="Where is your shop?" name="country"><select id="country" name="country" className="input">{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
       ) : (
@@ -83,9 +100,10 @@ export function StartForm({ categories, services, countries, name }: { services:
   );
 }
 
-export function CategoryForm({ id, categories, services, chosen, own, main, cta }: { services: Option[]; main: string | null; own: string; id: string; categories: Option[]; chosen: string; cta: string }) {
+export function CategoryForm({ id, known, saved, cta }: { id: string; known: Known; saved: Said; cta: string }) {
   const [state, action] = useActionState(saveCategory.bind(null, id), none);
-  return <form action={action} className="space-y-6"><Problem state={state} /><Categories key={state.values ? `${state.values.category} ${state.values.mainKind} ${state.values.ownTrade} ${state.error}` : ""} categories={categories} services={services} chosen={state.values?.category ?? chosen} own={state.values?.ownTrade ?? own} main={state.values ? state.values.mainKind : main} /><Submit busy="Saving">{cta}</Submit></form>;
+  const { key, said } = again(state, saved);
+  return <form action={action} className="space-y-6"><Problem state={state} /><What key={key} known={known} said={said} /><Submit busy="Saving">{cta}</Submit></form>;
 }
 
 export function BusinessForm({ id, initial, regionLabel, dialCode, cta }: { id: string; initial: Record<string, string>; regionLabel: string; dialCode: string; cta: string }) {

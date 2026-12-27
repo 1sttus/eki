@@ -12,7 +12,7 @@ import { readWork } from "@/modules/orders/jobs";
 import { Thread } from "@/modules/orders/thread";
 import { readOrder } from "@/modules/orders/manage";
 import { canDeliver, isOpen, methodFor, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
-import { bookedText, changesText, daysText, doneAtName, isJob, isTimed } from "@/modules/orders/ways";
+import { bookedText, changesText, daysText, doneAtName, isJob, isTalk, isTimed } from "@/modules/orders/ways";
 import { confirmMoney, declineRefund, moveOrder, notReceived, refundOrder, saveRider, stopOrder } from "@/modules/stores/business-actions";
 import { can } from "@/modules/stores/permissions";
 import { readStore, requireStore } from "@/modules/stores/service";
@@ -48,7 +48,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
   const odd = payments.find((p) => p.status === "review");
   const canStop = edit && isOpen(o.status) && (!needsManager(o) || manager);
   const booked = o.lineAt ? "Today, in the line" : bookedText(o, country.locale);
-  const job = isJob(o.style), timed = isTimed(o.style);
+  const job = isJob(o.style), talk = isTalk(o), timed = isTimed(o.style);
   const waitMoney = (o.method === "transfer" || (job && o.status === "sent")) && o.payment !== "paid" && (isOpen(o.status) || o.status === "expired");
   const riderForm = <Form action={saveRider.bind(null, id, o.id)} button="Save rider" look="btn-quiet"><Input label="Rider's name" name="name" maxLength={80} initial={o.riderName} /><Input label="Rider's phone" name="phone" type="tel" maxLength={20} initial={o.riderPhone} /></Form>;
   return (
@@ -86,7 +86,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
               <p className="mt-1">{doneAtName[o.doneAt]}{o.minutes ? `, ${lasts(o.minutes)}` : ""}</p>
               {o.arrivedAt && isOpen(o.status) && !o.startedAt && <p className="mt-1 font-semibold">They are here.</p>}
               {o.status === "new" && <p className="mt-3 text-soft">{timed ? "This time is kept for them until you answer." : "Accept if you can do it then. If not, message them and agree another day before you accept."}</p>}
-              {edit && mayMove(o) && lines.every((l) => l.productId) && <Rebook storeId={id} orderId={o.id} asked={JSON.stringify(lines.map((l) => ({ product: l.productId, variant: l.variantId, quantity: l.quantity })))} place={o.doneAt === "customer" ? "customer" : "shop"} />}
+              {edit && mayMove(o) && lines.every((l) => l.productId) && <Rebook storeId={id} orderId={o.id} asked={JSON.stringify(lines.map((l) => ({ product: l.productId, variant: l.variantId, quantity: l.quantity })))} place={o.doneAt ?? "shop"} />}
               {timed && isOpen(o.status) && <p className="mt-1"><Link className="link py-1" href={`/stores/${id}/work`}>See the whole day</Link></p>}
             </section>
           )}
@@ -99,12 +99,13 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
           )}
 
           {o.brief.length > 0 && contacts && <section><h2 className="mb-2 text-xl">What they told you</h2><dl className="space-y-3 bg-sheet p-5">{o.brief.map((b) => <div key={b.q}><dt className="text-soft">{b.q}</dt><dd className="whitespace-pre-line break-words font-medium">{b.a}</dd></div>)}</dl></section>}
-          {job && contacts && o.status !== "waiting" && (
+          {talk && contacts && o.status !== "waiting" && (
             <section id="work" className="scroll-mt-20">
-              <h2 className="mb-4 text-xl">Work and messages</h2>
+              <h2 className="mb-4 text-xl">{job ? "Work and messages" : "Messages and the link"}</h2>
               {o.style === "shoot" && work.some((m) => m.files.some((f) => f.picked)) && <p className="mb-4 font-medium">They have chosen {work.flatMap((m) => m.files).filter((f) => f.picked).length}{o.photos ? ` of ${o.photos}` : ""} pictures to finish.</p>}
               {work.length > 0 && <div className="mb-6"><Thread messages={work} me="shop" names={{ customer: o.name, shop: store.name }} when={(d) => dateIn(country, d)} file={(f, small) => `/stores/${id}/orders/${o.id}/file/${f}${small ? "?small" : ""}`} bubble="bg-sheet" own="bg-mint" muted="text-soft" tools={(f) => f.picked && <span className="absolute right-1.5 top-1.5 bg-market-deep px-2 py-1 text-[13px] font-semibold text-white">Chosen</span>} /></div>}
-              {edit && isOpen(o.status) && o.status !== "new" && <Reply storeId={id} orderId={o.id} customer={o.name.split(" ")[0]!} mayDeliver={canDeliver(o) && !needsMoney("sent", o)} again={o.revisionsUsed > 0} shoot={o.style === "shoot"} />}
+              {edit && isOpen(o.status) && o.status !== "new" && <Reply storeId={id} orderId={o.id} customer={o.name.split(" ")[0]!} mayDeliver={canDeliver(o) && !needsMoney("sent", o)} again={o.revisionsUsed > 0} shoot={o.style === "shoot"} call={!job} />}
+              {!job && o.status === "accepted" && !work.some((m) => m.sender === "shop" && m.link) && <p className="mt-3 font-medium">Send them the link for the call before it starts.</p>}
               {edit && canDeliver(o) && needsMoney("sent", o) && <p className="mt-3 text-soft">Confirm the payment to deliver.</p>}
               {o.status === "sent" && o.payment !== "paid" && <p className="mt-3 text-soft">They see the pictures with a mark across them until you confirm the payment.</p>}
             </section>

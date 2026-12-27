@@ -1,11 +1,12 @@
 "use client";
+import type { DoneAt } from "@/modules/orders/ways";
 import { useState } from "react";
 import { TimePicker, type Chosen } from "@/app/app/buy/[slug]/times";
 import { Act, Composer, deskLook } from "@/modules/orders/talk";
 import { attachWork, deliverWork, rebook, shopTimes, writeToCustomer } from "@/modules/stores/service-actions";
 
 /** The shop's side of the conversation: a message, or the finished work. */
-export function Reply({ storeId, orderId, customer, mayDeliver, again, shoot }: { storeId: string; orderId: string; customer: string; mayDeliver: boolean; again: boolean; shoot: boolean }) {
+export function Reply({ storeId, orderId, customer, mayDeliver, again, shoot, call }: { /** An appointment that is a call. */ call: boolean; storeId: string; orderId: string; customer: string; mayDeliver: boolean; again: boolean; shoot: boolean }) {
   const [delivering, setDelivering] = useState(false);
   const attach = attachWork.bind(null, storeId, orderId);
   if (delivering && mayDeliver)
@@ -19,12 +20,12 @@ export function Reply({ storeId, orderId, customer, mayDeliver, again, shoot }: 
   return (
     <div className="space-y-4">
       {mayDeliver && <button type="button" onClick={() => setDelivering(true)} className="btn">{again ? "Deliver the changes" : "Deliver the work"}</button>}
-      <Composer look={deskLook} label={`Write to ${customer}`} hint={shoot && mayDeliver ? "Send small copies of the pictures here first, and they can pick the ones they want finished." : "Ask a question, or show how it is going."} button="Send" attach={attach} send={(w) => writeToCustomer(storeId, orderId, w)} />
+      <Composer look={deskLook} label={`Write to ${customer}`} link={call ? "Link to the call (optional)" : undefined} hint={call ? "Paste a Google Meet, Zoom or WhatsApp link below. It shows on their order page." : shoot && mayDeliver ? "Send small copies of the pictures here first, and they can pick the ones they want finished." : "Ask a question, or show how it is going."} button="Send" attach={attach} send={(w) => writeToCustomer(storeId, orderId, w)} />
     </div>
   );
 }
 
-export function Rebook({ storeId, orderId, asked, place }: { storeId: string; orderId: string; asked: string; place: "shop" | "customer" }) {
+export function Rebook({ storeId, orderId, asked, place }: { storeId: string; orderId: string; asked: string; place: DoneAt }) {
   const [chosen, setChosen] = useState<Chosen>(null);
   const [open, setOpen] = useState(false);
   if (!open) return <button type="button" className="link mt-2 py-2" onClick={() => setOpen(true)}>Move it to another time</button>;

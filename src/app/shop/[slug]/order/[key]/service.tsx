@@ -1,4 +1,5 @@
 "use client";
+import type { DoneAt } from "@/modules/orders/ways";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TimePicker, type Chosen } from "@/app/app/buy/[slug]/times";
@@ -19,7 +20,7 @@ export function Keep({ seconds }: { seconds: number }) {
 
 export const HereButton = ({ orderKey }: { orderKey: string }) => <Act look={shopLook} label="I am at the shop" run={() => iAmHere(orderKey)} />;
 
-export function MoveForm({ orderKey, storeId, asked, place }: { orderKey: string; storeId: string; asked: string; place: "shop" | "customer" }) {
+export function MoveForm({ orderKey, storeId, asked, place }: { orderKey: string; storeId: string; asked: string; place: DoneAt }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<Chosen>(null);
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="shop-btn-quiet">Change the time</button>;

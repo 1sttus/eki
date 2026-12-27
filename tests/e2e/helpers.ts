@@ -74,9 +74,10 @@ export async function chooseLogo(page: Page, file: { name: string; mimeType: str
 }
 
 /** Goes from a confirmed account to an open shop. Returns the shop's id. */
-export async function openShop(page: Page, o: { name: string; slug: string; /** Goods. */ category?: string; /** What a service shop does most. */ service?: string; minutes?: string; /** What a package needs besides its price. */ pack?: { days: string; minutes: string; photos: string }; template: string; product: string; price: string }) {
+export async function openShop(page: Page, o: { name: string; slug: string; /** Goods. */ category?: string; /** What a service shop does most. */ service?: string; /** How customers get it, for a trade èki does not know. */ how?: RegExp; minutes?: string; /** What a package needs besides its price. */ pack?: { days: string; minutes: string; photos: string }; template: string; product: string; price: string }) {
   await page.getByRole("radio", { name: o.service ? /^I offer a service/ : /^I sell goods/ }).check();
-  await page.getByText((o.service ?? o.category)!, { exact: true }).click();
+  await page.getByLabel(/^What do you (sell|do)\?$/).fill((o.service ?? o.category)!);
+  if (o.how) await page.getByRole("radio", { name: o.how }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Shop name").fill(o.name);
   await page.getByLabel("Phone or WhatsApp").fill("0803 123 4567");

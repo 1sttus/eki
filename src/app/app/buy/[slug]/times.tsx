@@ -2,15 +2,21 @@
 import { useEffect, useState } from "react";
 import { getTimes, type Times } from "@/modules/orders/buy-actions";
 import { lasts } from "@/modules/orders/diary";
-import { aheadText } from "@/modules/orders/ways";
+import { aheadText, type DoneAt } from "@/modules/orders/ways";
 
 export type Chosen = { at: string } | { line: true } | null;
 const chip = "relative grid min-h-12 cursor-pointer place-items-center rounded-[min(var(--card-r),0.8rem)] border border-(--line) px-3 text-center font-medium has-checked:border-(--ink) has-checked:bg-(--ink) has-checked:text-(--page) has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ink)";
 const hidden = "absolute inset-0 cursor-pointer opacity-0";
 const parts = [["Morning", 0, 12], ["Afternoon", 12, 17], ["Evening", 17, 24]] as const;
 
+/** The same moment on the clock of whoever is looking. Empty when it reads the same as the shop's. */
+const here = (at: string, shops?: string) => {
+  const d = new Date(at), two = (n: number) => String(n).padStart(2, "0"), time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return time === shops ? "" : `${new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(d)}, ${time}`;
+};
+
 /** Joining today's line, or a day and then one of its free times. `turn` changes when the server has answered, so that a time someone else took goes. */
-export function TimePicker({ storeId, asked, place, chosen, onChoose, turn, only, load = getTimes }: { /** Leaves out the line. */ only?: "times"; /** Where the times come from. The shop asks for its own. */ load?: typeof getTimes; storeId: string; asked: string; place: "shop" | "customer"; chosen: Chosen; onChoose: (c: Chosen) => void; turn?: unknown }) {
+export function TimePicker({ storeId, asked, place, chosen, onChoose, turn, only, load = getTimes }: { /** Leaves out the line. */ only?: "times"; /** Where the times come from. The shop asks for its own. */ load?: typeof getTimes; storeId: string; asked: string; place: DoneAt; chosen: Chosen; onChoose: (c: Chosen) => void; turn?: unknown }) {
   const [got, setGot] = useState<{ of: string; times: Times } | null>(null);
   const [error, setError] = useState("");
   const [picked, setPicked] = useState("");
@@ -60,7 +66,8 @@ export function TimePicker({ storeId, asked, place, chosen, onChoose, turn, only
               </fieldset>
             );
           })}
-          <p className="mt-3 text-[15px] text-(--muted)">Takes about {lasts(times.minutes)}.</p>
+          {at && here(at, day?.times.find((t) => t.at === at)?.time) && <p role="status" className="mt-3 font-medium">{here(at)} where you are now.</p>}
+          <p className="mt-3 text-[15px] text-(--muted)">Takes about {lasts(times.minutes)}. Times are on the shop's clock.</p>
         </>
       ) : <p className="mt-4">No free times in the days ahead. Message the shop.</p>}
     </div>

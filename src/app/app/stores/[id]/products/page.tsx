@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {q && !shown.length && <p className="mb-8 text-lg text-soft">No product matches that.</p>}
         <ProductList storeId={id} products={shown} country={current.country} edit={edit} />
         {!products.length && !edit && <p className="text-lg text-soft">No products yet.</p>}
-        {edit && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} aisles={aisles} named={await namedKinds()} trade={current.store.category} main={current.store.mainKind} /></>}
+        {edit && <><h2 className="mb-5 text-2xl">{products.length ? "Add another" : "Add your first product"}</h2><ProductForm storeId={id} currency={current.store.currency} sections={sectionsOf(products)} aisles={aisles} named={await namedKinds()} trade={current.store.category} main={current.store.mainKind} mainStyle={current.store.mainStyle} /></>}
       </div>
     </Manage>
   );

@@ -281,3 +281,80 @@ test("a photographer takes a session, and the customer picks the pictures to fin
   await expect(buyer.getByRole("heading", { name: "Your work is ready" })).toBeVisible();
   await look(buyer, "shoot-done");
 });
+
+test("a coach whose work is not on any list opens a shop, and meets a customer on a call", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const id = unique(), trade = `Chess coaching ${id}`;
+  await signUp(page, "Ngozi", address("ngozi"));
+  await confirmEmail(page);
+  await page.getByRole("radio", { name: /^I offer a service/ }).check();
+  await expect(page.getByRole("button", { name: "Barbers", exact: true })).toBeVisible();
+  // What èki knows is offered while they type, and brings its usual way of working.
+  await page.getByLabel("What do you do?").fill("transl");
+  await page.getByRole("button", { name: "Translation", exact: true }).click();
+  await expect(page.getByRole("radio", { name: /^Remotely/ })).toBeChecked();
+  await page.getByLabel("What do you do?").fill(trade);
+  await expect(page.getByText(/becomes its own category/)).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^Remotely/ })).not.toBeChecked();
+  await noSideways(page, "set-up");
+  await look(page, "what");
+  await page.getByRole("radio", { name: /^By appointment/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Shop name").fill("Ngozi Plays");
+  await page.getByLabel("Phone or WhatsApp").fill("0803 123 4567");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Your shop's address").fill(`ngozi-${id}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Name of the service").fill("One hour of chess");
+  await expect(page.getByRole("radio", { name: /^By appointment/ })).toBeChecked();
+  await page.getByLabel(/^Price \(/).fill("9000");
+  await page.getByLabel(/^How long does it take/).fill("60");
+  await page.getByLabel("Where is it done?").selectOption({ label: "Online, on a call or video" });
+  await page.getByRole("button", { name: "Add service" }).click();
+  await expect(page.getByText("9,000, service")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /^Open/ }).click();
+  await expect(page).toHaveURL(/\/stores\/[0-9a-f-]{36}(\?|$|\/)/);
+  const shop = /stores\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+  await neverCloses(shop);
+  // The first step remembers the owner's own words.
+  await page.goto(url("app", `/stores/${shop}/setup/1`));
+  await expect(page.getByLabel("What do you do?")).toHaveValue(trade);
+  await putOnMarket(shop);
+
+  // Somewhere far away, the times are also shown on the customer's own clock.
+  const far = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/New_York" });
+  const buyer = await far.newPage();
+  await signUp(buyer, "Sam", address("sam"), "", "?next=/account");
+  await confirmEmail(buyer, "Your orders");
+  await buyer.goto(url(null, "/categories?in=services"));
+  await buyer.getByRole("link", { name: trade }).click();
+  await expect(buyer.getByText("One hour of chess")).toBeVisible();
+  await buyer.goto(shopAt(`ngozi-${id}`));
+  await buyer.getByRole("link", { name: "One hour of chess" }).first().click();
+  await expect(buyer.getByText(/Done on a call, wherever you are/)).toBeVisible();
+  await buyer.getByRole("button", { name: /^Book this/ }).click();
+  await buyer.getByRole("dialog").getByRole("link", { name: "Check out" }).click();
+  await expect(buyer.getByText(/meets you on a call/)).toBeVisible();
+  await buyer.getByRole("radiogroup", { name: "Day" }).getByRole("radio").nth(2).check();
+  await buyer.getByRole("radio", { name: "10:30" }).check();
+  await expect(buyer.getByText(/0[45]:30 where you are now/)).toBeVisible();
+  await noSideways(buyer, "call");
+  await look(buyer, "call");
+  await buyer.getByRole("button", { name: /^Book this time/ }).click();
+  await expect(buyer.getByRole("heading", { name: "You are booked" })).toBeVisible();
+  await expect(buyer.getByText("Ngozi Plays sends the link for your call here.")).toBeVisible();
+
+  await page.goto(url("app", `/stores/${shop}/orders`));
+  await page.getByRole("link", { name: "1001" }).first().click();
+  await expect(page.getByText("Send them the link for the call before it starts.")).toBeVisible();
+  await page.getByLabel("Link to the call (optional)").fill("https://meet.example.com/chess");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByRole("link", { name: "https://meet.example.com/chess" })).toBeVisible();
+  await buyer.reload();
+  await expect(buyer.getByRole("link", { name: "https://meet.example.com/chess" })).toBeVisible();
+  await look(buyer, "call-page");
+  await far.close();
+});

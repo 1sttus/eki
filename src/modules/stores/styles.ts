@@ -8,10 +8,10 @@ const by: Record<Style, string[]> = {
 /** How a kind of service is usually ordered. The seller can choose another way for each service. */
 export const styleFor = (kind: string | null | undefined): Style | "" => (Object.keys(by) as Style[]).find((s) => kind && by[s].includes(kind)) ?? "";
 export const styleNames: Record<Style | "", [title: string, about: string]> = {
-  visit: ["At a set time, or by joining the line", "Barbers, make-up, hair, nails, lessons. Customers pick a free time or join today's line, and see how long the wait is."],
-  project: ["As a job with packages", "Design, video editing, websites, writing. Each package has a price, a delivery date and a number of changes."],
-  shoot: ["As a photo session", "The customer picks a time for the session, then gets the finished pictures here."],
-  "": ["We agree a day", "Cleaning, repairs, moving, events. The customer asks for a day and you agree it."],
+  visit: ["By appointment", "Customers pick a free time, at your place, at theirs or on a call. At your place they can also join today's line and see the wait. Like barbing, make-up, lessons, advice."],
+  project: ["Remotely, as a job with packages", "You do the work and send it, wherever they are. Each package has a price, a delivery date and a number of changes. Like design, video, writing, software."],
+  shoot: ["A session, then you deliver", "The customer picks a time for the session, then gets the finished pictures here. Like photography."],
+  "": ["On a day we agree", "The customer asks for a day and you agree it. Like cleaning, repairs, moving, events."],
 };
 /** What a job usually starts with, for a seller to change. */
 export const usualQuestions: Record<string, string[]> = {
