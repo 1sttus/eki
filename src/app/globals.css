@@ -106,3 +106,35 @@ html { -webkit-tap-highlight-color: transparent; }
 [data-leaving]::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; background: var(--color-market); transform-origin: left; animation: leaving 8s cubic-bezier(0.05, 0.7, 0.1, 1) both; animation-delay: 0.15s; }
 @keyframes leaving { from { transform: scaleX(0); } to { transform: scaleX(0.95); } }
 @media (prefers-reduced-motion: reduce) { .sheet:popover-open, .bag[open] { animation: none; } [data-leaving]::before { animation: none; } }
+
+/* èki's own market pages: headings in a narrow old-style face, everything else in the brand's sans. */
+.market { --font-display: "Libre Caslon Condensed Variable", serif; --head-weight: 500; --head-space: -0.02em; }
+.market :is(.btn, .btn-dark, .btn-quiet, legend) { font-family: var(--font-sans); }
+/* An awning: broad stripes in one colour, ending in scallops. The stripes and the scallops share one width, so a whole number always fits. */
+.awning {
+  --awning: var(--color-market-deep); --drop: 1.15rem;
+  display: block;
+  background: linear-gradient(var(--awning) 0 0) 0 0 / 100% 0.4rem no-repeat, linear-gradient(90deg, var(--awning) 50%, var(--awning-pale, color-mix(in srgb, var(--awning) 20%, white)) 50%) 0 0 / 4.6rem 100% round;
+  mask: radial-gradient(25% var(--drop) at 25% calc(100% - var(--drop)), #000 98%, transparent) 0 0 / 4.6rem 100% round, radial-gradient(25% var(--drop) at 75% calc(100% - var(--drop)), #000 98%, transparent) 0 0 / 4.6rem 100% round, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--drop)) no-repeat;
+  transform-origin: top;
+}
+/* The street of stalls. The first stands open until another is pointed at. */
+.street { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 0.75rem; padding-inline: 0.75rem; scroll-padding-inline: 0.75rem; }
+.stall { flex: 0 0 74vw; height: 27rem; scroll-snap-align: start; min-width: 0; }
+.stall .awning { --awning-pale: white; animation: unroll 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; animation-delay: calc(var(--i) * 80ms); }
+@keyframes unroll { from { transform: scaleY(0.25); } }
+@media (width >= 48rem) {
+  .street { overflow: visible; padding-inline: 0; gap: 1.25rem; }
+  .stall { flex: 1 1 0; height: clamp(27rem, 62vh, 36rem); transition: flex-grow 0.55s cubic-bezier(0.3, 0.8, 0.2, 1); }
+  .stall:nth-child(n + 4) { display: none; }
+  .stall:is(:hover, :focus-within), .street:not(:has(.stall:is(:hover, :focus-within))) .stall:first-child { flex-grow: 2; }
+}
+@media (width >= 64rem) { .stall:nth-child(4) { display: block; } }
+@media (width >= 90rem) { .stall:nth-child(5) { display: block; } }
+/* The shape of the accent on the è, with a picture inside it. */
+.accent { display: inline-block; flex-shrink: 0; width: 1.02em; height: 0.52em; margin-inline: 0.02em 0.08em; border-radius: 99px; overflow: hidden; rotate: 43deg; background: var(--color-sun); transition: rotate 0.4s cubic-bezier(0.2, 0.9, 0.25, 1); }
+.accent img { position: relative; top: 50%; left: 50%; width: 1.06em; max-width: none; height: 1.06em; object-fit: cover; translate: -50% -50%; rotate: -43deg; transition: rotate 0.4s cubic-bezier(0.2, 0.9, 0.25, 1); }
+.kind { display: flex; align-items: center; min-height: 2.75rem; }
+.kind:is(:hover, :focus-visible) { color: var(--color-market-deep); }
+.kind:is(:hover, :focus-visible) :is(.accent, .accent img) { rotate: 0deg; }
+@media (prefers-reduced-motion: reduce) { .stall, .accent, .accent img { transition: none; } .stall .awning { --awning-pale: white; animation: none; } }

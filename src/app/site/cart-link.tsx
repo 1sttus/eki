@@ -29,7 +29,7 @@ export function QuickAdd({ store, product, name, stock }: { store: string; produ
   return (
     <button type="button" disabled={full || !ready} onClick={() => { const bag = readBags()[store] ?? {}; saveBag(store, { ...bag, [product]: (bag[product] ?? 0) + 1 }); }}
       aria-label={n ? `Add another ${name} to cart, ${n} in it now` : `Add ${name} to cart`} title={full ? "That is all the shop has" : undefined}
-      className={`relative z-10 -mb-0.5 -mr-0.5 grid h-11 w-11 shrink-0 place-items-center font-semibold tabular-nums ${n ? "bg-market-deep text-white" : "bg-mint text-market-deep hover:bg-market-deep hover:text-white"}`}>
+      className={`relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-full font-semibold tabular-nums ${n ? "bg-market-deep text-white" : "bg-mint text-market-deep hover:bg-market-deep hover:text-white"}`}>
       {n ? <span key={n} className="cart-count">{n}</span> : <svg {...line} strokeWidth={2.2} className="h-5 w-5"><path d="M12 5v14M5 12h14" /></svg>}
     </button>
   );

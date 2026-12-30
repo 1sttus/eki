@@ -93,7 +93,7 @@ export function Install() {
   return (
     <div className="flex items-center gap-3.5 bg-mint p-4">
       <img src="/icons/eki-192.png" alt="" className="h-12 w-12 shrink-0" />
-      <p className="min-w-0 flex-1 leading-snug"><strong className="block font-display">Keep èki on your phone</strong>{offer ? "Open it from your home screen." : "Tap Share, then Add to Home Screen."}</p>
+      <p className="min-w-0 flex-1 leading-snug"><strong className="block font-semibold">Keep èki on your phone</strong>{offer ? "Open it from your home screen." : "Tap Share, then Add to Home Screen."}</p>
       {offer && <button type="button" onClick={async () => { await offer.prompt(); setOffer(null); }} className="btn !min-h-11 shrink-0 !px-5">Add</button>}
     </div>
   );
