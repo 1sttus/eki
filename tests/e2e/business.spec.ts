@@ -321,6 +321,10 @@ test("a visitor finds things across shops, and the assistant says when it is onl
   const nonsense = `zz${unique()}`;
   await page.goto(url(null));
   await expect(page.getByRole("heading", { name: "Everything on the market" })).toBeVisible();
+  // The street leads straight to something each shop sells.
+  const street = page.getByRole("list", { name: "Shops on the market" }).getByRole("link");
+  await expect(street.first()).toBeVisible();
+  expect(await street.first().getAttribute("href")).toMatch(/^\/shop\/[^/]+\/products\//);
   await noSideways(page, "the marketplace");
   await page.getByLabel("What are you looking for?").fill(`${nonsense} qqvx`);
   await page.getByRole("button", { name: "Ask èki" }).click();

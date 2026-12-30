@@ -23,7 +23,7 @@ export default async function Landing() {
         <section id="designs" className="mx-auto max-w-7xl scroll-mt-4 px-2.5 pt-20 md:px-4 md:pt-28">
           <div className="px-2.5 md:flex md:items-end md:justify-between md:gap-12 md:px-4">
             <h2 className="max-w-2xl text-[clamp(2.1rem,6.5vw,3.75rem)] leading-[1.02]">A design made for what you sell</h2>
-            <p className="mt-4 max-w-sm text-lg text-soft md:mt-0">Every shop opens looking like the èki market. Swap to another design from the vault any day. Your products stay where they are.</p>
+            <p className="mt-4 max-w-sm text-lg text-soft md:mt-0">Every shop opens in the Market design, in your own colour. Swap to another design from the vault any day. Your products stay where they are.</p>
           </div>
           <ul className="mt-9 grid grid-cols-2 gap-2.5 md:mt-12 md:gap-4 lg:grid-cols-5">
             {front.map((look, i) => (

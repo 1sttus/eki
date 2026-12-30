@@ -181,6 +181,13 @@ Brought forward before subscriptions.
 **Written, but tested only against a stand-in**
 - Paystack and Resend. No request has reached either. Both wait for accounts
 
+## The market street: a new look for eki.space
+
+- The home page opens with shops side by side under awnings in their own colours, each with one real product in its window. The list of categories is large type with pictures in the shape of the accent on the è
+- Products and shops stand on white with no boxes, on the home page, in search, in categories and in the list of shops. Large headings have their own typeface
+- The free shop offer draws a stall with the name as it is typed, and the address it would get
+- No database change. Shops keep the designs they have: this is the market's own look
+
 ## Ordering both ways, services, and sellers' own categories
 
 **Works and tested**
