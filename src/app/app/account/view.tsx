@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Tile } from "@/components/ui";
 import { marketUrl, shopLabel, shopUrl } from "@/lib/shop-url";
 import type { Account } from "@/modules/accounts/people";
+import { readCourier } from "@/modules/delivery/people";
 import { listMyOrders } from "@/modules/orders/mine";
 import { isJob } from "@/modules/orders/ways";
 import { isOpen, paymentName, statusName } from "@/modules/orders/workflow";
@@ -10,7 +11,7 @@ import { Shell } from "../shell";
 
 /** What someone has bought, and the shops they run if they have any. */
 export async function AccountView({ person, shops }: { person: Account; shops: Awaited<ReturnType<typeof listMyStores>> }) {
-  const orders = await listMyOrders(person.id);
+  const [orders, delivers] = await Promise.all([listMyOrders(person.id), readCourier(person.id)]);
   const mayOpen = shops.filter((s) => s.role === "owner" && !s.demo).length < MAX_STORES_PER_PERSON;
   const yours = shops.length > 0 && (
     <section>
@@ -62,6 +63,11 @@ export async function AccountView({ person, shops }: { person: Account; shops: A
             <Link href="/new" className="btn-quiet mt-5">Start a shop</Link>
           </section>
         )}
+        <section className="bg-sheet p-6">
+          <h2 className="text-2xl">{delivers ? "Your deliveries" : "Do you deliver?"}</h2>
+          <p className="mt-1.5">{delivers ? "See who has asked you to deliver, and what is on its way." : "Bring orders from shops to customers, and get paid by whoever books you."}</p>
+          <Link href="/deliver" className="btn-quiet mt-5">{delivers ? "Open your deliveries" : "Sign up as a delivery person"}</Link>
+        </section>
       </div>
     </Shell>
   );

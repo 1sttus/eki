@@ -45,7 +45,7 @@ function Aisles({ aisles }: { aisles: Aisle[] }) {
 export async function Market({ search, q = "", category = "", tab, title, landing, children }: { landing?: boolean; search?: boolean; q?: string; category?: string; tab?: MarketTab; title?: string; children: ReactNode }) {
   const [aisles, jar] = await Promise.all([search ? listAisles() : [], cookies()]);
   const signedIn = jar.has(SIGNED_IN), home = tab === "home";
-  const foot = [["/market", "The market"], ["/shops", "Shops"], ["/sell", "Sell on èki"], [appUrl("/account"), "Your orders"], ["/policies", "Policies"], ["/credits", "Credits"]] as const;
+  const foot = [["/market", "The market"], ["/shops", "Shops"], ["/sell", "Sell on èki"], ["/deliver", "Deliver with èki"], [appUrl("/account"), "Your orders"], ["/policies", "Policies"], ["/credits", "Credits"]] as const;
   const top = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-market-deep";
   return (
     <div className="market flex min-h-dvh flex-col">

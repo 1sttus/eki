@@ -452,6 +452,45 @@ export const refundRequests = pgTable("refund_requests", {
   actorId: uuid("actor_id"),
 });
 
+/** People who deliver. A shop or a customer may read only some of these columns, so never select the whole row for them. */
+export const couriers = pgTable("couriers", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  country: text().notNull().default("NG"),
+  name: text().notNull(),
+  phone: text().notNull(),
+  vehicle: text().$type<import("@/modules/delivery/words").Vehicle>().notNull(),
+  plate: text().notNull().default(""),
+  region: text().notNull(),
+  areas: text().notNull(),
+  about: text().notNull().default(""),
+  available: boolean().notNull().default(true),
+  status: text().$type<"waiting" | "approved" | "refused">().notNull().default("waiting"),
+  reason: text().notNull().default(""),
+  agreedAt: when("agreed_at").notNull().defaultNow(),
+  askedAt: when("asked_at").notNull().defaultNow(),
+  decidedAt: when("decided_at"),
+});
+export const deliveryJobs = pgTable("delivery_jobs", {
+  id: uuid().primaryKey().defaultRandom(),
+  storeId: uuid("store_id").notNull(),
+  orderId: uuid("order_id").notNull(),
+  courierId: uuid("courier_id").notNull(),
+  askedBy: text("asked_by").$type<"shop" | "customer">().notNull(),
+  feeMinor: money("fee_minor").notNull(),
+  dropoff: text().notNull().default(""),
+  note: text().notNull().default(""),
+  status: text().$type<import("@/modules/delivery/words").JobStatus>().notNull().default("asked"),
+  riderName: text("rider_name").notNull().default(""),
+  riderPhone: text("rider_phone").notNull().default(""),
+  riderVehicle: text("rider_vehicle").$type<import("@/modules/delivery/words").Vehicle | "">().notNull().default(""),
+  riderPlate: text("rider_plate").notNull().default(""),
+  askedAt: when("asked_at").notNull().defaultNow(),
+  answeredAt: when("answered_at"),
+  collectedAt: when("collected_at"),
+  closedAt: when("closed_at"),
+});
+
 export const mails = pgTable("mails", {
   id: uuid().primaryKey().defaultRandom(),
   storeId: uuid("store_id"),

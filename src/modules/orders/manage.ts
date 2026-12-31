@@ -1,3 +1,4 @@
+import { isBooked } from "@/modules/delivery/people";
 import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, getTableColumns, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { asStore, type Tx } from "@/db/client";
@@ -173,6 +174,7 @@ export const nameRider = (who: Actor, id: string, name: string, phone: string) =
   asStore(who.storeId, async (tx) => {
     const order = await lock(tx, id);
     if (order.riderBy !== "shop" || !isOpen(order.status)) throw new StoreProblem("The rider for this order can no longer be changed.");
+    if (await isBooked(tx, id)) throw new StoreProblem("Someone on èki is asked to deliver this. Take that request back first.");
     await tx.update(orders).set({ riderName: name, riderPhone: phone }).where(eq(orders.id, id));
     await record(tx, who.storeId, who.personId, "order.rider", { order: order.number });
     return order.key;

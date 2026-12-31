@@ -134,6 +134,8 @@ test("a shop takes an order, is paid by transfer, delivers, refunds and shares t
   await page.getByRole("link", { name: "1001" }).click();
   await page.getByRole("button", { name: "The money is in my account" }).click();
   await settle(page, "Payment received");
+  // Folded away when there are people on èki to ask.
+  if (!(await page.getByLabel("Rider's name").isVisible())) await page.getByText("Use your own rider").click();
   await page.getByLabel("Rider's name").fill("Musa Bello");
   await page.getByLabel("Rider's phone").fill("08039998888");
   await page.getByRole("button", { name: "Save rider" }).click();

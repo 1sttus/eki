@@ -10,7 +10,7 @@ A feature is marked done only when it works end to end and a test covers it.
 | 4. Subscriptions | Not started |
 | 5. Marketplace, part one | Built and tested, except the assistant's own answers. See below |
 | 6. Marketplace, part two | Not started |
-| 7. Dispatch | Not started |
+| 7. Dispatch | Started: accounts for delivery people, asking and answering. No live map |
 | 8. Adverts | Not started |
 | 9. 3D mall | Not started |
 
@@ -109,7 +109,7 @@ Brought forward before subscriptions.
 
 **Not built**
 - Paid and premium places on the front page
-- Booking and tracking riders inside èki, which is phase 7
+- Following a rider on a map, which is phase 7
 - Reviews, favourites and following a shop
 
 ## Stage 0 of the audit plan: Repairs
@@ -232,3 +232,22 @@ Brought forward before subscriptions.
 - Waiting times are worked out from the length each seller gives. They are estimates
 - No reviews, no choosing a particular barber, no paid extras on a package, and no link with Google Calendar
 - Updates reach customers on their order page. Emails wait for Resend
+
+## Delivery people
+
+Waits for database steps 0018 and 0019 before it can be published.
+
+**Works and tested**
+- Anyone signs up from the front page or eki.space/deliver with their name, number, vehicle, plate and areas, and accepts the policies. An administrator approves or refuses with a reason. A new name, number or vehicle has to be approved again
+- The shop, or the customer when they book the rider, chooses an approved person who is taking work and says what it pays. One open request for an order at a time. They can take it back until the goods are collected
+- The person sees the shop, area, goods and pay first. The address and phone number open once they accept, and close when the delivery ends or èki stops them
+- Unpaid goods cannot be marked as delivered. Goods that must be paid for first cannot be marked as collected either. For pay on delivery, the shop confirms the money while the person is at the door
+- A shop's own rider can still be typed in by hand. Practice shops cannot book real people
+
+**Decisions**
+- What each side may see and do is enforced in the database: column grants, row rules, and two functions through which a person reads and moves only their own jobs
+- èki never holds the delivery fee
+
+**Known limits**
+- No live map, no ratings, no check of identity papers. The administrator calls the person
+- A request reaches the person on their page. The email waits for Resend

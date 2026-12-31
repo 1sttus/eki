@@ -26,6 +26,7 @@ const questions: [string, ReactNode][] = [
   ["Do I need an account to buy?", "Yes. It is free, and the same account works in every shop. You can look around without one."],
   ["Who am I buying from?", "The shop. Every shop on èki is its own business, with its own prices, delivery and returns. èki gives them the space and keeps the record of your order."],
   ["How do I pay?", "Each shop chooses. You may be able to pay on delivery, when you collect, or by bank transfer. You see the choices before you order."],
+  ["Can I deliver for shops on èki?", <>Yes. <a className="link" href="/deliver">Sign up as a delivery person</a>, and once èki approves you, shops and customers can ask you to bring their orders.</>],
   ["What does a shop cost?", "Opening a shop and its web address are free. Showing your goods on the èki market needs a subscription."],
 ];
 
@@ -48,10 +49,11 @@ export default async function Landing() {
         </section>
 
         <section aria-label="What you can do on èki" className={`${page} pt-3 md:pt-6`}>
-          <ul className="grid gap-3 md:grid-cols-3 md:gap-6">
+          <ul className="grid gap-3 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
             <Door color="#007A43" ground="#E3F6EA" title="Buy" href="/market" go="Enter the market">See what every shop has on sale. Fill one cart from as many shops as you like, and follow each order.</Door>
             <Door color="#E0A400" ground="#FFF4D6" title="Sell" href="/sell" go="Open your shop, free">Get your own online shop with a design, a web address, stock and orders you can run from your phone.</Door>
             <Door color="#06331F" ground="#EEF4F0" title="Offer a service" href={`${appUrl("/sign-up")}?next=/new`} go="Start taking bookings">Barbing, make-up, design, cleaning, photography and more. Customers book you from your own page.</Door>
+            <Door color="#C8232B" ground="#FBEDEC" title="Deliver" href="/deliver" go="Sign up as a delivery person">Bring orders from shops to customers. Say where you ride, choose the deliveries you want, and get paid by whoever books you.</Door>
           </ul>
         </section>
 

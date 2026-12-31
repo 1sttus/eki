@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { asAdmin, asCheckout, asPerson, asPublic, asStore, asAuth, type Tx } from "@/db/client";
-import { assets, auditLog, customers, daysOff, deliveryAreas, discounts, notices, orderEvents, orderFiles, orderLines, orderMessages, orders, mails, payments, productPhotos, products, productVariants, refundRequests, refunds, stockMoves, storeInvites, storeSettings, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
+import { deliveryJobs, assets, auditLog, customers, daysOff, deliveryAreas, discounts, notices, orderEvents, orderFiles, orderLines, orderMessages, orders, mails, payments, productPhotos, products, productVariants, refundRequests, refunds, stockMoves, storeInvites, storeSettings, storeDomains, storeMembers, storeProfiles, stores, users } from "@/db/schema";
 import { askRefund, placeOrder } from "@/modules/orders/checkout";
 import { confirmMoney, writeRefund } from "@/modules/orders/manage";
 import { invite } from "@/modules/stores/team";
@@ -56,6 +56,9 @@ beforeAll(async () => {
   await writeRefund(who, orderB.id, 50, "test");
   await askRefund(b.store, orderB.key, "A private reason");
   await invite(b.store, b.person, "new@example.com", "order_manager");
+  await owner.query("update orders set rider_by = 'shop', address = '1 Private Road' where id = $1", [orderB.id]);
+  await owner.query("insert into couriers (user_id, name, phone, vehicle, region, areas, status) values ($1, 'Rider', '08030000000', 'foot', 'Lagos', 'Ikeja', 'approved')", [b.person]);
+  await owner.query("insert into delivery_jobs (store_id, order_id, courier_id, asked_by, fee_minor) select $1, $2, id, 'shop', 100 from couriers where user_id = $3", [b.store, orderB.id, b.person]);
   await asStore(b.store, async (tx) => {
     await tx.insert(daysOff).values({ storeId: b.store, day: "2030-01-01" });
     await tx.insert(orderMessages).values({ storeId: b.store, orderId: orderB.id, sender: "shop", body: "Private" });
@@ -65,7 +68,7 @@ beforeAll(async () => {
 });
 afterAll(() => owner.end());
 
-const tenantTables = { stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog, storeSettings, productVariants, customers, deliveryAreas, discounts, orders, orderLines, orderEvents, stockMoves, payments, refunds, refundRequests, notices, storeInvites, daysOff, orderMessages, orderFiles };
+const tenantTables = { deliveryJobs, stores, storeProfiles, storeDomains, storeMembers, assets, products, productPhotos, auditLog, storeSettings, productVariants, customers, deliveryAreas, discounts, orders, orderLines, orderEvents, stockMoves, payments, refunds, refundRequests, notices, storeInvites, daysOff, orderMessages, orderFiles };
 
 describe("one shop against another", () => {
   test.each(Object.entries(tenantTables))("reads only its own %s", async (_, table) => {

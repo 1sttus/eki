@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { asStore } from "@/db/client";
-import { customers, deliveryAreas, discounts, notices, orders, refundRequests, storeProfiles, storeSettings, type Hours } from "@/db/schema";
+import { deliveryJobs, customers, deliveryAreas, discounts, notices, orders, refundRequests, storeProfiles, storeSettings, type Hours } from "@/db/schema";
 import { env } from "@/lib/env";
 import { urlFor } from "@/lib/hosts";
 import { parseMoney } from "@/lib/money";
@@ -203,6 +203,7 @@ export async function forgetCustomer(storeId: string, id: string, _: FormState, 
       const ids = theirs.map((o) => o.id);
       await tx.update(orders).set({ name: "Details removed", phone: "", email: "", address: "", note: "" }).where(inArray(orders.id, ids));
       await tx.update(notices).set({ text: "Order from a customer whose details were removed" }).where(inArray(notices.orderId, ids));
+      await tx.update(deliveryJobs).set({ dropoff: "", note: "" }).where(inArray(deliveryJobs.orderId, ids));
       await tx.update(refundRequests).set({ reason: "" }).where(inArray(refundRequests.orderId, ids));
       cleared = ids;
     }

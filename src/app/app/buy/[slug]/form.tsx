@@ -1,4 +1,5 @@
 "use client";
+import { useAuth } from "@clerk/nextjs";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
 import { useReady } from "@/lib/use-bags";
@@ -36,6 +37,7 @@ export const Pick = ({ name, value, checked, onChange, title, aside, children }:
 
 export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, options, place: shopPlace, days, returns, questions, policies }: { policies: string; /** What the seller of a package asks before starting. */ questions: Record<string, string[]>; place: string; days: [string, string]; storeId: string; shopName: string; shopHref: string; buyer: { name: string; email: string; phone: string }; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
   const { lines, ready, open } = useBag();
+  const { getToken } = useAuth();
   const loaded = useReady();
   const [picked, setPlace] = useState("");
   const ways = waysFor(lines.map((l) => l.item.serviceAt), { pickup: options.pickup, rider: options.rider, areas: options.areas.length > 0 });
@@ -104,6 +106,8 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
     setBusy(true);
     attempt.current ||= crypto.randomUUID();
     try {
+      // A sign-in lasts a minute and is renewed while the page is awake. A phone that has slept needs a new one first.
+      await Promise.race([getToken().catch(() => null), new Promise((r) => setTimeout(r, 5_000))]);
       const result = await sendOrder(storeId, {
         attempt: attempt.current, lines: wanted, method, place, code, expectedMinor: quote.totalMinor,
         name: read("name"), phone: read("phone"), email: read("email"), address: read("address"), note: read("note"), day: read("day"), time: read("time"), startsAt: chosen && "at" in chosen ? chosen.at : null, joinLine: Boolean(chosen && "line" in chosen), coming: read("coming"), answers: asks.map((_, i) => read(`answer-${i}`)),

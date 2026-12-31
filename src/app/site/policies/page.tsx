@@ -46,7 +46,10 @@ const parts: { id: string; title: string; key?: string; body: ReactNode }[] = [
       <li>The order page says who books the rider: the shop or the customer. Whoever books the rider agrees the fee and is responsible for choosing them.</li>
       <li>A rider should check the package against the order when collecting it, and must not release unpaid goods until the shop confirms the payment.</li>
       <li>Customers should check a rider&apos;s name against the order page before handing over money or taking goods.</li>
-      <li>Riders are independent. They are not employed by èki.</li>
+      <li>People who <a className="link" href="/deliver">deliver with èki</a> give their name, phone number and vehicle, and èki looks at them before anyone can choose them. They are independent. They are not employed by èki.</li>
+      <li>Whoever books a delivery on èki pays the person directly. èki does not hold that money.</li>
+      <li>A delivery person must not hand over goods that are not paid for. They cannot mark an order as delivered until the shop has confirmed the payment.</li>
+      <li>A delivery person sees a customer&apos;s name, phone number and address only after accepting the delivery, and only until it is done. They may use them for that delivery and nothing else.</li>
     </ul>
   </> },
   { id: "refunds", title: "Returns and refunds", body: <>

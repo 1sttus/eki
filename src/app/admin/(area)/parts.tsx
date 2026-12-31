@@ -24,6 +24,7 @@ const names: Record<string, string> = {
   "order.moved": "Moved an order on", "order.paid": "Confirmed a payment", "order.cancelled": "Cancelled an order", "order.declined": "Turned down an order", "order.refund_declined": "Refused a refund request", "order.rider": "Named a rider", "order.sold": "Recorded a sale in person", "mail.again": "Tried an email again", "order.refunded": "Refunded an order",
   "stock.set": "Changed stock", "products.imported": "Added products from a spreadsheet", "customer.updated": "Changed a customer's details", "customer.forgotten": "Removed a customer's details",
   "discount.added": "Made a discount code", "discount.on": "Turned on a discount code", "discount.off": "Turned off a discount code", "data.downloaded": "Downloaded records",
+  "courier.approved": "Approved a delivery person", "courier.refused": "Refused a delivery person", "order.asked_rider": "Asked someone to deliver",
   "team.invited": "Invited someone", "team.joined": "Joined the team", "team.role": "Changed someone's role", "team.removed": "Removed someone from the team", "settings.updated": "Changed settings",
 };
 export const ActivityTable = ({ rows, shops = true }: { rows: Awaited<ReturnType<typeof activity>>; shops?: boolean }) =>

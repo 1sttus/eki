@@ -13,7 +13,8 @@ import { confirmPayment } from "@/modules/payments/service";
 import { readStyle } from "@/modules/storefront/catalogue";
 import { layoutOf } from "@/modules/storefront/designs";
 import { DemoNote, Look } from "@/modules/storefront/storefront";
-import { CancelButton, EmptyBag, PayButton, RefundForm, RiderForm, SentButton, Watch } from "./buttons";
+import { isActive, jobText, vehicles } from "@/modules/delivery/words";
+import { AskForm, CancelButton, EmptyBag, PayButton, RefundForm, RiderForm, SentButton, StopAsking, Watch } from "./buttons";
 import { Decide, HereButton, Keep, MoveForm, PickPicture, Say } from "./service";
 
 export const metadata = { title: "Your order", robots: { index: false }, referrer: "no-referrer" as const };
@@ -43,6 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (back || late) found = (await load(key))!;
 
   const { order: o, shop, lines, events, payment, refunds, requests, work, diary } = found;
+  const trip = found.delivery?.job ?? null;
   const job = isJob(o.style), talk = isTalk(o), shoot = o.style === "shoot";
   const now = new Date();
   const turn = diary && planLine(diary.entries, diary.rules.chairs, now);
@@ -172,7 +174,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {!o.doneAt && booked && <p className="mt-4">You asked for the service on {booked}.</p>}
           {o.riderBy === "shop" && o.riderName && <p className="mt-4">Your rider is <strong className="font-semibold">{o.riderName}</strong>. <a className="font-medium underline underline-offset-4" href={`tel:${o.riderPhone.replace(/[^\d+]/g, "")}`}>Call {o.riderPhone}</a></p>}
           {o.riderBy === "customer" && o.riderName && <p className="mt-4">Your rider is <strong className="font-semibold">{o.riderName}</strong>, {o.riderPhone}.</p>}
-          {o.riderBy === "customer" && at >= 0 && at < 4 && <RiderForm orderKey={key} name={o.riderName} phone={o.riderPhone} ready={o.status === "ready"} />}
+          {trip && trip.status !== "withdrawn" && <p className="mt-4 rounded-[min(var(--card-r),0.8rem)] bg-(--tile) p-4 font-medium">{jobText(trip)}{trip.riderPlate && ` Number plate ${trip.riderPlate}.`}</p>}
+          {trip && (trip.status === "asked" || trip.status === "accepted") && <StopAsking orderKey={key} />}
+          {o.riderBy === "customer" && at >= 0 && at < 4 && !(trip && isActive(trip.status)) && !o.riderName && found.delivery && found.delivery.people.length > 0 && <AskForm key={trip?.id} orderKey={key} currency={o.currency} people={found.delivery.people.map((p) => ({ id: p.id, text: `${p.name}, ${vehicles[p.vehicle].toLowerCase()}. ${p.areas}` }))} />}
+          {o.riderBy === "customer" && at >= 0 && at < 4 && !(trip && isActive(trip.status)) && <RiderForm orderKey={key} name={o.riderName} phone={o.riderPhone} ready={o.status === "ready"} />}
         </section>}
         <section className="mt-10">
           <h2 className="text-2xl">What has happened</h2>

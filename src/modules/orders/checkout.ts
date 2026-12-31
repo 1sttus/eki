@@ -1,3 +1,4 @@
+import { isBooked, latestJob, listOffered } from "@/modules/delivery/people";
 import { createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { asCheckout, asPublic, type Tx } from "@/db/client";
@@ -6,7 +7,7 @@ import { env } from "@/lib/env";
 import { formatMoney } from "@/lib/money";
 import { PROVIDER } from "@/modules/payments/gateways";
 import { OutOfStock, returnStock, takeStock } from "./stock";
-import type { Method } from "./workflow";
+import { isOpen, type Method } from "./workflow";
 import { lineEnds, lineNow } from "./diary";
 import { isLocked, readWork } from "./jobs";
 import { readDiary, readSlot } from "./schedule";
@@ -266,6 +267,8 @@ export const orderForCustomer = (storeId: string, key: string) =>
       payment: (await tx.select().from(payments).orderBy(desc(payments.createdAt)).limit(1))[0] ?? null,
       refunds: await tx.select({ amountMinor: refunds.amountMinor, status: refunds.status }).from(refunds),
       requests: await tx.select().from(refundRequests).orderBy(desc(refundRequests.askedAt)),
+      /** Who can bring it, when the customer books that. A practice shop is not offered real people. */
+      delivery: order.riderBy === "customer" && !shop.store.demo ? { job: await latestJob(tx, order.id), people: isOpen(order.status) ? await listOffered(tx, shop.profile.region) : [] } : null,
       work: isTalk(order) ? await readWork(tx, order.id, isLocked(order)) : [],
       /** The line it is in, or the day it is booked for. */
       diary: order.style === "visit" && isLive(order) ? await readDiary(tx, storeId, key, true) : null,
@@ -344,7 +347,7 @@ export const cancelByCustomer = (storeId: string, key: string) =>
 export const nameRider = (storeId: string, key: string, name: string, phone: string) =>
   asCheckout(storeId, key, async (tx) => {
     const [order] = await tx.select().from(orders).for("update");
-    if (order?.riderBy !== "customer" || !["new", "accepted", "preparing", "ready"].includes(order.status)) return false;
+    if (order?.riderBy !== "customer" || !["new", "accepted", "preparing", "ready"].includes(order.status) || (await isBooked(tx, order.id))) return false;
     await tx.update(orders).set({ riderName: name, riderPhone: phone }).where(eq(orders.id, order.id));
     await tx.insert(notices).values({ storeId, kind: "order", text: `${name} is the rider for order ${order.number}`, orderId: order.id });
     return true;

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Area, Form, Input, Tick } from "@/components/form";
+import { Area, Choose, Form, Input, Tick } from "@/components/form";
 import { Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
 import { marketUrl, shopUrl } from "@/lib/shop-url";
+import { askToDeliver, stopAsking } from "@/modules/delivery/actions";
+import { latestJob, listOffered } from "@/modules/delivery/people";
+import { isActive, jobText, vehicles } from "@/modules/delivery/words";
 import { moneyIn } from "@/modules/orders/checkout";
 import { lasts } from "@/modules/orders/diary";
 import { mayMove } from "@/modules/orders/checkout";
@@ -28,8 +31,9 @@ const Card = ({ title, children }: { title: string; children: ReactNode }) => <s
 export default async function Page({ params }: { params: Promise<{ id: string; order: string }> }) {
   const { id, order: orderId } = await params;
   const { role } = await requireStore(id, "store.view");
-  const found = await asStore(id, async (tx) => ({ current: await readStore(tx), team: await listTeam(tx), read: await readOrder(tx, orderId), work: await readWork(tx, orderId) }));
+  const found = await asStore(id, async (tx) => ({ current: await readStore(tx), team: await listTeam(tx), read: await readOrder(tx, orderId), work: await readWork(tx, orderId), trip: await latestJob(tx, orderId) }));
   if (!found.read) notFound();
+  const { trip } = found;
   const { work } = found;
   const { current: { store, country, slug }, team, read: { order: o, lines, events, payments, refunds, requests, goodsOut } } = found;
   const request = requests.find((r) => r.status === "open");
@@ -50,6 +54,8 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
   const booked = o.lineAt ? "Today, in the line" : bookedText(o, country.locale);
   const job = isJob(o.style), talk = isTalk(o), timed = isTimed(o.style);
   const waitMoney = (o.method === "transfer" || (job && o.status === "sent")) && o.payment !== "paid" && (isOpen(o.status) || o.status === "expired");
+  // A practice shop is never offered real people.
+  const people = edit && o.riderBy === "shop" && isOpen(o.status) && !store.demo ? await asStore(id, (tx) => listOffered(tx, found.current.profile.region)) : [];
   const riderForm = <Form action={saveRider.bind(null, id, o.id)} button="Save rider" look="btn-quiet"><Input label="Rider's name" name="name" maxLength={80} initial={o.riderName} /><Input label="Rider's phone" name="phone" type="tel" maxLength={20} initial={o.riderPhone} /></Form>;
   return (
     <Manage id={id} title={`${o.doneAt && !job ? "Booking" : "Order"} ${o.number}`} active="Orders" back={{ href: `/stores/${id}/orders`, text: "Back to orders" }} aside={<Status status={o.status}>{statusName(o)}</Status>}>
@@ -77,6 +83,13 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
                 <Form action={confirmMoney.bind(null, id, o.id)} button="The money is in my account" busy="Saving" look="btn" />
                 {o.payment === "claimed" && <Form action={notReceived.bind(null, id, o.id)} button="I cannot find it" busy="Saving" look="btn-quiet" />}
               </div>
+            </section>
+          )}
+          {edit && trip?.status === "collected" && o.payment !== "paid" && !waitMoney && isOpen(o.status) && (
+            <section className="border-2 border-line p-5">
+              <h2 className="text-xl">{trip.riderName} has the goods. {money(o.totalMinor)} is to be paid at the door</h2>
+              <p className="mt-1.5 text-soft">They cannot hand the goods over until you confirm. Confirm once the money is with you, or {trip.riderName} tells you they have it.</p>
+              <div className="mt-4"><Form action={confirmMoney.bind(null, id, o.id)} button="The customer has paid" busy="Saving" look="btn" /></div>
             </section>
           )}
           {o.doneAt && o.style !== "project" && (
@@ -173,10 +186,16 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
             ) : <p>{counter ? "Sold in person." : o.riderBy === "customer" ? "The customer sends a rider." : o.doneAt ? doneAtName[o.doneAt] : o.pickup ? "The customer collects it." : o.area}</p>}
           </Card>
           {o.riderBy && (o.riderName || (isOpen(o.status) && contacts)) && (
-            <Card title="Dispatch rider">
+            <Card title="Delivery person">
+              {trip && trip.status !== "withdrawn" && <p className="mb-3 bg-white p-3 leading-snug">{jobText(trip)}{trip.riderPlate && ` Number plate ${trip.riderPlate}.`}</p>}
               {o.riderName && <p><span className="block break-words font-medium">{o.riderName}</span><a className="link py-1" href={`tel:${o.riderPhone.replace(/[^\d+]/g, "")}`}>{o.riderPhone}</a></p>}
               {o.riderBy === "customer" ? <p className="mt-1 text-soft">{o.riderName ? "Booked by the customer. Check the name before you hand the order over." : "The customer books the rider, and their details show here once they add them."}</p>
-                : edit && isOpen(o.status) && (o.riderName ? <details className="mt-2"><summary className="link cursor-pointer">Change rider</summary><div className="mt-3">{riderForm}</div></details> : <><p className="mb-4 text-soft">You book the rider. Add who it is and your customer sees it on their order page.</p>{riderForm}</>)}
+                : edit && isOpen(o.status) && (trip && isActive(trip.status) ? trip.status !== "collected" && <Form action={stopAsking.bind(null, id, o.id)} button="Take this request back" look="btn-quiet" className="mt-3" />
+                : <>
+                    {!o.riderName && <p className="mb-4 text-soft">You book the delivery and pay for it. Your customer sees who is coming on their order page.</p>}
+                    {people.length > 0 && <details className="mt-2" open={!o.riderName}><summary className="link cursor-pointer">Ask someone on èki</summary><div className="mt-3"><Form key={trip?.id ?? "first"} action={askToDeliver.bind(null, id, o.id)} button="Ask them" busy="Asking"><Choose label="Who?" name="courier" options={[["", "Choose someone"], ...people.map((p) => [p.id, `${p.name}, ${vehicles[p.vehicle].toLowerCase()}. ${p.areas}`] as const)]} /><Input label={`What you will pay them (${o.currency})`} name="fee" inputMode="decimal" initial={o.deliveryMinor ? plain(o.deliveryMinor) : ""} hint="You pay them yourself. èki does not hold this money." /><Input label="Note for them (optional)" name="note" maxLength={300} /></Form></div></details>}
+                    <details className="mt-3" open={!o.riderName && !people.length}><summary className="link cursor-pointer">{o.riderName ? "Change to someone else" : "Use your own rider"}</summary><div className="mt-3">{riderForm}</div></details>
+                  </>)}
             </Card>
           )}
           <Card title="Payment">
