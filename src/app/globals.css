@@ -83,9 +83,7 @@
 /* A number that changes in answer to a tap. */
 .cart-count { animation: cart-count 0.32s cubic-bezier(0.2, 1.6, 0.4, 1); }
 @keyframes cart-count { from { transform: scale(0.5); } }
-.stage-slide:not([hidden]) { animation: stage-slide 0.35s ease-out; }
-@keyframes stage-slide { from { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .cart-count, .stage-slide:not([hidden]) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cart-count { animation: none; } }
 
 /* On a phone every page is a screen of an app: tabs at the foot, sheets that slide up, and a soft change between screens. */
 html { -webkit-tap-highlight-color: transparent; }

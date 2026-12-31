@@ -48,7 +48,7 @@ test("a barber is booked for a time and runs a line, on èki or by WhatsApp, and
 
   // The market has the seller's own category, and the service is with the barbers.
   const buyer = await (await browser.newContext({ storageState: await page.context().storageState() })).newPage();
-  await buyer.goto(url(null));
+  await buyer.goto(url(null, "/market"));
   await expect(buyer.getByRole("link", { name: own }).first()).toBeAttached();
   await buyer.goto(url(null, "/categories?in=other"));
   await expect(buyer.getByRole("link", { name: own })).toBeVisible();

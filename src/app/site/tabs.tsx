@@ -16,7 +16,7 @@ export async function MarketTabs({ active, away, signedOut }: { active?: MarketT
   return (
     <TabBar label="Main" className="border-t border-line bg-white">
       <Leaving />
-      <a href={at("/")} aria-current={on("home")} className={look}><TabIcon name="home" />Home</a>
+      <a href={at("/market")} aria-current={on("home")} className={look}><TabIcon name="home" />Home</a>
       <a href={at("/categories")} aria-current={on("categories")} className={look}><TabIcon name="grid" />Categories</a>
       <a href={at("/shops")} aria-current={on("shops")} className={look}><TabIcon name="shop" />Shops</a>
       <CartLink href={at("/cart")} current={active === "cart"} initial={jar.get(BAGS)?.value ?? ""} className={look} word="" icon="h-6 w-6" />

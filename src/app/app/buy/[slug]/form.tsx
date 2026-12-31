@@ -34,7 +34,7 @@ export const Pick = ({ name, value, checked, onChange, title, aside, children }:
   </label>
 );
 
-export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, options, place: shopPlace, days, returns, questions }: { /** What the seller of a package asks before starting. */ questions: Record<string, string[]>; place: string; days: [string, string]; storeId: string; shopName: string; shopHref: string; buyer: { name: string; email: string; phone: string }; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
+export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, options, place: shopPlace, days, returns, questions, policies }: { policies: string; /** What the seller of a package asks before starting. */ questions: Record<string, string[]>; place: string; days: [string, string]; storeId: string; shopName: string; shopHref: string; buyer: { name: string; email: string; phone: string }; money: { currency: string; decimals: number; locale: string }; options: Options; returns: string }) {
   const { lines, ready, open } = useBag();
   const loaded = useReady();
   const [picked, setPlace] = useState("");
@@ -212,6 +212,7 @@ export function CheckoutForm({ storeId, shopName, shopHref, buyer, money, option
             </dl>
           )}
           <button className="shop-btn mt-5 w-full" disabled={busy || !loaded || Boolean(problem) || !hasWay(ways)}>{label}</button>
+          <p className="mt-3 text-[15px] leading-snug text-(--muted)">{ways.booking ? "Look at the finished work before you pay what is left." : method === "delivery" ? "Inspect the goods before you pay. The shop hands them over once you have paid." : "Check the pictures and details before you pay, and inspect the goods as soon as you get them."} <a href={policies} target="_blank" className="whitespace-nowrap underline underline-offset-4">èki policies</a></p>
           {returns && <details className="mt-4 text-[15px]"><summary className="cursor-pointer font-medium">Returns</summary><p className="mt-1 whitespace-pre-line text-(--muted)">{returns}</p></details>}
         </section>
       </form>

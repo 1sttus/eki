@@ -23,7 +23,7 @@ test("two people open shops, stay apart, and an administrator can suspend one", 
 
   // From the landing page to an open shop.
   await ada.goto(url(null));
-  await ada.getByRole("link", { name: /^(Sell on èki|See how|Open)/ }).first().click();
+  await ada.getByRole("link", { name: "Sell on èki" }).first().click();
   await expect(ada).toHaveURL(/\/sell$/);
   await ada.getByLabel("What is your shop called?").fill("Ada Fabrics");
   await expect(ada.getByText(own ? "ada-fabrics.localhost" : "localhost/shop/ada-fabrics")).toBeVisible();
@@ -359,7 +359,7 @@ test("sign-in rules and password reset", async ({ page, browser }) => {
   await page.getByLabel("New password").fill(changed);
   await page.getByRole("button", { name: "Save password" }).click();
   // Someone with no shop is here to buy, so signing in opens the market. Their orders are one tap away.
-  await expect(page).toHaveURL(url(null));
+  await expect(page).toHaveURL(url(null, "/market"));
   await expect(page.getByRole("link", { name: "Cart, 0 items" })).toBeVisible();
   // On eki.space the app tells the market that someone is signed in. Browsers do not share cookies between *.localhost
   // addresses, so this checks what the app sends and then hands it over, as a browser would.
@@ -374,7 +374,7 @@ test("sign-in rules and password reset", async ({ page, browser }) => {
   await signIn(elsewhere, email);
   await expect(elsewhere.getByText("do not match an account")).toBeVisible();
   await signInOnNewDevice(elsewhere, email, changed);
-  await expect(elsewhere).toHaveURL(url(null));
+  await expect(elsewhere).toHaveURL(url(null, "/market"));
   await elsewhere.goto(url("app", "/account"));
   await elsewhere.getByRole("button", { name: "Sign out" }).click();
   await expect(elsewhere.getByRole("heading", { name: "Sign in" })).toBeVisible();

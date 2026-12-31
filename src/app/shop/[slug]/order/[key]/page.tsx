@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
-import { shopBase, shopUrl } from "@/lib/shop-url";
+import { marketUrl, shopBase, shopUrl } from "@/lib/shop-url";
 import { about, clock, planLine, plus } from "@/modules/orders/diary";
 import { changesLeft, isLocked } from "@/modules/orders/jobs";
 import { Thread } from "@/modules/orders/thread";
@@ -164,6 +164,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <div className="text-(--muted)"><dt>{methodFor(o)}</dt><dd>{paymentName(o)}</dd></div>
             {refunds.filter((r) => r.status !== "failed").map((r, i) => <div key={i}><dt>{r.status === "done" ? "Refunded" : "Refund on its way"}</dt><dd>{money(r.amountMinor)}</dd></div>)}
           </dl>
+          {!stopped && !o.doneAt && o.payment !== "paid" && o.totalMinor > 0 && <p className="mt-4 text-[15px] text-(--muted)">{o.method === "delivery" ? "Inspect the goods before you pay. The shop hands them over once you have paid." : "Pay only the way this page shows, and inspect the goods as soon as you get them."} <a href={marketUrl("/policies#customers")} className="whitespace-nowrap underline underline-offset-4">èki policies</a></p>}
         </section>
         {o.style !== "project" && <section className="mt-10">
           <h2 className="text-2xl">{o.riderBy === "customer" ? "Where your rider collects" : o.doneAt ? "When and where" : o.pickup ? "Collecting" : "Delivering to"}</h2>

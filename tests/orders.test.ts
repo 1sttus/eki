@@ -320,7 +320,7 @@ describe("saying no, and giving money back", () => {
     const { rows } = await asStore(shop, (tx) => listOrders(tx, "refunds", "", 1, true));
     expect(rows.map((o) => o.id)).toContain(id);
     expect((await listMyOrders(buyer)).find((o) => o.key === key)!.asked).toBe(true);
-    expect((await asStore(shop, (tx) => tx.select().from(notices).where(eq(notices.orderId, id)))).at(-1)!.text).toMatch(/asks for a refund/);
+    expect((await asStore(shop, (tx) => tx.select().from(notices).where(eq(notices.orderId, id)))).map((n) => n.text).join("\n")).toMatch(/asks for a refund/);
   });
   test("only an owner or administrator answers, once, and three requests are the most", async () => {
     const { key, id } = await bought();

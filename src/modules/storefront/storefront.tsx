@@ -7,6 +7,7 @@ import { BagButton, BagProvider, type BagItem } from "./bag";
 import { captionOf } from "./captions";
 import { corners, letters, type LayoutKey, type Style } from "./catalogue";
 import { homes } from "./homes";
+import { Closer } from "./closer";
 import { MarketHeader, MarketListing } from "./market";
 import { Listing, ProductPage } from "./pages";
 import { PhoneBar, ShopTabs } from "./phone";
@@ -14,7 +15,7 @@ import { Icon, Mark, reach, sectionPath, sectionsOf, src, wide, type Product, ty
 
 interface Design { display: string; text: string; page?: string; ink?: string; muted?: string; line?: string; tile?: string; radius: string; center?: boolean; light?: boolean; search?: boolean; look?: string; bar?: string; barInk?: string }
 const designs: Record<LayoutKey, Design> = {
-  market: { display: "Plus Jakarta Sans Variable", text: "Plus Jakarta Sans Variable", radius: "0px", page: "color-mix(in srgb, var(--shop-strong) 4%, #f5f6f5)", ink: "#15201a", muted: "#56605a", line: "#dbe0dd", tile: "#ffffff", bar: "#ffffff", look: "[&_:is(.shop-btn,.shop-btn-quiet)]:rounded-none" },
+  market: { display: "Libre Caslon Condensed Variable", text: "Plus Jakarta Sans Variable", radius: "0px", page: "#ffffff", ink: "#15201a", muted: "#56605a", line: "#dbe0dd", tile: "#f4f6f5", bar: "#ffffff", look: "[&_:is(.shop-btn,.shop-btn-quiet)]:rounded-none [&_:is(.shop-btn,.shop-btn-quiet)]:font-sans" },
   glow: { display: "Archivo Variable", text: "Archivo Variable", radius: "1.5rem", look: "[&_:is(h1,h2)]:[font-stretch:118%]" },
   lounge: { display: "Gabarito Variable", text: "Lexend Variable", radius: "1.5rem", page: "var(--shop-tint)", tile: "#ffffff", line: "color-mix(in srgb, var(--shop-strong) 24%, var(--shop-tint))" },
   gallery: { display: "Libre Caslon Condensed Variable", text: "Familjen Grotesk Variable", radius: "0px", page: "#000000", ink: "#ffffff", muted: "#b9b9b9", line: "#454545", tile: "#1b1b1b", look: "[&_:is(h1,h2)]:!font-normal" },
@@ -120,7 +121,7 @@ function Footer({ market, ...props }: Props & { market: string }) {
             {instagram && <li><a href={`https://www.instagram.com/${instagram}/`} rel="noreferrer" className={link}>Instagram</a></li>}
           </ul>
         </div>
-        <p className={`${wide} pb-8 text-[15px]`}><a href={market} className="underline underline-offset-4">More shops on èki</a></p>
+        <p className={`${wide} pb-8 text-[15px]`}><a href={market} className="mr-6 underline underline-offset-4">More shops on èki</a><a href={marketUrl("/policies")} className="underline underline-offset-4">èki policies</a></p>
       </div>
     </footer>
   );
@@ -149,7 +150,7 @@ export function Look({ color, layout, style: own = {}, children }: { color: stri
     "--night": `color-mix(in srgb, ${c.strong} 34%, #0a0c08)`, "--glow": `color-mix(in srgb, ${c.color} 42%, #ffffff)`, "--bar": design.bar ?? "var(--page)", "--bar-ink": design.barInk ?? "var(--ink)",
     "--font-display": `"${design.display}", "Lexend Variable", sans-serif`, "--font-sans": `"${design.text}", "Lexend Variable", sans-serif`,
     // A shop keeps its own headings and corners, whatever èki's own pages use.
-    "--head-weight": layout === "market" ? 700 : 600, "--wide": layout === "market" ? "96rem" : "80rem", "--head-space": "-0.025em", "--radius-md": "14px", "--radius-lg": "24px",
+    "--head-weight": layout === "market" ? 500 : 600, "--wide": layout === "market" ? "90rem" : "80rem", "--head-space": "-0.025em", "--radius-md": "14px", "--radius-lg": "24px",
   } as CSSProperties;
   return <div style={style} className={`flex min-h-dvh flex-col bg-(--page) font-sans text-base leading-relaxed text-(--ink) ${design.look ?? ""}`}>{children}</div>;
 }
@@ -186,9 +187,9 @@ export function Storefront({ view, checkout = null, sends = true, demo = false, 
         {view.kind !== "home" && <PhoneBar {...props} view={view} />}
         <div className={view.kind === "home" ? "contents" : "contents max-md:hidden"}>{market ? <><Strip {...props} /><MarketHeader {...props} /></> : <Header {...props} design={design} />}</div>
         {view.kind !== "product" && visits.length > 0 && <div className={`mx-auto w-full max-w-(--wide) px-4 pt-3 md:px-6 md:pt-5`}><LiveLine storeId={shop.id} minutes={Math.min(...visits)} className="md:w-fit" /></div>}
-        {view.kind === "home" ? <Home {...props} /> : view.kind === "list" ? market ? <MarketListing {...props} {...view} /> : <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} checkout={checkout} />}
-        <Footer {...props} market={marketUrl()} />
-        <ShopTabs {...props} view={view} market={marketUrl()} />
+        {view.kind === "home" ? <><Home {...props} /><Closer {...props} orders={Boolean(checkout)} chat={Boolean(chat)} /></> : view.kind === "list" ? market ? <MarketListing {...props} {...view} /> : <Listing {...props} {...view} /> : <ProductPage {...props} product={view.product} photos={view.photos} checkout={checkout} />}
+        <Footer {...props} market={marketUrl("/market")} />
+        <ShopTabs {...props} view={view} market={marketUrl("/market")} />
       </BagProvider>
     </Look>
   );

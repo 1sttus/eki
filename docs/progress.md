@@ -181,6 +181,15 @@ Brought forward before subscriptions.
 **Written, but tested only against a stand-in**
 - Paystack and Resend. No request has reached either. Both wait for accounts
 
+## A landing page, fuller shops and policies
+
+- eki.space opens with a landing page. The market moved to `eki.space/market`. Shoppers who sign in, the phone tabs and the saved app all open the market
+- The Market design, which every new shop starts with, is rebuilt: an awning in the shop's colour, a large opening, sections, new in, price cuts, a row for each section and one large feature. Rows only appear when a shop has enough goods to fill them. The carousel is gone, because it hid goods behind arrows
+- Every design now ends with a closer look at a few goods, in the seller's own words, and how buying from that shop works
+- The Oven design no longer talks about baking, because shops that do not bake wear it
+- `/policies`, in plain words. It is a draft until a lawyer has read it. No exclusion of blame removes a right that consumer law gives
+- No database change
+
 ## The market street: a new look for eki.space
 
 - The home page opens with shops side by side under awnings in their own colours, each with one real product in its window. The list of categories is large type with pictures in the shape of the accent on the è

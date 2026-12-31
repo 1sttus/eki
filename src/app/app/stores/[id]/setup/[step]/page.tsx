@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { asStore } from "@/db/client";
-import { addressParts, shopLabel } from "@/lib/shop-url";
+import { addressParts, marketUrl, shopLabel } from "@/lib/shop-url";
 import { readKnown, listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { finishProducts } from "@/modules/stores/actions";
 import { namedKinds } from "@/modules/marketplace/service";
@@ -75,7 +75,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
           {missing.length ? (
             <ul className="space-y-3">{missing.map((m) => <li key={m.text}><Link className="link" href={`/stores/${id}/setup/${m.step}`}>{m.text}</Link></li>)}</ul>
           ) : (
-            <div className="flex flex-wrap items-start gap-3"><PublishForm id={id} open label="Open my shop" /><a className="btn-quiet" href={`/stores/${id}/preview`} target="_blank">Preview it first</a></div>
+            <><div className="mb-7 border-l-4 border-market bg-mint p-5"><p className="font-semibold">Goods must be paid for before you hand them to a customer, in person or online.</p><p className="mt-1.5">See the money in your own account first. By opening your shop you accept the <a className="link" href={marketUrl("/policies#sellers")} target="_blank">èki policies</a>.</p></div><div className="flex flex-wrap items-start gap-3"><PublishForm id={id} open label="Open my shop" /><a className="btn-quiet" href={`/stores/${id}/preview`} target="_blank">Preview it first</a></div></>
           )}
         </SetupFrame>
       );
