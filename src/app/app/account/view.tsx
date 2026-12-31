@@ -52,7 +52,7 @@ export async function AccountView({ person, shops }: { person: Account; shops: A
               ))}
             </ul>
           ) : <p className="mt-3 text-lg">When you order from any shop on èki, you can follow it here.</p>}
-          <a href={marketUrl()} className={`${shops.length ? "btn-quiet" : "btn"} mt-6`}>Go shopping</a>
+          <a href={marketUrl("/market")} className={`${shops.length ? "btn-quiet" : "btn"} mt-6`}>Go shopping</a>
         </section>
         {!shops.length && (
           <section className="bg-sheet p-6">

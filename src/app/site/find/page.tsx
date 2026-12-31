@@ -63,7 +63,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
     <Market search q={q} category={aisle?.key} tab="categories">
       <main className="flex-1 pb-8 pt-3 md:pb-20 md:pt-8">
         <div className={frame}>
-          {aisle && <nav aria-label="Where you are" className="mb-1 text-[15px]"><a className="link" href="/">Market</a> / {kind ? <a className="link" href={aisleHref(aisle.key)}>{aisle.name}</a> : aisle.name}</nav>}
+          {aisle && <nav aria-label="Where you are" className="mb-1 text-[15px]"><a className="link" href="/market">Market</a> / {kind ? <a className="link" href={aisleHref(aisle.key)}>{aisle.name}</a> : aisle.name}</nav>}
           <h1 className="break-words text-[clamp(2.1rem,5vw,3.8rem)]">{q ? `Results for ${q}` : (kind?.name ?? aisle?.name ?? (offer ? "Prices cut now" : "Everything on the market"))}</h1>
           <p className="mt-1 text-soft">{total === 1 ? "1 item" : `${total} items`}{q && aisle ? ` in ${kind?.name ?? aisle.name}` : ""}</p>
           {close && goods.length > 0 && <p className="mt-2 text-lg">Nothing matches all of that. These come close.</p>}
@@ -78,7 +78,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
               {goods.length ? <GoodsGrid goods={goods} cols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" /> : (
                 <div className="bg-mint p-6 md:p-10">
                   <p className="max-w-lg text-lg">{at > 1 ? "There is nothing on this page." : narrowed ? "Nothing fits those limits. Clear them to see more." : q ? "No shop has that yet. Try fewer words, or ask for it in your own words and èki will suggest what comes close." : "Nothing is on sale here yet."}</p>
-                  <p className="mt-6 flex flex-wrap gap-3">{at > 1 ? <a href={link({})} className="btn">First page</a> : narrowed ? <a href={link({ min: "", max: "", offer: "", ready: "" })} className="btn">Clear limits</a> : <a href="/#ask-eki" className="btn">Ask èki</a>}<a href="/shops" className="btn-quiet">See the shops</a></p>
+                  <p className="mt-6 flex flex-wrap gap-3">{at > 1 ? <a href={link({})} className="btn">First page</a> : narrowed ? <a href={link({ min: "", max: "", offer: "", ready: "" })} className="btn">Clear limits</a> : <a href="/market#ask-eki" className="btn">Ask èki</a>}<a href="/shops" className="btn-quiet">See the shops</a></p>
                 </div>
               )}
               {pages > 1 && goods.length > 0 && (

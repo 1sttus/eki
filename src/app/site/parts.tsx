@@ -40,18 +40,18 @@ function Aisles({ aisles }: { aisles: Aisle[] }) {
 
 /**
  * Around every marketplace page. With `search`, the header has the search box and the departments.
- * On a phone it is an app: tabs at the foot, and one bar at the top with the way back and the search box, or `title` in its place.
+ * On a phone it is an app: tabs at the foot, and one bar at the top with the way back and the search box, or `title` in its place. The landing page has the name and no way back.
  */
-export async function Market({ search, q = "", category = "", tab, title, children }: { search?: boolean; q?: string; category?: string; tab?: MarketTab; title?: string; children: ReactNode }) {
+export async function Market({ search, q = "", category = "", tab, title, landing, children }: { landing?: boolean; search?: boolean; q?: string; category?: string; tab?: MarketTab; title?: string; children: ReactNode }) {
   const [aisles, jar] = await Promise.all([search ? listAisles() : [], cookies()]);
   const signedIn = jar.has(SIGNED_IN), home = tab === "home";
-  const foot = [["/find", "Everything on sale"], ["/shops", "Shops"], ["/sell", "Sell on èki"], [appUrl("/account"), "Your orders"], ["/credits", "Credits"]] as const;
+  const foot = [["/market", "The market"], ["/shops", "Shops"], ["/sell", "Sell on èki"], [appUrl("/account"), "Your orders"], ["/policies", "Policies"], ["/credits", "Credits"]] as const;
   const top = "flex min-h-11 items-center whitespace-nowrap px-3 font-medium hover:text-market-deep";
   return (
     <div className="market flex min-h-dvh flex-col">
       <header className={`app-bar sticky z-30 bg-white md:top-0 ${home ? "max-md:-top-14" : "max-md:top-0"}`}>
         <div className={`${page} flex flex-wrap items-center gap-x-3 gap-y-1 py-2 max-md:gap-x-1 md:gap-y-2.5 md:py-3 md:gap-x-5`}>
-          {!home && <Back href="/" className="-ml-2 md:hidden" />}
+          {!home && !landing && <Back href="/market" className="-ml-2 md:hidden" />}
           <span className={`flex ${search && !home ? "max-md:hidden" : "max-md:h-12 max-md:items-center"}`}><Logo /></span>
           {title && <span aria-hidden className="font-display text-xl font-bold md:hidden">{title}</span>}
           {aisles.length > 0 && <button type="button" popoverTarget="aisles" className={`${top} gap-2.5 max-md:hidden md:ml-3`}><svg {...line} className="h-6 w-6"><path d="M4 8h16M4 16h16" /></svg><span className="max-lg:sr-only">All categories</span></button>}
@@ -63,12 +63,12 @@ export async function Market({ search, q = "", category = "", tab, title, childr
             </form>
           )}
           <nav aria-label="èki" className="ml-auto flex items-center max-md:hidden">
-            <a className={`${top} ${search ? "max-lg:hidden" : ""}`} href="/shops">Shops</a>{!search && <a className={top} href="/find">Everything on sale</a>}
+            <a className={`${top} ${search ? "max-lg:hidden" : ""}`} href="/shops">Shops</a>{!search && <a className={top} href="/market">The market</a>}
             <a className={`${top} gap-2 max-md:px-2`} href={appUrl(signedIn ? "/account" : "/sign-in")}><Person /><span className="max-[359px]:sr-only">{signedIn ? "Account" : "Sign in"}</span></a>
             <CartLink initial={jar.get(BAGS)?.value ?? ""} className={`${top} gap-3.5 max-md:px-2 md:mr-3`} />
             <a className={`${top} max-md:hidden bg-ink !px-5 text-white hover:bg-market-deep hover:!text-white`} href="/sell">Sell on èki</a>
           </nav>
-          {home && <a href="/sell" className="ml-auto flex min-h-11 items-center font-medium text-market-deep underline underline-offset-4 md:hidden">Sell on èki</a>}
+          {(home || landing) && <a href="/sell" className="ml-auto flex min-h-11 items-center font-medium text-market-deep underline underline-offset-4 md:hidden">Sell on èki</a>}
         </div>
         {aisles.length > 0 && <Aisles aisles={aisles} />}
       </header>
@@ -76,7 +76,7 @@ export async function Market({ search, q = "", category = "", tab, title, childr
       <footer className={`mt-auto ${search ? "" : "md:pt-20"}`}>
         <div className={`px-3 pb-6 md:hidden ${search ? "pt-10" : "pt-10"}`}>
           <Install />
-          <ul className="mt-4 flex flex-wrap justify-center gap-x-5 text-[15px] text-soft">{foot.filter(([, text]) => text !== "Shops").map(([href, text]) => <li key={href}><a href={href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{text}</a></li>)}</ul>
+          <ul className="mt-4 flex flex-wrap justify-center gap-x-5 text-[15px] text-soft">{foot.filter(([href]) => href !== "/shops" && href !== "/market").map(([href, text]) => <li key={href}><a href={href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{text}</a></li>)}</ul>
         </div>
         <div className="bg-ink text-white max-md:hidden">
           <Awning className="h-16" />

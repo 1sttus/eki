@@ -63,7 +63,7 @@ export async function Manage({ id, title, active, back, aside, children }: { id:
         <ul className="-mt-2 divide-y divide-line">
           {more.map(([text, href]) => <li key={text}><Link href={href} aria-current={text === active ? "page" : undefined} className="flex min-h-13 items-center font-medium aria-[current]:text-market-deep">{text}</Link></li>)}
           <li><Link href="/" className="flex min-h-13 items-center font-medium">All your shops</Link></li>
-          <li><a href={marketUrl()} className="flex min-h-13 items-center font-medium">Go shopping</a></li>
+          <li><a href={marketUrl("/market")} className="flex min-h-13 items-center font-medium">Go shopping</a></li>
         </ul>
         <div className="mt-4"><SignOut /></div>
       </Sheet>

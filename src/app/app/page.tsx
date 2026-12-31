@@ -9,6 +9,6 @@ export const metadata = { title: "Your account" };
 export default async function Page() {
   const person = await requirePerson();
   const shops = await listMyStores(person.id);
-  if (!shops.length) redirect(marketUrl());
+  if (!shops.length) redirect(marketUrl("/market"));
   return <AccountView person={person} shops={shops} />;
 }

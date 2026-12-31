@@ -86,7 +86,7 @@ export function Oven(props: Props) {
           <div className="mx-auto max-w-2xl rounded-[2rem] bg-white px-3 py-5 shadow-[0_0_2.5rem_2rem_#fff]">
             <h1 className="break-words !font-extrabold !leading-[0.98] !tracking-[-0.045em]" style={sized(headline, 4.9)}>{headline}</h1>
             {description && <p className="mx-auto mt-4 line-clamp-4 max-w-md text-lg leading-snug">{description}</p>}
-            <a href={`${base}/shop`} className="mt-6 inline-flex gap-1 font-display font-bold"><span className="flex min-h-12 items-center rounded-xl bg-(--shop) px-6 text-(--shop-on)">See what is baking</span><span className="grid w-12 place-items-center rounded-xl bg-(--ink) text-white"><Arrow /></span></a>
+            <a href={`${base}/shop`} className="mt-6 inline-flex gap-1 font-display font-bold"><span className="flex min-h-12 items-center rounded-xl bg-(--shop) px-6 text-(--shop-on)">See everything</span><span className="grid w-12 place-items-center rounded-xl bg-(--ink) text-white"><Arrow /></span></a>
           </div>
         </div>
         {shop.profile.coverId && <Cover {...props} className="relative mx-auto -mt-16 mb-24 block aspect-[16/9] w-full max-w-4xl rounded-[1.75rem] md:-mt-24 md:mb-32" />}
@@ -105,7 +105,7 @@ export function Oven(props: Props) {
       {!items.length && <Empty {...props} />}
       {rest.map((g, i) => (
         <section key={g.name} className="mx-2.5 mt-2.5 rounded-[1.75rem] px-4 py-8 md:mx-4 md:mt-4 md:rounded-[2.25rem] md:px-8 md:py-12" style={{ background: `color-mix(in srgb, ${icing[i % 6]} 38%, #fff)` }}>
-          <h2 className="mx-auto mb-5 max-w-7xl text-[clamp(2rem,6vw,3.5rem)] !font-extrabold">{g.name || "Everything we bake"}</h2>
+          <h2 className="mx-auto mb-5 max-w-7xl text-[clamp(2rem,6vw,3.5rem)] !font-extrabold">{g.name || "Everything we have"}</h2>
           <div className="mx-auto max-w-7xl"><Grid {...props} ratio="aspect-square" items={g.items.slice(0, 8)} /></div>
         </section>
       ))}

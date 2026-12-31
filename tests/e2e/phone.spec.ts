@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { url } from "./helpers";
 
 test("on a phone the market is an app, and on a computer it is not", async ({ page, browser, request }) => {
-  await page.goto(url(null));
+  await page.goto(url(null, "/market"));
   const tabs = page.getByRole("navigation", { name: "Main" });
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   await tabs.getByRole("link", { name: "Categories" }).click();
   await expect(page).toHaveURL(url(null, "/categories"));
   await page.getByRole("link", { name: "Back" }).click();
-  await expect(page).toHaveURL(url(null, "/"));
+  await expect(page).toHaveURL(url(null, "/market"));
 
   // The filters are a sheet from the bottom.
   await page.goto(url(null, "/find"));
@@ -22,7 +22,7 @@ test("on a phone the market is an app, and on a computer it is not", async ({ pa
   const fresh = await page.context().newPage();
   await fresh.goto(url(null, "/shops"));
   await fresh.getByRole("link", { name: "Back" }).click();
-  await expect(fresh).toHaveURL(url(null, "/"));
+  await expect(fresh).toHaveURL(url(null, "/market"));
 
   // It can be kept on the home screen.
   const manifest = await request.get(url(null, "/app.webmanifest"));
@@ -32,7 +32,7 @@ test("on a phone the market is an app, and on a computer it is not", async ({ pa
   for (const icon of icons) expect((await request.get(url(null, icon.src))).headers()["content-type"], icon.src).toBe("image/png");
 
   const desk = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false })).newPage();
-  await desk.goto(url(null));
+  await desk.goto(url(null, "/market"));
   await expect(desk.getByRole("navigation", { name: "Main" })).toBeHidden();
   await expect(desk.getByRole("button", { name: "All categories" })).toBeVisible();
 });

@@ -1,89 +1,95 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { addressParts, appUrl, marketUrl } from "@/lib/shop-url";
-import { listAisles, listStalls, searchGoods, type Goods } from "@/modules/marketplace/service";
-import { Assistant } from "./assistant";
+import { listStalls, searchGoods } from "@/modules/marketplace/service";
 import { ClaimAddress } from "./free-shop";
-import { aisleHref, GoodsCard, GoodsGrid, Market, page, Stalls } from "./parts";
-import { Accent, Street, type Front } from "./street";
+import { GoodsGrid, Market, page, Stalls } from "./parts";
+import storefront from "./storefront.webp";
+import { Awning } from "./street";
 
 export const metadata: Metadata = {
-  title: { absolute: "èki, the market for small shops" }, description: "Buy from small shops in one place. See everything on sale, look by category, or ask for what you want.",
+  title: { absolute: "èki, the market for small shops" }, description: "Buy from small shops in one place, or open your own shop free with your own web address.",
   alternates: { canonical: marketUrl() },
 };
 
-/** What the assistant is offered to start with, picked from what is really on sale. */
-const ideasFor = (goods: Goods[]) => [...goods.slice(1, 3).map((g) => `Something like ${g.name.toLowerCase()}`), "Help me choose a gift"];
-/** One is shown at four times the size, so this fills rows of two, four and five. */
-const SHOWN = 37;
+/** One way to use èki. The whole panel is the link. */
+const Door = ({ color, ground, title, href, go, children }: { color: string; ground: string; title: string; href: string; go: string; children: ReactNode }) => (
+  <li className="group relative flex flex-col" style={{ background: ground }}>
+    <Awning color={color} className="h-14 md:h-16" />
+    <h2 className="px-5 pt-8 text-[clamp(2.2rem,3.6vw,3.2rem)] md:px-7 md:pt-12">{title}</h2>
+    <p className="px-5 pt-3 md:px-7 md:text-lg md:leading-snug">{children}</p>
+    <p className="mt-auto px-5 pb-6 pt-8 md:px-7 md:pb-8"><a href={href} className="inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-4 after:absolute after:inset-0 group-hover:decoration-2">{go}</a></p>
+  </li>
+);
 
-export default async function Home() {
-  const [{ goods, total }, { goods: offers }, aisles, stalls] = await Promise.all([searchGoods({ limit: SHOWN }), searchGoods({ offer: true, ready: true, limit: 12 }), listAisles(), listStalls(60, true)]);
-  // The street has one thing from each of several shops. What stands there does not lead the list below as well.
-  const windows = [...new Map(goods.filter((g) => g.image && !g.soldOut).reverse().map((g) => [g.store, g])).values()].reverse();
-  const fronts = windows.flatMap((g): Front[] => { const stall = stalls.find((s) => s.id === g.store); return stall ? [{ goods: g, stall }] : []; }).slice(0, 5);
-  const inStreet = new Set(fronts.map((f) => f.goods.id));
-  const lead = goods.find((g) => g.image && !g.soldOut && !inStreet.has(g.id)) ?? goods.find((g) => g.image);
-  const everything = lead ? [lead, ...goods.filter((g) => g !== lead)] : goods;
-  const kinds = aisles.flatMap((a) => a.kinds.map((k) => ({ ...k, department: a.key })));
+const questions: [string, ReactNode][] = [
+  ["Do I need an account to buy?", "Yes. It is free, and the same account works in every shop. You can look around without one."],
+  ["Who am I buying from?", "The shop. Every shop on èki is its own business, with its own prices, delivery and returns. èki gives them the space and keeps the record of your order."],
+  ["How do I pay?", "Each shop chooses. You may be able to pay on delivery, when you collect, or by bank transfer. You see the choices before you order."],
+  ["What does a shop cost?", "Opening a shop and its web address are free. Showing your goods on the èki market needs a subscription."],
+];
+
+export default async function Landing() {
+  const [{ goods }, stalls] = await Promise.all([searchGoods({ ready: true, limit: 24 }), listStalls(3, true)]);
+  // One thing from each shop first, so the taste of the market is a varied one.
+  const pictured = goods.filter((g) => g.image);
+  const taste = [...new Set([...new Map([...pictured].reverse().map((g) => [g.store, g])).values()].reverse().concat(pictured))].slice(0, 5);
   const h2 = "text-[clamp(2.1rem,4.6vw,3.6rem)]";
   return (
-    <Market search tab="home">
+    <Market landing>
       <main className="flex-1">
-        <div className={`${page} pt-5 md:pt-10`}>
-          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 pb-5 md:pb-8">
-            <h1 className="max-w-[13ch] text-[clamp(2.7rem,6.2vw,5.6rem)] !leading-[0.94] md:max-w-none">Small shops, all on one street</h1>
-            <p className="max-w-[19rem] md:pb-1.5 md:leading-snug">Get your store space on èki for free, with your own URL. <a href="#free" className="link whitespace-nowrap">See how</a></p>
+        <section className="relative overflow-hidden bg-[#d3d1ce]">
+          <div className={`${page} relative z-10 pt-9 text-center md:pt-14`}>
+            <h1 className="mx-auto max-w-[15ch] text-[clamp(3rem,8vw,7rem)] !leading-[0.92] md:max-w-none">Your market. Your world.</h1>
+            <p className="mx-auto mt-4 max-w-md text-lg leading-snug md:mt-6 md:max-w-2xl md:text-xl">Goods and services from small shops, all in one place. Come in and look around, or open a shop of your own.</p>
+            <p className="mt-6 flex flex-wrap justify-center gap-3 md:mt-8"><a href="/market" className="btn-dark">Enter the market</a><a href={`${appUrl("/sign-up")}?next=/new`} className="btn-quiet">Open your shop, free</a></p>
           </div>
-        </div>
-        {fronts.length > 0 && <div className="mx-auto max-w-[96rem] md:px-6"><Street fronts={fronts} /></div>}
-
-        {kinds.length > 1 && (
-          <section aria-labelledby="kinds" className={`${page} pt-16 md:pt-28`}>
-            <h2 id="kinds" className="font-sans !text-lg !font-semibold !tracking-normal">Shop by category</h2>
-            <ul className="mt-3 flex flex-wrap items-center gap-x-[0.55em] gap-y-1 font-display text-[clamp(1.75rem,4.9vw,4.1rem)] leading-[1.18] tracking-[-0.02em] md:mt-5">
-              {kinds.slice(0, 24).map((k) => (
-                <li key={k.key} className="max-w-full"><a href={aisleHref(k.department, k.key)} className="kind">{k.image && <Accent image={k.image} />}<span className="min-w-0 break-words">{k.name}</span></a></li>
-              ))}
-              <li><a href="/categories" className="link font-sans text-lg tracking-normal">All categories</a></li>
-            </ul>
-          </section>
-        )}
-
-        {offers.length > 1 && (
-          <section aria-labelledby="offers" className="mt-16 bg-sun py-10 md:mt-28 md:py-16">
-            <div className={`${page} lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10`}>
-              <div className="flex items-end justify-between gap-5 lg:flex-col lg:items-start lg:justify-start"><h2 id="offers" className={h2}>Prices cut now</h2><a href="/find?offer=1" className="shrink-0 py-1.5 font-medium underline underline-offset-4 hover:no-underline">See all</a></div>
-              <ul className="-mx-3 mt-5 flex snap-x scroll-px-3 gap-3 overflow-x-auto px-3 pb-3 [scrollbar-color:var(--color-ink)_transparent] [scrollbar-width:thin] md:gap-5 lg:mx-0 lg:mt-0 lg:scroll-px-0 lg:px-0">{offers.map((g) => <li key={g.id} className="w-44 shrink-0 snap-start md:w-60"><GoodsCard g={g} onSun /></li>)}</ul>
-            </div>
-          </section>
-        )}
-
-        <section aria-labelledby="everything" className={`${page} pt-16 md:pt-28`}>
-          <h2 id="everything" className={h2}>Everything on the market</h2>
-          {goods.length ? (
-            <>
-              <ul className="-mx-3 mb-6 mt-3 flex gap-6 overflow-x-auto border-b border-line px-3 [scrollbar-width:none] md:mx-0 md:mb-8 md:gap-8 md:px-0">
-                {[{ key: "", name: "All" }, ...aisles].map((a) => <li key={a.key}><a href={a.key ? aisleHref(a.key) : "/find"} className="flex min-h-12 items-center whitespace-nowrap font-medium hover:text-market-deep hover:underline hover:underline-offset-8">{a.name}</a></li>)}
-              </ul>
-              <GoodsGrid goods={everything} lead={Boolean(lead)} />
-              {total > goods.length && <p className="mt-10 text-center md:mt-14"><a href="/find" className="btn-dark">See all {total} items</a></p>}
-            </>
-          ) : <p className="mt-3 text-lg">The first shops are setting up. <a className="link" href="/sell">Open yours</a></p>}
+          <img src={storefront.src} width={1600} height={1000} alt="A green shop front with the èki.space sign" fetchPriority="high" className="relative -mt-4 block h-[23rem] w-full object-cover object-[48%_50%] [mask-image:linear-gradient(transparent,#000_16%)] md:-mt-8 md:h-[clamp(26rem,64vh,48rem)] md:object-[50%_36%]" />
         </section>
 
-        <section id="ask-eki" aria-labelledby="ask-title" className="mt-16 scroll-mt-20 bg-ink py-12 text-white md:mt-28 md:py-24">
-          <div className={`${page} grid gap-x-16 gap-y-6 lg:grid-cols-2`}>
-            <h2 id="ask-title" className="max-w-[12ch] text-[clamp(2.7rem,6.4vw,5.2rem)] !leading-[0.96]">Not sure what to get? Ask èki</h2>
-            <div className="min-w-0 lg:self-end"><Assistant ideas={ideasFor(goods)} /></div>
+        <section aria-label="What you can do on èki" className={`${page} pt-3 md:pt-6`}>
+          <ul className="grid gap-3 md:grid-cols-3 md:gap-6">
+            <Door color="#007A43" ground="#E3F6EA" title="Buy" href="/market" go="Enter the market">See what every shop has on sale. Fill one cart from as many shops as you like, and follow each order.</Door>
+            <Door color="#E0A400" ground="#FFF4D6" title="Sell" href="/sell" go="Open your shop, free">Get your own online shop with a design, a web address, stock and orders you can run from your phone.</Door>
+            <Door color="#06331F" ground="#EEF4F0" title="Offer a service" href={`${appUrl("/sign-up")}?next=/new`} go="List your services">Barbing, make-up, design, cleaning, photography and more. Customers find you and order from your own page.</Door>
+          </ul>
+        </section>
+
+        {taste.length > 2 && (
+          <section aria-labelledby="taste" className={`${page} pt-16 md:pt-28`}>
+            <div className="mb-6 flex items-baseline justify-between gap-5 md:mb-9"><h2 id="taste" className={h2}>On the market now</h2><a href="/market" className="link shrink-0 py-1.5">See everything</a></div>
+            <GoodsGrid goods={taste} cols="grid-cols-2 md:grid-cols-5 max-md:[&>li:nth-child(5)]:hidden" />
+          </section>
+        )}
+
+        <section aria-labelledby="care" className="mt-16 bg-ink py-12 text-white md:mt-28 md:py-24">
+          <div className={`${page} grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]`}>
+            <div>
+              <h2 id="care" className="max-w-[11ch] text-[clamp(2.7rem,6.4vw,5.2rem)] !leading-[0.96]">Look first, then pay</h2>
+              <p className="mt-6"><a href="/policies" className="inline-flex min-h-11 items-center font-medium text-sun underline underline-offset-4 hover:no-underline">Read the èki policies</a></p>
+            </div>
+            <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:self-end [&_dd]:mt-2 [&_dd]:text-white/85 [&_dt]:font-display [&_dt]:text-[1.8rem] [&_dt]:leading-tight">
+              <div><dt>When you buy</dt><dd>Check the goods before you pay, whenever you meet the shop or its rider. If you pay online first, check them the moment they arrive.</dd></div>
+              <div><dt>When you sell</dt><dd>Get paid before you hand goods over, in person or online. See the money in your account. A screenshot is not proof.</dd></div>
+              <div><dt>Stay on èki</dt><dd>Pay only the way your order page shows. èki cannot trace or answer for deals made somewhere else.</dd></div>
+              <div><dt>Keep the record</dt><dd>Every order has its own page and a receipt. Keep both until you are happy.</dd></div>
+            </dl>
           </div>
         </section>
 
         {stalls.length > 0 && (
           <section aria-labelledby="stalls" className={`${page} pt-16 md:pt-28`}>
-            <div className="mb-6 flex items-baseline justify-between gap-5 md:mb-9"><h2 id="stalls" className={h2}>Shops on the market</h2><a href="/shops" className="link shrink-0 py-1.5">All shops</a></div>
-            <Stalls stalls={stalls.slice(0, 6)} />
+            <div className="mb-6 flex items-baseline justify-between gap-5 md:mb-9"><h2 id="stalls" className={h2}>Meet some of the shops</h2><a href="/shops" className="link shrink-0 py-1.5">All shops</a></div>
+            <Stalls stalls={stalls} />
           </section>
         )}
+
+        <section aria-labelledby="questions" className={`${page} grid gap-x-16 gap-y-6 pt-16 md:pt-28 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]`}>
+          <h2 id="questions" className={h2}>Good to know</h2>
+          <div className="border-t border-line">
+            {questions.map(([q, a]) => <details key={q} className="group border-b border-line"><summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-5 py-3 text-lg font-semibold hover:text-market-deep [&::-webkit-details-marker]:hidden">{q}<svg viewBox="0 0 24 24" aria-hidden className="h-6 w-6 shrink-0 transition-transform group-open:rotate-45 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></summary><p className="max-w-prose pb-5 text-lg text-soft">{a}</p></details>)}
+          </div>
+        </section>
 
         <section id="free" aria-labelledby="free-shop-title" className="mt-16 scroll-mt-20 overflow-hidden bg-mint md:mt-28">
           <ClaimAddress around={addressParts()} signUp={appUrl("/sign-up")} frame={page}>

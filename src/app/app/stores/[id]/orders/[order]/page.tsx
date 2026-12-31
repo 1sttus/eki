@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Area, Form, Input, Tick } from "@/components/form";
 import { Notice } from "@/components/ui";
 import { asStore } from "@/db/client";
-import { shopUrl } from "@/lib/shop-url";
+import { marketUrl, shopUrl } from "@/lib/shop-url";
 import { moneyIn } from "@/modules/orders/checkout";
 import { readOrder } from "@/modules/orders/manage";
 import { isOpen, methodFor, needsManager, needsMoney, nextStep, owesRefund, paymentName, statusName, stepName } from "@/modules/orders/workflow";
@@ -154,6 +154,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; o
             </Card>
           )}
           <Card title="Payment">
+            {!o.doneAt && !counter && isOpen(o.status) && o.payment !== "paid" && o.totalMinor > 0 && <p className="mb-3 bg-mint p-3 leading-snug"><strong>Not paid yet.</strong> Get paid before you or a rider hand these goods over. See the money in your account first. <a className="link whitespace-nowrap" href={marketUrl("/policies#sellers")} target="_blank">èki policies</a></p>}
             <p className="font-medium">{paymentName(o)}</p>
             <p className="text-soft">{o.totalMinor === 0 ? "Nothing to pay" : methodFor(o)}</p>
             {paid && <p className="mt-2 break-all text-[15px] text-soft">{paid.paidAt && dateIn(country, paid.paidAt)}{paid.feeMinor ? `. Paystack's fee was ${money(paid.feeMinor)}` : ""}{paid.provider === "paystack" ? `. Reference ${paid.reference}` : ""}</p>}

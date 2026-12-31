@@ -319,7 +319,17 @@ test("an order can be placed with the keyboard alone", async ({ page, browser })
 
 test("a visitor finds things across shops, and the assistant says when it is only searching", async ({ page }) => {
   const nonsense = `zz${unique()}`;
+  // The front door says what èki is and leads to the market.
   await page.goto(url(null));
+  await expect(page.getByRole("heading", { level: 1, name: "Your market. Your world." })).toBeVisible();
+  await noSideways(page, "the landing page");
+  await page.getByRole("link", { name: "Read the èki policies" }).click();
+  await expect(page.getByText("Goods must be paid for before they are handed to the customer.")).toBeVisible();
+  await expect(page.getByText("Inspect goods before you make payment")).toBeVisible();
+  await noSideways(page, "the policies");
+  await page.goto(url(null));
+  await page.getByRole("link", { name: "Enter the market" }).first().click();
+  await expect(page).toHaveURL(url(null, "/market"));
   await expect(page.getByRole("heading", { name: "Everything on the market" })).toBeVisible();
   // The street leads straight to something each shop sells.
   const street = page.getByRole("list", { name: "Shops on the market" }).getByRole("link");

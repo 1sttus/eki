@@ -98,7 +98,7 @@ function SendAgain({ send, disabled }: { send: Step; disabled: boolean }) {
   return <p><button type="button" className="link" disabled={disabled} onClick={() => void again()}>Send a new code</button> {note && <span role="status">{note}</span>}</p>;
 }
 
-export function SignUpForm({ shop, join, buying }: { shop: string; join: string | null; buying: boolean }) {
+export function SignUpForm({ shop, join, buying, policies }: { policies: string; shop: string; join: string | null; buying: boolean }) {
   const { signUp } = useSignUp();
   const { off, busy, setBusy, error, run } = useSubmit();
   // Spaces as "+", the way Clerk's test mode writes them. It rewrites any other form while loading, which cancels a save in progress.
@@ -144,6 +144,7 @@ export function SignUpForm({ shop, join, buying }: { shop: string; join: string 
         {/* Clerk draws its bot check here when it needs one. */}
         <div id="clerk-captcha" />
         <button className="btn w-full" disabled={off}>{busy ? "Creating account" : "Create account"}</button>
+        <p className="text-[15px] text-soft">By creating an account you accept the <a className="link" href={policies} target="_blank">èki policies</a>.</p>
         {!buying && <p>Already have one? <Link className="link" href={`/sign-in${carry(join)}`}>Sign in</Link></p>}
       </form>
     </AuthFrame>

@@ -3,10 +3,14 @@
 **Brand.** The name is written èki, lower case with the accent, also at the start of a sentence. The artwork is the owner's èki.space wordmark. `Logo` (never under 120 px wide) and `Symbol`, the short "è", are in `src/components/ui.tsx`. The browser icons are in `src/app`; `favicon.ico` holds the supplied pictures saved again with transparency, because Next.js refuses the supplied file. Market green `#00A35A` is for large shapes. Text and buttons use the deeper `#007A43`, because white on market green is too faint to read at small sizes (3.3 to 1). Sun `#FFC21A` is the accent, forest `#06331F` the text and dark ground, mint `#E3F6EA` the pale ground. Plus Jakarta Sans, the brand's supporting typeface, for text, buttons and prices everywhere on èki. Large headings on the market's own pages are in Libre Caslon Condensed (`.market` in `globals.css`), and small ones stay in the sans.
 
 **The market is a street.** What makes èki look like èki, in `src/app/site/street.tsx`:
-- *The awning.* Every shop stands under a striped awning in its own colour, on the home page, in the list of shops and over the foot of the page. It is the one loud thing, so everything round it is plain white with no boxes.
-- *The street.* The home page opens with several shops side by side, each with one real product in its window. Pointing at a stall opens it wider. On a phone the street moves under a finger. It replaced the big picture with arrows and the two boxes beside it.
+- *The awning.* Every shop stands under a striped awning in its own colour, on the market, in the list of shops and over the foot of the page. It is the one loud thing, so everything round it is plain white with no boxes.
+- *The street.* The market opens with several shops side by side, each with one real product in its window. Pointing at a stall opens it wider. On a phone the street moves under a finger. It replaced the big picture with arrows and the two boxes beside it.
 - *The accent.* Small pictures in the list of categories have the shape and lean of the accent on the è, and straighten when pointed at.
 - The awnings unroll once when the page opens, and not at all for people who ask for less motion.
+
+**The landing page and the market.** `/` says what èki is and shows the ways to use it: buy, sell, offer a service. Its picture is the shop front from the owner's brand files. Everything on sale is on `/market`, which is "Home" in the phone tabs and where a shopper lands after signing in.
+
+**Policies.** `/policies` is one page of plain words, in `src/app/site/policies/page.tsx`, with the date it took effect. Its two main rules (sellers get paid before goods leave their hands, customers inspect before they pay) are repeated where people act on them: opening a shop, a seller's unpaid order, checkout, and the customer's order page.
 
 **Shape.** Square corners on everything but radio buttons, badges, arrows and avatars. Headings are bold. Buttons fill from the left when pointed at. The look follows the stylesheets of a shop template the owner supplied, rebuilt in èki's own code: none of its files are in this repository, because it includes paid icons.
 

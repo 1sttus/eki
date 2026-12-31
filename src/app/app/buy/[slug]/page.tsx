@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { appUrl, shopUrl } from "@/lib/shop-url";
+import { appUrl, marketUrl, shopUrl } from "@/lib/shop-url";
 import { carry } from "@/modules/accounts/join";
 import { getPerson } from "@/modules/accounts/session";
 import { readBag } from "@/modules/orders/bag-link";
@@ -38,7 +38,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <a href={shopUrl(shop.slug)} className="min-w-0 truncate font-display text-2xl font-bold tracking-[-0.03em]">{shop.name}</a>
           <a href={shopUrl(shop.slug, "/shop")} className="shrink-0 py-2 font-medium underline underline-offset-4">Keep shopping</a>
         </header>
-        <CheckoutForm storeId={shop.id} shopName={shop.name} shopHref={shopUrl(shop.slug, "/shop")} buyer={{ name: person.name, email: person.email, phone: person.phone ?? "" }} money={{ currency: shop.currency, decimals: shop.country.currencyDecimals, locale: shop.country.locale }} options={options} place={[...new Set([shop.profile.address, shop.profile.city])].filter(Boolean).join(", ")} days={[dayIn(shop.country.timezone), dayIn(shop.country.timezone, FURTHEST_DAY)]} returns={shop.profile.returns} />
+        <CheckoutForm policies={marketUrl("/policies#customers")} storeId={shop.id} shopName={shop.name} shopHref={shopUrl(shop.slug, "/shop")} buyer={{ name: person.name, email: person.email, phone: person.phone ?? "" }} money={{ currency: shop.currency, decimals: shop.country.currencyDecimals, locale: shop.country.locale }} options={options} place={[...new Set([shop.profile.address, shop.profile.city])].filter(Boolean).join(", ")} days={[dayIn(shop.country.timezone), dayIn(shop.country.timezone, FURTHEST_DAY)]} returns={shop.profile.returns} />
       </BagProvider>
     </Look>
   );
