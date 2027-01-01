@@ -181,6 +181,18 @@ Brought forward before subscriptions.
 **Written, but tested only against a stand-in**
 - Paystack and Resend. No request has reached either. Both wait for accounts
 
+## Three brand colours, a moving landing page, and store pictures
+
+**Works and tested**
+- The owner's three-colour logo and icons, and red, yellow and green across the market
+- A landing page that moves: three shops open on phones, and an order rides from a shop's screen to a door as the page is scrolled. It stands still for people who ask for less motion
+- Shops are shown as online stores, no longer as market stalls, on every page of the market and in the Market design
+- Sellers upload a picture of their store, change it or remove it. A default picture, made from the shop's own colour and goods, stands in until they do
+- No database change: the store picture is the shop's cover photo
+
+**Known limits**
+- A store picture appears on the market as soon as it is uploaded. èki looks at a shop before letting it on, not at each new picture
+
 ## A landing page, fuller shops and policies
 
 - eki.space opens with a landing page. The market moved to `eki.space/market`. Shoppers who sign in, the phone tabs and the saved app all open the market

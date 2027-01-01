@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { asAdmin, asCheckout, asPerson, asPublic, asStore } from "@/db/client";
-import { marketListings, orderLines, orders, payments, products, stores, storeSettings } from "@/db/schema";
+import { assets, storeProfiles, marketListings, orderLines, orders, payments, products, stores, storeSettings } from "@/db/schema";
 import { askAssistant, mayAsk, readQuestion } from "@/modules/marketplace/assistant";
 import { askForPlace, placeOf, readListing } from "@/modules/marketplace/listing";
 import { listAisles, listStalls, searchGoods } from "@/modules/marketplace/service";
@@ -141,6 +141,16 @@ describe("the marketplace", () => {
     expect([await seen(), await place()]).toEqual([all, "listed"]);
     expect((await listStalls(500)).some((s) => s.id === closed)).toBe(false);
     expect(placeOf(null)).toBe("none");
+  });
+  test("a shop shows the picture its owner chose, and none when there is none", async () => {
+    const picture = async () => (await listStalls(500)).find((s) => s.id === open)!.picture;
+    expect(await picture()).toBeNull();
+    const id = crypto.randomUUID();
+    await asStore(open, async (tx) => {
+      await tx.insert(assets).values({ id, storeId: open, kind: "cover", bytes: Buffer.from("x"), mime: "image/webp", width: 1, height: 1 });
+      await tx.update(storeProfiles).set({ coverId: id }).where(eq(storeProfiles.storeId, open));
+    });
+    expect(await picture()).toMatch(new RegExp(`/media/${id}\\?w=960$`));
   });
   test("goods are filed by what they are, unless the seller says otherwise", async () => {
     const kindOf = async (id: string) => (await asStore(open, (tx) => tx.select({ k: products.shownKind }).from(products).where(eq(products.id, id))))[0]!.k;

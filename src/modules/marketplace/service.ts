@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { shopLabel } from "@/lib/shop-url";
 import { cache } from "react";
 import { asPublic } from "@/db/client";
 import { formatMoney } from "@/lib/money";
@@ -105,20 +106,20 @@ export const listAisles = cache(() =>
 /** The kinds sellers have named themselves, so that the next one can use the same words. */
 export const namedKinds = async () => (await listAisles()).flatMap((a) => a.kinds.filter((k) => k.key.startsWith("own:")).map((k) => k.name));
 
-export interface Stall { id: string; name: string; href: string; color: string; about: string; place: string; category: string; demo: boolean; logo: string | null; images: { src: string; name: string }[] }
+export interface Stall { id: string; name: string; href: string; address: string; color: string; about: string; place: string; category: string; demo: boolean; logo: string | null; picture: string | null; images: { src: string; name: string }[] }
 /** Every shop on the market, with its newest pictures. */
 export const listStalls = (limit = 60, stocked = false) =>
   asPublic(async (tx) => {
-    const { rows } = await tx.execute<{ id: string; name: string; slug: string; color: string; headline: string; description: string; city: string; region: string; category: string; demo: boolean; logo_id: string | null; images: { id: string; name: string }[] | null }>(sql`
-      select s.id, s.name, d.slug, f.color, f.headline, f.description, f.city, f.region, coalesce(nullif(s.own_trade, ''), c.name) as category, s.demo, f.logo_id, x.images
+    const { rows } = await tx.execute<{ id: string; name: string; slug: string; color: string; headline: string; description: string; city: string; region: string; category: string; demo: boolean; logo_id: string | null; cover_id: string | null; images: { id: string; name: string }[] | null }>(sql`
+      select s.id, s.name, d.slug, f.color, f.headline, f.description, f.city, f.region, coalesce(nullif(s.own_trade, ''), c.name) as category, s.demo, f.logo_id, f.cover_id, x.images
       from stores s join market_listings m on m.store_id = s.id join store_domains d on d.store_id = s.id and d.is_primary join store_profiles f on f.store_id = s.id join categories c on c.key = s.category
       left join lateral (select json_agg(json_build_object('id', i.image_id, 'name', i.name)) as images from
-        (select p.image_id, p.name from products p where p.store_id = s.id and p.image_id is not null order by p.featured desc, p.created_at desc limit 3) i) x on true
+        (select p.image_id, p.name from products p where p.store_id = s.id and p.image_id is not null order by p.featured desc, p.created_at desc limit 4) i) x on true
       where ${stocked} = false or x.images is not null
       order by s.demo, s.published_at desc limit ${limit}`);
     return rows.map((r): Stall => ({
-      id: r.id, name: r.name, href: shopPath(r.slug), color: r.color, about: r.headline || r.description.slice(0, 120), place: [...new Set([r.city, r.region])].filter(Boolean).join(", "), category: r.category, demo: r.demo,
-      logo: r.logo_id && `${shopPath(r.slug)}/media/${r.logo_id}?w=480`, images: (r.images ?? []).map((i) => ({ src: picture(r.slug, i.id), name: i.name })),
+      id: r.id, name: r.name, href: shopPath(r.slug), address: shopLabel(r.slug), color: r.color, about: r.headline || r.description.slice(0, 120), place: [...new Set([r.city, r.region])].filter(Boolean).join(", "), category: r.category, demo: r.demo,
+      logo: r.logo_id && `${shopPath(r.slug)}/media/${r.logo_id}?w=480`, picture: r.cover_id && `${shopPath(r.slug)}/media/${r.cover_id}?w=960`, images: (r.images ?? []).map((i) => ({ src: picture(r.slug, i.id), name: i.name })),
     }));
   });
 

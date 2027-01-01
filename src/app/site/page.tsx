@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { addressParts, appUrl, marketUrl } from "@/lib/shop-url";
 import { listStalls, searchGoods } from "@/modules/marketplace/service";
+import { Journey } from "./landing/journey";
+import { Opening } from "./landing/opening";
+import { Rider, World } from "./landing/scene";
 import { ClaimAddress } from "./free-shop";
 import { GoodsGrid, Market, page, Stalls } from "./parts";
-import storefront from "./storefront.webp";
-import { Awning } from "./street";
 
 export const metadata: Metadata = {
   title: { absolute: "èki, the market for small shops" }, description: "Buy from small shops in one place, or open your own shop free with your own web address.",
@@ -13,14 +14,20 @@ export const metadata: Metadata = {
 };
 
 /** One way to use èki. The whole panel is the link. */
-const Door = ({ color, ground, title, href, go, children }: { color: string; ground: string; title: string; href: string; go: string; children: ReactNode }) => (
-  <li className="group relative flex flex-col" style={{ background: ground }}>
-    <Awning color={color} className="h-14 md:h-16" />
-    <h2 className="px-5 pt-8 text-[clamp(2.2rem,3.6vw,3.2rem)] md:px-7 md:pt-12">{title}</h2>
+const Door = ({ icon, ground, ink = "var(--color-ink)", title, href, go, children }: { icon: string; ground: string; ink?: string; title: string; href: string; go: string; children: ReactNode }) => (
+  <li className="group relative flex flex-col overflow-hidden rounded-[1.4rem]" style={{ background: ground, color: ink }}>
+    <svg viewBox="0 0 24 24" aria-hidden className="ml-5 mt-6 h-14 w-14 md:ml-7 md:mt-8 md:h-16 md:w-16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
+    <h2 className="px-5 pt-8 text-[clamp(2.2rem,3.6vw,3.2rem)] md:px-7 md:pt-14">{title}</h2>
     <p className="px-5 pt-3 md:px-7 md:text-lg md:leading-snug">{children}</p>
     <p className="mt-auto px-5 pb-6 pt-8 md:px-7 md:pb-8"><a href={href} className="inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-4 after:absolute after:inset-0 group-hover:decoration-2">{go}</a></p>
   </li>
 );
+
+const steps = [
+  ["Choose it", "Order from any shop. You see the price, and how it gets to you, before you say yes.", "var(--color-red)"],
+  ["It sets off", "The shop gets it ready and sends it out. Your order page shows how far it has come.", "var(--color-sun)"],
+  ["It is yours", "Open it at the door and look it over while the rider is still with you.", "var(--color-market)"],
+] as const;
 
 const questions: [string, ReactNode][] = [
   ["Do I need an account to buy?", "Yes. It is free, and the same account works in every shop. You can look around without one."],
@@ -38,20 +45,20 @@ export default async function Landing() {
   return (
     <Market landing>
       <main className="flex-1">
-        <section className="relative overflow-hidden bg-[#d3d1ce]">
-          <div className={`${page} relative z-10 pt-9 text-center md:pt-14`}>
+        <section className="overflow-hidden">
+          <div className={`${page} relative z-10 pt-8 text-center md:pt-12`}>
             <h1 className="mx-auto max-w-[15ch] text-[clamp(3rem,8vw,7rem)] !leading-[0.92] md:max-w-none">Your market. Your world.</h1>
-            <p className="mx-auto mt-4 max-w-md text-lg leading-snug md:mt-6 md:max-w-2xl md:text-xl">Goods and services from small shops, all in one place. Come in and look around, or open a shop of your own.</p>
-            <p className="mt-6 flex flex-wrap justify-center gap-3 md:mt-8"><a href="/market" className="btn-dark">Enter the market</a><a href={`${appUrl("/sign-up")}?next=/new`} className="btn-quiet">Open your shop, free</a></p>
+            <p className="mx-auto mt-4 max-w-md text-lg leading-snug md:mt-5 md:max-w-2xl md:text-xl">Goods and services from small shops, all in one place. Come in and look around, or open a shop of your own.</p>
+            <p className="mt-6 flex flex-wrap justify-center gap-3 md:mt-7"><a href="/market" className="btn">Enter the market</a><a href={`${appUrl("/sign-up")}?next=/new`} className="btn-quiet bg-white">Open your shop, free</a></p>
           </div>
-          <img src={storefront.src} width={1600} height={1000} alt="A green shop front with the èki.space sign" fetchPriority="high" className="relative -mt-4 block h-[23rem] w-full object-cover object-[48%_50%] [mask-image:linear-gradient(transparent,#000_16%)] md:-mt-8 md:h-[clamp(26rem,64vh,48rem)] md:object-[50%_36%]" />
+          <Opening goods={taste} />
         </section>
 
-        <section aria-label="What you can do on èki" className={`${page} pt-3 md:pt-6`}>
+        <section aria-label="What you can do on èki" className={`${page} pt-12 md:pt-20`}>
           <ul className="grid gap-3 md:grid-cols-3 md:gap-6">
-            <Door color="#007A43" ground="#E3F6EA" title="Buy" href="/market" go="Enter the market">See what every shop has on sale. Fill one cart from as many shops as you like, and follow each order.</Door>
-            <Door color="#E0A400" ground="#FFF4D6" title="Sell" href="/sell" go="Open your shop, free">Get your own online shop with a design, a web address, stock and orders you can run from your phone.</Door>
-            <Door color="#06331F" ground="#EEF4F0" title="Offer a service" href={`${appUrl("/sign-up")}?next=/new`} go="List your services">Barbing, make-up, design, cleaning, photography and more. Customers find you and order from your own page.</Door>
+            <Door icon="M3 4h2.5l2 11h10l2-8H6.3M9 19.5h.01M16.5 19.5h.01" ground="var(--color-market-deep)" ink="#fff" title="Buy" href="/market" go="Enter the market">See what every shop has on sale. Fill one cart from as many shops as you like, and follow each order.</Door>
+            <Door icon="M4 5h16v11H4zM2 19.5h20M4 8.5h16M7 12h4" ground="var(--color-sun)" title="Sell" href="/sell" go="Open your shop, free">Get your own online shop with a design, a web address, stock and orders you can run from your phone.</Door>
+            <Door icon="M5 6h14v14H5zM5 10.5h14M9 4v4M15 4v4M9.5 15l2 2 3.5-3.5" ground="var(--color-red-sheet)" title="Offer a service" href={`${appUrl("/sign-up")}?next=/new`} go="List your services">Barbing, make-up, design, cleaning, photography and more. Customers find you and order from your own page.</Door>
           </ul>
         </section>
 
@@ -62,13 +69,25 @@ export default async function Landing() {
           </section>
         )}
 
-        <section aria-labelledby="care" className="mt-16 bg-ink py-12 text-white md:mt-28 md:py-24">
+        <Journey className="journey mt-16 md:mt-28">
+          <div className="journey-stage">
+            <div className={page}>
+              <h2 id="journey" className={h2}>From the screen to your door</h2>
+              <ol className="journey-steps">
+                {steps.map(([title, text, color]) => <li key={title} className="journey-step"><span aria-hidden style={{ background: color }} /><h3 className="mt-2 text-[1.9rem] md:text-[2.4rem]">{title}</h3><p className="mt-1.5 max-w-prose md:text-lg">{text}</p></li>)}
+              </ol>
+            </div>
+            <div aria-hidden className="journey-street"><World /><Rider /></div>
+          </div>
+        </Journey>
+
+        <section aria-labelledby="care" className="bg-market-deep py-12 text-white md:py-24">
           <div className={`${page} grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]`}>
             <div>
               <h2 id="care" className="max-w-[11ch] text-[clamp(2.7rem,6.4vw,5.2rem)] !leading-[0.96]">Look first, then pay</h2>
-              <p className="mt-6"><a href="/policies" className="inline-flex min-h-11 items-center font-medium text-sun underline underline-offset-4 hover:no-underline">Read the èki policies</a></p>
+              <p className="mt-6"><a href="/policies" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4 hover:no-underline">Read the èki policies</a></p>
             </div>
-            <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:self-end [&_dd]:mt-2 [&_dd]:text-white/85 [&_dt]:font-display [&_dt]:text-[1.8rem] [&_dt]:leading-tight">
+            <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:self-end [&_dd]:mt-2 [&_dt]:font-display [&_dt]:text-[1.8rem] [&_dt]:leading-tight">
               <div><dt>When you buy</dt><dd>Check the goods before you pay, whenever you meet the shop or its rider. If you pay online first, check them the moment they arrive.</dd></div>
               <div><dt>When you sell</dt><dd>Get paid before you hand goods over, in person or online. See the money in your account. A screenshot is not proof.</dd></div>
               <div><dt>Stay on èki</dt><dd>Pay only the way your order page shows. èki cannot trace or answer for deals made somewhere else.</dd></div>
@@ -91,7 +110,7 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section id="free" aria-labelledby="free-shop-title" className="mt-16 scroll-mt-20 overflow-hidden bg-mint md:mt-28">
+        <section id="free" aria-labelledby="free-shop-title" className="mt-16 scroll-mt-20 overflow-hidden bg-sun md:mt-28">
           <ClaimAddress around={addressParts()} signUp={appUrl("/sign-up")} frame={page}>
             <h2 id="free-shop-title" className="max-w-xl text-[clamp(2.5rem,5.6vw,4.6rem)] !leading-[0.98]">Get your shop space on èki, free, with your own web address</h2>
           </ClaimAddress>

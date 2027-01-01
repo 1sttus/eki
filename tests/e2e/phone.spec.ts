@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { url } from "./helpers";
+import { noSideways, url } from "./helpers";
 
 test("on a phone the market is an app, and on a computer it is not", async ({ page, browser, request }) => {
   await page.goto(url(null, "/market"));
@@ -35,4 +35,20 @@ test("on a phone the market is an app, and on a computer it is not", async ({ pa
   await desk.goto(url(null, "/market"));
   await expect(desk.getByRole("navigation", { name: "Main" })).toBeHidden();
   await expect(desk.getByRole("button", { name: "All categories" })).toBeVisible();
+});
+
+test("the landing page tells an order's story as it is scrolled, and stands still for someone who asked for that", async ({ page, browser }) => {
+  const steps = (p: typeof page) => p.locator(".journey-step").evaluateAll((all) => all.map((s) => Number(getComputedStyle(s).opacity)));
+  const to = (part: number) => page.evaluate((f) => { const j = document.querySelector<HTMLElement>(".journey")!; scrollTo(0, j.getBoundingClientRect().top + scrollY + (j.offsetHeight - innerHeight) * f); }, part);
+  await page.goto(url(null));
+  await expect(page.getByRole("heading", { level: 1, name: "Your market. Your world." })).toBeVisible();
+  for (const [part, seen] of [[0.05, [1, 0, 0]], [0.5, [0, 1, 0]], [1, [0, 0, 1]]] as const) {
+    await to(part);
+    await expect.poll(() => steps(page)).toEqual(seen);
+  }
+  await noSideways(page, "the landing page");
+  const calm = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
+  await calm.goto(url(null));
+  expect(await steps(calm)).toEqual([1, 1, 1]);
+  expect(await calm.evaluate(() => document.getAnimations().length)).toBe(0);
 });

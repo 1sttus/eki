@@ -23,7 +23,7 @@
   --color-market: #00a35a;
   --color-market-deep: #007a43;
   --color-sun: #ffc21a;
-  --color-red: #c8232b;
+  --color-red: #e1262d;
   --color-ink: #06331f;
   --color-soft: #4c5b53;
   --color-sheet: #f4f7f5;
@@ -52,7 +52,7 @@
 
 @layer components {
   /* The second colour slides in from the left. */
-  .btn, .btn-quiet, .btn-danger, .btn-dark { @apply inline-flex min-h-13 items-center justify-center border px-7 py-2.5 text-center font-display text-[16px] font-semibold disabled:opacity-60; background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0 100% no-repeat var(--ground); transition: background-size 0.35s ease-in-out, color 0.35s, border-color 0.35s; }
+  .btn, .btn-quiet, .btn-danger, .btn-dark { @apply inline-flex min-h-13 items-center justify-center rounded-full border px-7 py-2.5 text-center font-display text-[16px] font-semibold disabled:opacity-60; background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0 100% no-repeat var(--ground); transition: background-size 0.35s ease-in-out, color 0.35s, border-color 0.35s; }
   :is(.btn, .btn-quiet, .btn-danger, .btn-dark):hover:not(:disabled) { background-size: 100% 100%; }
   .btn { @apply border-transparent text-white; --ground: var(--color-market-deep); --fill: var(--color-ink); }
   .btn-dark { @apply border-transparent text-white; --ground: var(--color-ink); --fill: var(--color-market-deep); }
@@ -60,7 +60,7 @@
   .btn-quiet { @apply border-ink text-ink; --ground: transparent; --fill: var(--color-ink); }
   .btn-quiet:hover:not(:disabled) { @apply text-white; }
   .link { @apply font-medium text-market-deep underline decoration-1 underline-offset-4 hover:text-ink; }
-  .input { @apply block min-h-12 w-full border border-[#8b8f94] bg-white px-4 py-2.5 text-ink placeholder:text-soft focus:border-market-deep focus:outline-none; }
+  .input { @apply block min-h-12 w-full rounded-xl border border-[#8b8f94] bg-white px-4 py-2.5 text-ink placeholder:text-soft focus:border-market-deep focus:outline-none; }
   .input[aria-invalid="true"] { @apply border-red; }
 }
 
@@ -108,31 +108,88 @@ html { -webkit-tap-highlight-color: transparent; }
 /* èki's own market pages: headings in a narrow old-style face, everything else in the brand's sans. */
 .market { --font-display: "Libre Caslon Condensed Variable", serif; --head-weight: 500; --head-space: -0.02em; }
 .market :is(.btn, .btn-dark, .btn-quiet, legend) { font-family: var(--font-sans); }
-/* An awning: broad stripes in one colour, ending in scallops. The stripes and the scallops share one width, so a whole number always fits. */
-.awning {
-  --awning: var(--color-market-deep); --drop: 1.15rem;
-  display: block;
-  background: linear-gradient(var(--awning) 0 0) 0 0 / 100% 0.4rem no-repeat, linear-gradient(90deg, var(--awning) 50%, var(--awning-pale, color-mix(in srgb, var(--awning) 20%, white)) 50%) 0 0 / 4.6rem 100% round;
-  mask: radial-gradient(25% var(--drop) at 25% calc(100% - var(--drop)), #000 98%, transparent) 0 0 / 4.6rem 100% round, radial-gradient(25% var(--drop) at 75% calc(100% - var(--drop)), #000 98%, transparent) 0 0 / 4.6rem 100% round, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--drop)) no-repeat;
-  transform-origin: top;
-}
-/* The street of stalls. The first stands open until another is pointed at. */
-.street { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 0.75rem; padding-inline: 0.75rem; scroll-padding-inline: 0.75rem; }
-.stall { flex: 0 0 74vw; height: 27rem; scroll-snap-align: start; min-width: 0; }
-.stall .awning { --awning-pale: white; animation: unroll 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; animation-delay: calc(var(--i) * 80ms); }
-@keyframes unroll { from { transform: scaleY(0.25); } }
+/* Green leads, yellow supports, red is the accent. */
+.stripe { display: block; background: linear-gradient(90deg, var(--color-market) 68%, var(--color-sun) 68% 88%, var(--color-red) 88%); }
+/* Online shops side by side. The first stands open until another is pointed at. */
+.screens { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 0.75rem; padding-inline: 0.75rem; scroll-padding-inline: 0.75rem; }
+.screen { flex: 0 0 74vw; height: 27rem; scroll-snap-align: start; min-width: 0; }
 @media (width >= 48rem) {
-  .street { overflow: visible; padding-inline: 0; gap: 1.25rem; }
-  .stall { flex: 1 1 0; height: clamp(27rem, 62vh, 36rem); transition: flex-grow 0.55s cubic-bezier(0.3, 0.8, 0.2, 1); }
-  .stall:nth-child(n + 4) { display: none; }
-  .stall:is(:hover, :focus-within), .street:not(:has(.stall:is(:hover, :focus-within))) .stall:first-child { flex-grow: 2; }
+  .screens { overflow: visible; padding-inline: 0; gap: 1.25rem; }
+  .screen { flex: 1 1 0; height: clamp(27rem, 62vh, 36rem); transition: flex-grow 0.55s cubic-bezier(0.3, 0.8, 0.2, 1); }
+  .screen:nth-child(n + 4) { display: none; }
+  .screen:is(:hover, :focus-within), .screens:not(:has(.screen:is(:hover, :focus-within))) .screen:first-child { flex-grow: 2; }
 }
-@media (width >= 64rem) { .stall:nth-child(4) { display: block; } }
-@media (width >= 90rem) { .stall:nth-child(5) { display: block; } }
+@media (width >= 64rem) { .screen:nth-child(4) { display: block; } }
+@media (width >= 90rem) { .screen:nth-child(5) { display: block; } }
 /* The shape of the accent on the è, with a picture inside it. */
 .accent { display: inline-block; flex-shrink: 0; width: 1.02em; height: 0.52em; margin-inline: 0.02em 0.08em; border-radius: 99px; overflow: hidden; rotate: 43deg; background: var(--color-sun); transition: rotate 0.4s cubic-bezier(0.2, 0.9, 0.25, 1); }
 .accent img { position: relative; top: 50%; left: 50%; width: 1.06em; max-width: none; height: 1.06em; object-fit: cover; translate: -50% -50%; rotate: -43deg; transition: rotate 0.4s cubic-bezier(0.2, 0.9, 0.25, 1); }
 .kind { display: flex; align-items: center; min-height: 2.75rem; }
 .kind:is(:hover, :focus-visible) { color: var(--color-market-deep); }
 .kind:is(:hover, :focus-visible) :is(.accent, .accent img) { rotate: 0deg; }
-@media (prefers-reduced-motion: reduce) { .stall, .accent, .accent img { transition: none; } .stall .awning { --awning-pale: white; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .screen, .accent, .accent img { transition: none; } }
+
+/* The landing page opens its shops like apps. Everything here plays once. */
+.opening { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: end; padding-top: 1.5rem; }
+.opening::after { content: ""; position: absolute; inset: auto 0 0; height: 2.5rem; background: var(--color-ink); }
+.opening > * { grid-area: 1 / 1; }
+.opening-sun { --size: min(150vw, 80rem); position: absolute; bottom: calc(clamp(25.5rem, 41vw + 9rem, 36rem) - var(--size)); width: var(--size); aspect-ratio: 1; border-radius: 50%; background: var(--color-sun); animation: sun-up 1.5s cubic-bezier(0.16, 0.9, 0.3, 1) backwards; }
+@keyframes sun-up { from { transform: translateY(55%); } }
+.opening-phones { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center; gap: clamp(0.5rem, 3vw, 3rem); width: 100%; max-width: 66rem; padding-inline: 0.75rem; }
+/* A phone standing behind the edge of the road, so its foot is out of sight. */
+.opening-phone { flex: 1 1 0; min-width: 0; max-width: 17.5rem; height: clamp(15rem, 40vw, 25rem); overflow: hidden; animation: phone-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(0.15s + var(--i) * 0.14s); }
+.opening-phone:nth-child(2) { flex-grow: 1.18; max-width: 20.5rem; height: clamp(18rem, 46vw, 29.5rem); }
+@keyframes phone-up { from { transform: translateY(102%); } }
+.opening-phone > * { display: block; height: 100%; }
+@media (width < 48rem) { .opening-phones { gap: 0.4rem; } .opening-phone { font-size: 0.8125rem; } .opening-phone:nth-child(2) { flex-grow: 1.35; font-size: 0.9375rem; } }
+.opening-screen { position: relative; display: flex; flex-direction: column; height: calc(100% + 3rem); overflow: hidden; border: clamp(4px, 0.8vw, 10px) solid var(--color-ink); border-radius: clamp(1.3rem, 3.2vw, 2.6rem); background: white; }
+.opening-bar { display: block; flex-shrink: 0; overflow: hidden; padding: 0.7rem clamp(0.6rem, 1.5vw, 1.25rem); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.opening-picture { position: relative; display: block; flex: 1; min-height: 0; overflow: hidden; }
+.opening-picture img { width: 100%; height: 100%; object-fit: cover; transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.opening-phone a:is(:hover, :focus-visible) img { scale: 1.05; }
+.opening-words { display: block; flex-shrink: 0; padding: 0.7rem clamp(0.6rem, 1.5vw, 1.25rem) 3.9rem; }
+.opening-go { display: block; margin-top: 0.6rem; padding-block: 0.45rem; border-radius: 99px; text-align: center; font-weight: 600; }
+.opening-splash { position: absolute; inset: 0; display: grid; place-items: center; clip-path: circle(0 at 50% 84%); animation: splash 0.75s cubic-bezier(0.7, 0, 0.3, 1) backwards; animation-delay: calc(0.95s + var(--i) * 0.2s); }
+.opening-splash svg { height: 30%; }
+@keyframes splash { from { clip-path: circle(130% at 50% 84%); } }
+
+/* An order's way from the shop's screen to the door, tied to the scroll. --load, --ride and --hand each go from 0 to 1. */
+.journey { --load: 1; --ride: 0.5; --hand: 0; --u: calc(clamp(13rem, min(60svh, 100svh - 23.5rem), 42rem) / 520); background: white; }
+.journey-stage { position: relative; overflow: hidden; padding-top: 3rem; }
+.journey-street { position: relative; height: calc(520 * var(--u)); overflow: hidden; }
+/* The rider stands here on the screen. At the start that is beside the shop, and at the end beside the door. */
+.journey-world, .journey-rider { --at: 50vw; position: absolute; left: 0; top: 0; height: 100%; max-width: none; will-change: transform; }
+.journey-world { width: calc(5200 * var(--u)); transform: translateX(calc(var(--at) - (1660 + var(--ride) * 2070) * var(--u))); }
+.journey-rider { width: calc(420 * var(--u)); overflow: visible; transform: translate(calc(var(--at) - 190 * var(--u)), calc(18 * var(--u))); }
+.journey-wheel { transform: rotate(calc(var(--ride) * 3100deg)); }
+.journey-body { transform: translateY(calc(sin(var(--ride) * 70rad) * 2.5px)); }
+.journey-parcel { transform: translate(calc((1 - var(--load)) * -182px + var(--hand) * 268px), calc((1 - var(--load)) * 58px + var(--load) * 66px - var(--load) * (1 - var(--load)) * 430px - var(--hand) * (1 - var(--hand)) * 760px)); }
+.journey-steps { display: grid; gap: 1.75rem; margin-top: 2rem; }
+@media (width >= 48rem) { .journey-steps { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; } }
+.journey-step span { display: inline-block; width: 1.9em; height: 0.35rem; }
+.journey[data-live] { height: 380svh; }
+.journey[data-live] .journey-stage { position: sticky; top: 0; display: flex; flex-direction: column; justify-content: space-between; height: 100svh; padding-top: 7.25rem; }
+.journey[data-live] .journey-steps { grid-template-columns: 1fr; margin-top: 1.25rem; }
+.journey[data-live] .journey-step { grid-area: 1 / 1; max-width: 36rem; opacity: 0; transform: translateY(0.75rem); transition: opacity 0.3s, transform 0.3s; }
+.journey[data-step="1"] .journey-step:nth-child(1), .journey[data-step="2"] .journey-step:nth-child(2), .journey[data-step="3"] .journey-step:nth-child(3) { opacity: 1; transform: none; }
+@media (width < 48rem) { .journey { --u: calc(clamp(12rem, min(50svh, 100svh - 20rem), 26rem) / 520); } .journey-world, .journey-rider { --at: calc(64vw - var(--ride) * 24vw); } .journey[data-live] .journey-stage { padding-top: 5.5rem; padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .opening-sun, .opening-phone, .opening-splash { animation: none; } .opening-picture img, .journey-step { transition: none; } }
+
+/* The default picture of a shop: itself, on a computer and on a phone. Everything is measured against the picture's own width. */
+.front { position: relative; display: block; overflow: hidden; container-type: inline-size; background: color-mix(in srgb, var(--c) 30%, white); }
+.front-plain { background: none; }
+.front-screen { position: absolute; bottom: 0; display: flex; flex-direction: column; overflow: hidden; border: 1.1cqw solid var(--color-ink); border-bottom: 0; background: white; color: var(--color-ink); text-align: left; line-height: 1.2; }
+.front-web { left: 7cqw; top: 9cqw; width: 74cqw; border-radius: 3cqw 3cqw 0 0; }
+.front-phone { right: 6cqw; top: 20cqw; width: 23cqw; border-radius: 3.6cqw 3.6cqw 0 0; }
+.front-address { flex-shrink: 0; overflow: hidden; margin: 1.3cqw 1.6cqw; padding: 0.8cqw 2cqw; border-radius: 99px; background: var(--color-sheet); font-size: 2.5cqw; text-overflow: ellipsis; white-space: nowrap; }
+.front-bar { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 2cqw; padding: 2cqw 2.6cqw; background: var(--c); color: var(--on); font-weight: 700; font-size: 5cqw; }
+.front-phone .front-bar { padding: 1.7cqw 1.8cqw; font-size: 2.7cqw; }
+.front-basket { flex-shrink: 0; width: 5.4cqw; height: 5.4cqw; margin-right: 14cqw; }
+.front-shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6cqw; padding: 2.2cqw 12cqw 0 2.2cqw; }
+.front-tile { display: grid; flex-shrink: 0; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 1.8cqw; background: var(--tint); }
+.front-shelf .front-tile { aspect-ratio: 4 / 5; }
+.front-phone .front-tile { margin: 1.3cqw; }
+.front-tile img { width: 100%; height: 100%; object-fit: cover; }
+.front-tile svg { width: 46%; color: color-mix(in srgb, var(--c) 75%, var(--color-ink)); }
+.front-lines { flex-shrink: 0; width: 11cqw; height: 1.1cqw; margin: 0.4cqw 1.5cqw 1.2cqw; border-radius: 9cqw; background: var(--color-line); }
+.front-button { flex-shrink: 0; height: 3.4cqw; margin: 0 1.3cqw; border-radius: 9cqw; background: var(--c); }
