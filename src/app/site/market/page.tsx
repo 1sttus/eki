@@ -3,7 +3,7 @@ import { marketUrl } from "@/lib/shop-url";
 import { listAisles, listStalls, searchGoods, type Goods } from "@/modules/marketplace/service";
 import { Assistant } from "../assistant";
 import { aisleHref, GoodsCard, GoodsGrid, Market, page, Stalls } from "../parts";
-import { Accent, Street, type Front } from "../street";
+import { Accent, Screens, type Front } from "../screens";
 
 export const metadata: Metadata = {
   title: "The market", description: "Buy from small shops in one place. See everything on sale, look by category, or ask for what you want.",
@@ -18,11 +18,11 @@ const SHOWN = 37;
 /** Everything on èki, from every shop. */
 export default async function MarketPage() {
   const [{ goods, total }, { goods: offers }, aisles, stalls] = await Promise.all([searchGoods({ limit: SHOWN }), searchGoods({ offer: true, ready: true, limit: 12 }), listAisles(), listStalls(60, true)]);
-  // The street has one thing from each of several shops. What stands there does not lead the list below as well.
+  // The screens show one thing from each of several shops. What is there does not lead the list below as well.
   const windows = [...new Map(goods.filter((g) => g.image && !g.soldOut).reverse().map((g) => [g.store, g])).values()].reverse();
   const fronts = windows.flatMap((g): Front[] => { const stall = stalls.find((s) => s.id === g.store); return stall ? [{ goods: g, stall }] : []; }).slice(0, 5);
-  const inStreet = new Set(fronts.map((f) => f.goods.id));
-  const lead = goods.find((g) => g.image && !g.soldOut && !inStreet.has(g.id)) ?? goods.find((g) => g.image);
+  const inScreens = new Set(fronts.map((f) => f.goods.id));
+  const lead = goods.find((g) => g.image && !g.soldOut && !inScreens.has(g.id)) ?? goods.find((g) => g.image);
   const everything = lead ? [lead, ...goods.filter((g) => g !== lead)] : goods;
   const kinds = aisles.flatMap((a) => a.kinds.map((k) => ({ ...k, department: a.key })));
   const h2 = "text-[clamp(2.1rem,4.6vw,3.6rem)]";
@@ -31,11 +31,11 @@ export default async function MarketPage() {
       <main className="flex-1 pb-16 md:pb-28">
         <div className={`${page} pt-5 md:pt-10`}>
           <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3 pb-5 md:pb-8">
-            <h1 className="max-w-[13ch] text-[clamp(2.7rem,6.2vw,5.6rem)] !leading-[0.94] md:max-w-none">Small shops, all on one street</h1>
+            <h1 className="max-w-[13ch] text-[clamp(2.7rem,6.2vw,5.6rem)] !leading-[0.94] md:max-w-none">Small shops, all in one place</h1>
             <p className="max-w-[19rem] md:pb-1.5 md:leading-snug">Get your store space on èki for free, with your own URL. <a href="/sell" className="link whitespace-nowrap">See how</a></p>
           </div>
         </div>
-        {fronts.length > 0 && <div className="mx-auto max-w-[96rem] md:px-6"><Street fronts={fronts} /></div>}
+        {fronts.length > 0 && <div className="mx-auto max-w-[96rem] md:px-6"><Screens fronts={fronts} /></div>}
 
         {kinds.length > 1 && (
           <section aria-labelledby="kinds" className={`${page} pt-16 md:pt-28`}>

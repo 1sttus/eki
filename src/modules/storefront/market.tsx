@@ -53,11 +53,11 @@ export function GoodsTag(props: Props & { p: Product; first?: boolean }) {
     <article className="group relative flex h-full flex-col text-(--ink)">
       <div className="relative aspect-square overflow-hidden bg-(--tile)">
         <Picture {...props} className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none ${out ? "opacity-50" : ""}`} />
-        {cut > 0 && <span className="absolute left-0 top-0 bg-[#c8232b] px-2 py-1 text-sm font-semibold leading-none text-white">{cut}% off</span>}
+        {cut > 0 && <span className="absolute left-0 top-0 bg-[#e1262d] px-2 py-1 text-sm font-semibold leading-none text-white">{cut}% off</span>}
       </div>
       <div className="flex flex-1 flex-col pt-3">
         <h3 className="line-clamp-2 break-words font-sans text-[15px] !font-normal !leading-snug !tracking-normal group-hover:underline md:text-base"><a href={base + productPath(p)} className="after:absolute after:inset-0">{p.name}</a></h3>
-        {(out || (p.stock !== null && p.stock <= 5 && !p.variants.length)) && <p className="mt-0.5 text-[15px] font-medium text-[#c8232b]">{out ? "Sold out" : `Only ${p.stock} left`}</p>}
+        {(out || (p.stock !== null && p.stock <= 5 && !p.variants.length)) && <p className="mt-0.5 text-[15px] font-medium text-[#e1262d]">{out ? "Sold out" : `Only ${p.stock} left`}</p>}
         <div className="mt-auto flex items-end justify-between gap-2 pt-1.5">
           <Price shop={shop} p={p} className="min-w-0 text-lg font-semibold leading-tight md:text-xl" />
           {!out && <Add p={p} base={base} className="relative z-10 -mb-0.5 -mr-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-(--shop-tint) text-(--shop-strong) hover:bg-(--shop-strong) hover:text-white" />}
@@ -96,8 +96,7 @@ export function MarketHome(props: Props) {
   return (
     <main className="flex-1">
       <section className="bg-(--shop-tint)">
-        <span aria-hidden className="awning relative z-10 h-12 md:h-16" style={{ "--awning": "var(--shop)", "--awning-pale": "white" } as CSSProperties} />
-        <div className={`${page} -mt-5 grid ${front || coverId ? "md:grid-cols-2 md:gap-10" : ""}`}>
+        <div className={`${page} grid ${front || coverId ? "md:grid-cols-2 md:gap-10" : ""}`}>
           <div className="flex min-w-0 flex-col justify-center pb-9 pt-6 md:py-20">
             <h1 className="max-w-[13ch] break-words text-[clamp(2.7rem,6.2vw,5.6rem)] !leading-[0.95]">{headline}</h1>
             {description && <p className="mt-4 line-clamp-3 max-w-md text-lg leading-snug md:mt-6 md:text-xl">{description}</p>}

@@ -279,8 +279,8 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Caption").fill("Skin that drinks up the morning");
   await page.getByLabel("Delivery").fill("Lagos in two days, ₦2,500.");
-  await page.getByLabel("Cover photo file").setInputFiles({ name: "c.png", mimeType: "image/png", buffer: await photo("#C2185B") });
-  await expect(page.getByAltText("Your cover")).toBeVisible();
+  await page.getByLabel("Store picture file").setInputFiles({ name: "c.png", mimeType: "image/png", buffer: await photo("#C2185B") });
+  await expect(page.getByAltText("Your store picture")).toBeVisible();
   await page.getByRole("button", { name: "See my shop" }).click();
   const frame = page.frameLocator('iframe[title="Your shop"]');
   await expect(frame.getByRole("heading", { name: "Skin that drinks up the morning" })).toBeVisible();
@@ -289,6 +289,21 @@ test("a seller improves a photo, designs the shop, and a customer sends an order
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved. Your shop is updated.")).toBeVisible();
   expect(problems.filter((p) => !/status of 4\d\d/.test(p))).toEqual([]);
+
+  // The store picture can also be changed from the shop's first page. Without one the default shows, and a file that is no photo changes nothing.
+  const room = url("app", `/stores/${shop}`), pick = (name: string, buffer: Buffer) => page.getByLabel("Store picture file").setInputFiles({ name, mimeType: "image/png", buffer });
+  await page.goto(room);
+  await expect(page.getByAltText("Your store picture")).toBeVisible();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("The default picture is back.")).toBeVisible();
+  await expect(page.getByAltText("Your store picture")).toHaveCount(0);
+  await pick("bad.png", Buffer.from("not a photo"));
+  await expect(page.getByText("could not be read as a photo")).toBeVisible();
+  await pick("front.png", await photo("#1F6FB2"));
+  await expect(page.getByText("Your store picture is saved.")).toBeVisible();
+  await page.goto(room);
+  const mine = await page.getByAltText("Your store picture").getAttribute("src");
+  expect((await visitor.goto(url(`ife-${id}`, `/media/${mine!.split("/").pop()}`)))!.status()).toBe(200);
 
   // A customer searches, opens the product, fills a bag and sends it.
   await visitor.goto(url(`ife-${id}`));

@@ -111,12 +111,12 @@ export function Editor({ storeId, category, designs, trades, vault, saved, live 
             </div>
           </fieldset>
           <section>
-            <h2 className="mb-1 text-xl">Cover photo</h2>
-            <p className="mb-3 text-[15px] leading-snug text-soft">A wide photo works best. Without one, your shop opens with your products.</p>
-            {draft.coverId && <img src={`/stores/${storeId}/media/${draft.coverId}`} alt="Your cover" className="mb-3 aspect-[16/9] w-full object-cover" />}
-            <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Cover photo file" tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload(file); }} />
+            <h2 className="mb-1 text-xl">Store picture</h2>
+            <p className="mb-3 text-[15px] leading-snug text-soft">Your store front, your shelves or your work. A wide photo works best. Customers see it on èki and at the top of your shop. Without one, èki shows a default picture.</p>
+            {draft.coverId && <img src={`/stores/${storeId}/media/${draft.coverId}`} alt="Your store picture" className="mb-3 aspect-[16/9] w-full rounded-2xl object-cover" />}
+            <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Store picture file" tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload(file); }} />
             <div className="flex gap-3">
-              <button type="button" className="btn-quiet" disabled={uploading} onClick={() => picker.current?.click()}>{uploading ? "Uploading" : draft.coverId ? "Change cover" : "Add a cover"}</button>
+              <button type="button" className="btn-quiet" disabled={uploading} onClick={() => picker.current?.click()}>{uploading ? "Uploading" : draft.coverId ? "Change picture" : "Upload a picture"}</button>
               {draft.coverId && <button type="button" className="link min-h-11" onClick={() => set("coverId", "")}>Remove</button>}
             </div>
           </section>

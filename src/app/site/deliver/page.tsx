@@ -1,5 +1,5 @@
 import { appUrl, marketUrl } from "@/lib/shop-url";
-import { Awning } from "../street";
+import { Stripe } from "../screens";
 import { Market, page } from "../parts";
 
 export const metadata = { title: "Deliver with èki", description: "Sign up as a delivery person on èki. Bring orders from shops to customers and get paid by whoever books you.", alternates: { canonical: marketUrl("/deliver") } };
@@ -11,7 +11,7 @@ export default function Page() {
     <Market>
       <main className="flex-1">
         <section className="bg-[#FBEDEC]">
-          <Awning color="#C8232B" className="h-14 md:h-20" />
+          <Stripe className="h-2" />
           <div className={`${page} pb-14 pt-12 md:pb-24 md:pt-20`}>
             <h1 className="max-w-[14ch] text-[clamp(3rem,8vw,6.5rem)] !leading-[0.95]">Deliver for the shops near you</h1>
             <p className="mt-5 max-w-xl text-lg leading-snug md:text-xl">Shops on èki need people to bring orders to their customers. Use a motorcycle, a car, a van, a bicycle or your feet. You choose the deliveries you take.</p>

@@ -283,7 +283,7 @@ export async function saveDesign(storeId: string, _: FormState, form: FormData):
     if (!(await offered(tx, template))) throw new service.StoreProblem("That design is no longer in the vault. Choose another.");
     if (profile.coverId) {
       const [cover] = await tx.select({ id: assets.id }).from(assets).where(and(eq(assets.id, profile.coverId), eq(assets.kind, "cover")));
-      if (!cover) throw new service.StoreProblem("That cover photo is no longer there. Upload it again.");
+      if (!cover) throw new service.StoreProblem("That store picture is no longer there. Upload it again.");
     }
     await tx.update(stores).set({ template, updatedAt: sql`now()` }).where(eq(stores.id, storeId));
     await tx.update(storeProfiles).set({ ...profile, updatedAt: sql`now()` }).where(eq(storeProfiles.storeId, storeId));
@@ -294,6 +294,40 @@ export async function saveDesign(storeId: string, _: FormState, form: FormData):
   }));
   revalidatePath("/", "layout");
   return state;
+}
+
+/** Puts one picture at the front of the shop, in place of any before it. */
+export async function setStorePicture(storeId: string, form: FormData): Promise<{ error?: string; id?: string }> {
+  const { person } = await service.requireStore(storeId, "store.edit");
+  const file = photo(form, "cover");
+  if (!file) return { error: "Choose a photo first." };
+  try {
+    const image = await prepareImage(file, "cover");
+    const id = await asStore(storeId, async (tx) => {
+      const id = await saveImage(tx, storeId, "cover", image);
+      await tx.update(storeProfiles).set({ coverId: id, updatedAt: sql`now()` }).where(eq(storeProfiles.storeId, storeId));
+      await tx.delete(assets).where(and(eq(assets.kind, "cover"), ne(assets.id, id)));
+      await service.record(tx, storeId, person.id, "picture.set");
+      return id;
+    });
+    revalidatePath("/", "layout");
+    return { id };
+  } catch (error) {
+    if (error instanceof ImageProblem) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Goes back to the default picture. */
+export async function removeStorePicture(storeId: string): Promise<{ error?: string; id?: string }> {
+  const { person } = await service.requireStore(storeId, "store.edit");
+  await asStore(storeId, async (tx) => {
+    await tx.update(storeProfiles).set({ coverId: null, updatedAt: sql`now()` }).where(eq(storeProfiles.storeId, storeId));
+    await tx.delete(assets).where(eq(assets.kind, "cover"));
+    await service.record(tx, storeId, person.id, "picture.removed");
+  });
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function uploadCover(storeId: string, form: FormData): Promise<{ error?: string; id?: string }> {

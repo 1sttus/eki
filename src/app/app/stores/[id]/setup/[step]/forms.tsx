@@ -8,6 +8,7 @@ import { Captions } from "@/modules/storefront/caption-picker";
 import { suits, type Design } from "@/modules/storefront/catalogue";
 import { New, Shot } from "@/modules/storefront/vault";
 import { checkAddress, saveAddress, saveBusiness, saveCategory, saveLook, saveTemplate, setPublished, startStore, uploadLogo, type FormState } from "@/modules/stores/actions";
+import { StorePicture } from "@/modules/stores/store-picture";
 import { suggestSlug } from "@/modules/stores/slug";
 import { styleNames } from "@/modules/stores/styles";
 import { nearTrades, sameTrade, tradesFor, type Known, type Sells } from "@/modules/stores/trades";
@@ -200,7 +201,7 @@ export function TemplateForm({ id, category, designs, chosen, cta }: { id: strin
   );
 }
 
-export function LookForm({ id, captions, initial, logoId, shopName, cta }: { id: string; captions: string[]; initial: { color: string; headline: string }; logoId: string | null; shopName: string; cta: string }) {
+export function LookForm({ id, captions, initial, logoId, coverId, shopName, cta }: { id: string; coverId: string | null; captions: string[]; initial: { color: string; headline: string }; logoId: string | null; shopName: string; cta: string }) {
   const [state, action] = useActionState(saveLook.bind(null, id), none);
   const [color, setColor] = useState(initial.color);
   const [caption, setCaption, box] = useTyped(initial.headline || captions[0]!);
@@ -238,6 +239,10 @@ export function LookForm({ id, captions, initial, logoId, shopName, cta }: { id:
         <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Logo file" tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
         <button type="button" className="btn-quiet" disabled={uploading} onClick={() => picker.current?.click()}>{uploading ? "Uploading" : logo ? "Change logo" : "Upload a logo"}</button>
         {message && <div className="mt-3"><Notice tone={message.tone}>{message.text}</Notice></div>}
+      </div>
+      <div>
+        <p className="mb-2 font-semibold">Store picture (optional)</p>
+        <StorePicture id={id} coverId={coverId} name={shopName} color={color} images={[]} />
       </div>
       <Field label="Your colour" name="color" error={state.fields?.color} hint={contrast(color, "#FFFFFF") < 4.5 ? "This one is light, so text in it will be darkened to stay readable." : undefined}>
         <input id="color" name="color" type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="block h-14 w-28 border-2 border-line bg-white p-1" />

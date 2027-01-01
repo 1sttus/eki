@@ -14,6 +14,7 @@ import { tidyShop } from "@/modules/payments/service";
 import { readNotices } from "@/modules/stores/business-actions";
 import { listCustomers, lowStock, periods, readFigures, readPeriod } from "@/modules/stores/figures";
 import { can } from "@/modules/stores/permissions";
+import { StorePicture } from "@/modules/stores/store-picture";
 import { listProducts, missingForPublish, readStore, requireStore } from "@/modules/stores/service";
 import { SalesChart } from "./chart";
 import { dateIn, Manage, Status } from "./manage";
@@ -36,7 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       products: await listProducts(tx), settings: (await tx.select().from(storeSettings))[0]!, areas: await tx.select({ id: deliveryAreas.id }).from(deliveryAreas).limit(1), listing: await readListing(tx), diary: await diarySaved(tx),
     };
   });
-  const { store, country, slug } = current;
+  const { store, country, slug, profile } = current;
   const base = `/stores/${id}`;
   const missing = missingForPublish(current);
   const live = store.publishedAt && !store.suspendedAt;
@@ -70,6 +71,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <section>
             <h2 className={h2}>Get ready to sell</h2>
             <ul className="divide-y divide-line border-y border-line">{todo.map(([title, text, href]) => <li key={title}><Link href={href} className="block px-1 py-3.5 hover:bg-sheet"><span className="block font-display text-lg font-medium text-market-deep underline decoration-2 underline-offset-4">{title}</span><span className="text-soft">{text}</span></Link></li>)}</ul>
+          </section>
+        )}
+        {edit && (
+          <section>
+            <h2 className={h2}>Your store picture</h2>
+            <StorePicture id={id} coverId={profile.coverId} name={store.name || "Your shop"} color={profile.color} images={products.flatMap((p) => p.imageId && !p.hidden ? [`/stores/${id}/media/${p.imageId}`] : []).slice(0, 4)} />
           </section>
         )}
         {live && !store.demo && <MarketPlace id={id} place={listing.place} until={listing.paidUntil && dayName(listing.paidUntil)} reason={listing.reason} market={marketUrl()} may={can(role, "store.publish")} />}

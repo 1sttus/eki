@@ -57,7 +57,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; s
     case 4:
       return <SetupFrame {...frame} title="Choose a design" lead="Switch any time. Your products and details stay as they are. The pictures show sample goods."><TemplateForm id={id} category={store.category} designs={inOrder(designs, store.category)} chosen={store.template} cta={cta} /></SetupFrame>;
     case 5:
-      return <SetupFrame {...frame} title="Make it yours" lead="Upload your logo and we will suggest a colour from it."><LookForm id={id} captions={captionsFor(store.category)} initial={profile} logoId={profile.logoId} shopName={store.name} cta={cta} /></SetupFrame>;
+      return <SetupFrame {...frame} title="Make it yours" lead="Upload your logo and we will suggest a colour from it. Add a picture of your store if you have one."><LookForm id={id} captions={captionsFor(store.category)} initial={profile} logoId={profile.logoId} coverId={profile.coverId} shopName={store.name} cta={cta} /></SetupFrame>;
     case 6:
       return (
         <SetupFrame {...frame} title={store.category === SERVICES ? "Add your first service" : "Add your first products"} lead={store.category === SERVICES ? "Say what you do and what it costs. Add one now, or skip this and do it later." : "Goods or services. Add one now, or skip this and do it later."}>
